@@ -62,10 +62,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
+import { FaEye, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
   const navigate = useNavigate(); // Hook for navigation
 
   return (
@@ -78,22 +80,33 @@ export default function LoginPage() {
           className="w-80 mb-6"
         />
         <h1 className="text-[#213555] text-6xl font-bold mb-2">Welcome!</h1>
-        <p className="text-[#213555] font-medium mb-10">Login to your DENR account</p>
+        <p className="text-[#213555] font-medium mb-10">
+          Login to your DENR account
+        </p>
         <input
           type="email"
           placeholder="Username/Email"
-          className="w-80 p-3 border rounded-lg mb-3"
+          className="w-80 p-3 border rounded-lg mb-3 shadow-md"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <input
-          type="password"
-          placeholder="Password"
-          className="w-80 p-3 border rounded-lg mb-3"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg">
+        <div className="relative w-80">
+          <input
+            type={showPassword ? "text" : "password"} // Toggle password visibility
+            placeholder="Password"
+            className="w-full p-3 border rounded-lg shadow-md pr-10" // Added padding for the icon
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" // Centered icon vertically
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <FaEye /> : <FaEyeSlash />} {/* Updated icons */}
+          </button>
+        </div>
+        <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
           Login
         </button>
         <p className="mt-2 text-[#213555]">
