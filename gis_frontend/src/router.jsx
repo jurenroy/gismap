@@ -1,6 +1,8 @@
 import { createBrowserRouter } from "react-router-dom";
 import HomePage from "./pages/Home/HomePage";
-import LoginPage from "./pages/Authentication/LoginPage";
+import PreLoginPage from "./pages/Authentication/PreLoginPage.jsx";
+import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
+import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
 import RegistrationPage from "./pages/Registration/RegistrationPage";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -25,7 +27,17 @@ const router = createBrowserRouter([
 
   {
     path: "/login",
-    element: <LoginPage />
+    element: <PreLoginPage />
+  },
+
+  {
+    path: "/user/login",
+    element: <UserLoginPage />
+  },
+
+  {
+    path: "/admin/login",
+    element: <AdminLoginPage />
   },
 
   {

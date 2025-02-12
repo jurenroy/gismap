@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
+import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
 
-export default function LoginPage() {
+export default function UserLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
@@ -32,7 +32,7 @@ export default function LoginPage() {
       {/* Left Panel - Login Form */}
       <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
         <img
-          src="./src/assets/denr_logo.png" //Logo path here
+          src="../src/assets/denr_logo.png" //Logo path here
           alt="DENR Logo"
           className="w-[230px] mb-6"
         />
@@ -108,6 +108,16 @@ export default function LoginPage() {
             </a>
           </span>
         </p>
+
+        {/* Back Button */}
+        <button
+          onClick={() => navigate(-1)} // Goes back to the previous page
+          className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
+          style={{ width: "50px", height: "50px" }} // Square shape
+        >
+          <FaArrowLeft className="text-xl" />
+        </button>
+
       </div>
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
