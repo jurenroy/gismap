@@ -20,6 +20,11 @@ function RegisterAndLogout() {
 
 const router = createBrowserRouter([
   {
+    path: "/",
+    element: <PreLoginPage />
+  },
+  
+  {
     path: "/user/homepage",
     element: <ProtectedRoute>
       <UserHomePage /> 
@@ -31,10 +36,7 @@ const router = createBrowserRouter([
     element: <AdminHomePage />
   },
 
-  {
-    path: "/login",
-    element: <PreLoginPage />
-  },
+  
 
   {
     path: "/user/login",
