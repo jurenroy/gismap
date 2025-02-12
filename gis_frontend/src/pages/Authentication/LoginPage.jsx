@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { FaEye, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
+import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -30,50 +30,67 @@ export default function LoginPage() {
   return (
     <div className="flex h-screen">
       {/* Left Panel - Login Form */}
-      <div className="w-1/3 flex flex-col justify-center items-center bg-white p-8">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
         <img
           src="./src/assets/denr_logo.png" //Logo path here
           alt="DENR Logo"
-          className="w-80 mb-6"
+          className="w-[230px] mb-6"
         />
-        <h1 className="text-[#213555] text-6xl font-bold mb-2">Welcome!</h1>
+        <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
+          Welcome!
+        </h1>
         <p className="text-[#213555] font-medium mb-10">
           Login to your DENR account
         </p>
 
+        <div className="space-y-3 w-full">
+          {/* Username Field */}
+          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+              <FaUser className="text-lg" />
+            </div>
+            <input
+              type="text"
+              className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
+              placeholder="Username"
+            />
+          </div>
 
+          {/* Password Field */}
+          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+            {/* Lock Icon */}
+            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+              <FaLock className="text-lg" />
+            </div>
 
+            {/* Password Input */}
+            <input
+              type={showPassword ? "text" : "password"}
+              className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
+              placeholder="Password"
+            />
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="w-80">
-        <input
-          type="email"
-          placeholder="Username/Email"
-          className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <div className="relative w-80">
-          <input
-            type={showPassword ? "text" : "password"} // Toggle password visibility
-            placeholder="Password"
-            className="w-full p-3 border rounded-lg shadow-md pr-10" // Added padding for the icon
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button
-            type="button"
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" // Centered icon vertically
-            onClick={() => setShowPassword(!showPassword)}
-          >
-            {showPassword ? <FaEye /> : <FaEyeSlash />} {/* Updated icons */}
+            {/* Toggle Visibility Button */}
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="px-4 text-gray-500 focus:outline-none"
+            >
+              {showPassword ? (
+                <FaEye className="text-lg" />
+              ) : (
+                <FaEyeSlash className="text-lg" />
+              )}
+            </button>
+          </div>
+
+          <button className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150  text-white mt-10 p-3 rounded-lg shadow-md">
+            Login
           </button>
         </div>
         <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
           Login
         </button>
-
-      </form>
         <p className="mt-2 text-black">
           Don't have an account?
           <span>
@@ -81,7 +98,7 @@ export default function LoginPage() {
             {/* Added margin-left for spacing */}
             <a
               href="#"
-              className="text-[#213555] font-semibold"
+              className="text-[#213555] font-semibold hover:underline"
               onClick={(e) => {
                 e.preventDefault(); // Prevent default link behavior
                 navigate("/register"); // Redirect to register page
@@ -93,7 +110,7 @@ export default function LoginPage() {
         </p>
       </div>
       {/* Right Panel - Map */}
-      <div className="w-2/3">
+      <div className="w-2/3 hidden lg:block">
         <iframe
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125782.66351101962!2d124.58497920736772!3d8.45423621854137!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff8bf9f49051cf%3A0x70f92a2cf9b08a27!2sCagayan%20de%20Oro%2C%20Misamis%20Oriental!5e0!3m2!1sen!2sph!4v1707550250032!5m2!1sen!2sph"
           width="100%"
