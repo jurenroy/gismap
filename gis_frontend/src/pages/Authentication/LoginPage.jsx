@@ -7,7 +7,25 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate(); // Hook for navigation
+
+  // dri nalang ibutang ang form para mas plastar ang code
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const res = await api.post("/login", { username: email, password });
+      localStorage.setItem(ACCESS_TOKEN, res.data.access);
+      localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
+      navigate("/");
+    } catch (error) {
+      alert("Login failed: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex h-screen">
@@ -70,7 +88,9 @@ export default function LoginPage() {
             Login
           </button>
         </div>
-
+        {/* <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
+          Login
+        </button> */}
         <p className="mt-2 text-black">
           Don't have an account?
           <span>

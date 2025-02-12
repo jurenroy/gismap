@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import api from "../../api";
+import LoadingIndicator from "../../components/LoadingIndicator";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -16,6 +18,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({}); // State for form validation errors
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -50,11 +53,27 @@ export default function RegisterPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validateForm()) {
-      console.log("Form submitted successfully", formData);
-      navigate("/dashboard"); // Redirect after successful validation
+    console.log("Form submitted", formData);
+  
+    if (!validateForm()) {
+      console.log("Form validation failed");
+      return;
+    }
+  
+    setLoading(true);
+    try {
+      console.log("Sending API request...");
+      const response = await api.post("/api/user/register/", formData);
+      console.log("API request sent successfully:", response.data);
+      navigate("/login");
+    } catch (error) {
+      console.error("API error:", error);
+      console.error("Error response:", error.response?.data);
+      alert(error.response?.data?.message || "Registration failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -70,67 +89,21 @@ export default function RegisterPage() {
         <p className="text-[#213555] font-medium mb-7">
           Please fill out the forms to register.
         </p>
-        <form
-          onSubmit={handleSubmit}
-          className="w-full flex flex-col items-center"
-        >
-          <input
-            type="text"
-            name="firstName"
-            placeholder="First name"
-            className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-            value={formData.firstName}
-            onChange={handleChange}
-          />
-          {errors.firstName && (
-            <p className="text-red-500 text-sm">{errors.firstName}</p>
-          )}
-
-          <input
-            type="text"
-            name="middleName"
-            placeholder="Middle Name"
-            className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-            value={formData.middleName}
-            onChange={handleChange}
-          />
-
-          <input
-            type="text"
-            name="lastName"
-            placeholder="Last name"
-            className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-            value={formData.lastName}
-            onChange={handleChange}
-          />
-          {errors.lastName && (
-            <p className="text-red-500 text-sm">{errors.lastName}</p>
-          )}
-
-          <input
-            type="text"
-            name="username"
-            placeholder="Username"
-            className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-            value={formData.username}
-            onChange={handleChange}
-          />
-          {errors.username && (
-            <p className="text-red-500 text-sm">{errors.username}</p>
-          )}
-
-          <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-            value={formData.email}
-            onChange={handleChange}
-          />
-          {errors.email && (
-            <p className="text-red-500 text-sm">{errors.email}</p>
-          )}
-
+        <form onSubmit={handleSubmit} className="w-full flex flex-col items-center">
+          {Object.entries(formData).map(([key, value]) => (
+            key !== "confirmPassword" && key !== "password" ? (
+              <input
+                key={key}
+                type="text"
+                name={key}
+                placeholder={key.charAt(0).toUpperCase() + key.slice(1)}
+                className="w-80 p-3 border rounded-lg mb-3 shadow-md"
+                value={value}
+                onChange={handleChange}
+              />
+            ) : null
+          ))}
+          {errors.email && <p className="text-red-500 text-sm">{errors.email}</p>}
           <div className="relative w-80">
             <input
               type={showPassword ? "text" : "password"}
@@ -140,18 +113,11 @@ export default function RegisterPage() {
               value={formData.password}
               onChange={handleChange}
             />
-            <button
-              type="button"
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]"
-              onClick={() => setShowPassword(!showPassword)}
-            >
+            <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" onClick={() => setShowPassword(!showPassword)}>
               {showPassword ? <FaEye /> : <FaEyeSlash />}
             </button>
           </div>
-          {errors.password && (
-            <p className="text-red-500 text-sm">{errors.password}</p>
-          )}
-
+          {errors.password && <p className="text-red-500 text-sm">{errors.password}</p>}
           <div className="relative w-80 mt-3">
             <input
               type={showConfirmPassword ? "text" : "password"}
@@ -161,22 +127,13 @@ export default function RegisterPage() {
               value={formData.confirmPassword}
               onChange={handleChange}
             />
-            <button
-              type="button"
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-            >
+            <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
               {showConfirmPassword ? <FaEye /> : <FaEyeSlash />}
             </button>
           </div>
-          {errors.confirmPassword && (
-            <p className="text-red-500 text-sm">{errors.confirmPassword}</p>
-          )}
-
-          <button
-            type="submit"
-            className="w-80 bg-[#213555] text-white p-3 rounded-lg shadow-md mt-8"
-          >
+          {errors.confirmPassword && <p className="text-red-500 text-sm">{errors.confirmPassword}</p>}
+          {loading && <LoadingIndicator />}
+          <button type="submit" className="w-80 bg-[#213555] text-white p-3 rounded-lg shadow-md mt-8">
             Register
           </button>
         </form>
