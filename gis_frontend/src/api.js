@@ -1,4 +1,4 @@
-import axios from "axious";
+import axios from "axios";
 import { ACCESS_TOKEN } from "./constants";
 
 const api = axios.create({

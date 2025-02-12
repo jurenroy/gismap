@@ -3,11 +3,24 @@ import HomePage from "./pages/Home/HomePage";
 import LoginPage from "./pages/Authentication/LoginPage";
 import NotFoundPage from "./pages/NotFound";
 import RegistrationPage from "./pages/Registration/RegistrationPage";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+function Logout() {
+  localStorage.clear()
+  return <Navigate to="/login" />
+}
+
+function RegisterAndLogout() {
+    localStorage.clear()
+    return <RegistrationPage />
+}
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <HomePage />
+    element: <ProtectedRoute>
+      <HomePage /> 
+      </ProtectedRoute> 
   },
 
   {
@@ -16,8 +29,13 @@ const router = createBrowserRouter([
   },
 
   {
+    path: "/logout",
+    element: <Logout />
+  },
+
+  {
     path: "/register",
-    element: <RegistrationPage />
+    element: <RegisterAndLogout />
   },
 
   {
