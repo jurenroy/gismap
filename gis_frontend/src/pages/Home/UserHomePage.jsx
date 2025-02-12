@@ -1,9 +1,9 @@
 import React from 'react'
 
-const HomePage = () => {
+const UserHomePage = () => {
   return (
     <div>HomePge ni siya sisge2</div>
   )
 }
 
-export default HomePage
+export default UserHomePage
