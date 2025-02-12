@@ -88,9 +88,9 @@ export default function LoginPage() {
             Login
           </button>
         </div>
-        <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
+        {/* <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
           Login
-        </button>
+        </button> */}
         <p className="mt-2 text-black">
           Don't have an account?
           <span>

@@ -9,6 +9,7 @@ export default function RegisterPage() {
     firstName: "",
     middleName: "",
     lastName: "",
+    username: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -54,12 +55,22 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    console.log("Form submitted", formData);
+  
+    if (!validateForm()) {
+      console.log("Form validation failed");
+      return;
+    }
+  
     setLoading(true);
     try {
-      await api.post("/register", formData);
+      console.log("Sending API request...");
+      const response = await api.post("/api/user/register/", formData);
+      console.log("API request sent successfully:", response.data);
       navigate("/login");
     } catch (error) {
+      console.error("API error:", error);
+      console.error("Error response:", error.response?.data);
       alert(error.response?.data?.message || "Registration failed");
     } finally {
       setLoading(false);
