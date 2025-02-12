@@ -25,7 +25,7 @@ export default function LoginPage() {
       });
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
-      navigate("/");
+      navigate("/user/homepage");
     } catch (error) {
       const errorMessage =
         error.response?.data?.message || "Invalid username or password";

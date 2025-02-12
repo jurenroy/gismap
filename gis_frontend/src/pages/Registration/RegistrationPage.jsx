@@ -67,7 +67,7 @@ export default function RegisterPage() {
   
       const response = await api.post("/api/user/register/", dataToSend);
       console.log("API response:", response.data);
-      navigate("/login");
+      navigate("/user/login");
     } catch (error) {
       console.error("API error:", error.response?.data);
       alert(error.response?.data?.message || "Registration failed");
