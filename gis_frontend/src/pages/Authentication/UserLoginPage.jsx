@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
+import LoadingIndicator from "../../components/LoadingIndicator";
+import api from "../../api";
 
-export default function UserLoginPage() {
-  const [email, setEmail] = useState("");
+export default function LoginPage() {
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
   const [loading, setLoading] = useState(false);
@@ -16,12 +19,17 @@ export default function UserLoginPage() {
     setLoading(true);
 
     try {
-      const res = await api.post("/login", { username: email, password });
+      const res = await api.post("/api/token/", {
+        username,
+        password,
+      });
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
       navigate("/");
     } catch (error) {
-      alert("Login failed: " + error.message);
+      const errorMessage =
+        error.response?.data?.message || "Invalid username or password";
+      alert("Login failed: " + errorMessage);
     } finally {
       setLoading(false);
     }
@@ -43,54 +51,62 @@ export default function UserLoginPage() {
           Login to your DENR account
         </p>
 
-        <div className="space-y-3 w-full">
-          {/* Username Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaUser className="text-lg" />
-            </div>
-            <input
-              type="text"
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
-              placeholder="Username"
-            />
-          </div>
-
-          {/* Password Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            {/* Lock Icon */}
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaLock className="text-lg" />
+        <form onSubmit={handleSubmit} className="space-y-3 w-full">
+          <div className="space-y-3 w-full">
+            {/* Username Field */}
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaUser className="text-lg" />
+              </div>
+              <input
+                type="text"
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username"
+              />
             </div>
 
-            {/* Password Input */}
-            <input
-              type={showPassword ? "text" : "password"}
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
-              placeholder="Password"
-            />
+            {/* Password Field */}
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              {/* Lock Icon */}
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaLock className="text-lg" />
+              </div>
 
-            {/* Toggle Visibility Button */}
+              {/* Password Input */}
+              <input
+                type={showPassword ? "text" : "password"}
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+              />
+
+              {/* Toggle Visibility Button */}
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="px-4 text-gray-500 focus:outline-none"
+              >
+                {showPassword ? (
+                  <FaEye className="text-lg" />
+                ) : (
+                  <FaEyeSlash className="text-lg" />
+                )}
+              </button>
+            </div>
+
+            {loading && <LoadingIndicator />}
+
             <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="px-4 text-gray-500 focus:outline-none"
+              className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150 text-white mt-10 p-3 rounded-lg shadow-md"
+              type="submit"
             >
-              {showPassword ? (
-                <FaEye className="text-lg" />
-              ) : (
-                <FaEyeSlash className="text-lg" />
-              )}
+              Login
             </button>
           </div>
-
-          <button className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150  text-white mt-10 p-3 rounded-lg shadow-md">
-            Login
-          </button>
-        </div>
-        {/* <button className="w-80 bg-[#213555] text-white mt-10 p-3 rounded-lg shadow-md">
-          Login
-        </button> */}
+        </form>
         <p className="mt-2 text-black">
           Don't have an account?
           <span>
@@ -117,7 +133,6 @@ export default function UserLoginPage() {
         >
           <FaArrowLeft className="text-xl" />
         </button>
-
       </div>
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
