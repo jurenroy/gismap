@@ -6,9 +6,9 @@ import LoadingIndicator from "../../components/LoadingIndicator";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
-    firstName: "",
-    middleName: "",
-    lastName: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     username: "",
     email: "",
     password: "",
@@ -28,8 +28,9 @@ export default function RegisterPage() {
   const validateForm = () => {
     let newErrors = {};
 
-    if (!formData.firstName) newErrors.firstName = "First name is required";
-    if (!formData.lastName) newErrors.lastName = "Last name is required";
+    if (!formData.first_name) newErrors.first_name = "First name is required";
+    if (!formData.last_name) newErrors.last_name = "Last name is required";
+    if (!formData.middle_name) newErrors.middle_name = "Middle name is required";
     if (!formData.username) newErrors.username = "Username is required";
     if (!formData.email) {
       newErrors.email = "Email is required";
@@ -55,22 +56,20 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Form submitted", formData);
   
-    if (!validateForm()) {
-      console.log("Form validation failed");
-      return;
-    }
+    if (!validateForm()) return;
   
     setLoading(true);
     try {
-      console.log("Sending API request...");
-      const response = await api.post("/api/user/register/", formData);
-      console.log("API request sent successfully:", response.data);
+      const { confirmPassword, ...dataToSend } = formData; // Remove confirmPassword
+  
+      console.log("Sending API request with data:", dataToSend);
+  
+      const response = await api.post("/api/user/register/", dataToSend);
+      console.log("API response:", response.data);
       navigate("/login");
     } catch (error) {
-      console.error("API error:", error);
-      console.error("Error response:", error.response?.data);
+      console.error("API error:", error.response?.data);
       alert(error.response?.data?.message || "Registration failed");
     } finally {
       setLoading(false);
@@ -96,7 +95,10 @@ export default function RegisterPage() {
                 key={key}
                 type="text"
                 name={key}
-                placeholder={key.charAt(0).toUpperCase() + key.slice(1)}
+                placeholder={key
+                  .replace(/_/g, " ") // Replace underscores with spaces
+                  .replace(/\b\w/g, (char) => char.toUpperCase()) // Capitalize each word
+                }
                 className="w-80 p-3 border rounded-lg mb-3 shadow-md"
                 value={value}
                 onChange={handleChange}

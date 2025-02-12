@@ -5,7 +5,12 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      clipPath: {
+        polygon: "polygon(0 0,100% 0,100% 100%,0 100%)",
+        triangle: "polygon(50% 0,50% 0,100% 100%,0 100%)",
+      },
+    },
   },
   plugins: [],
 }
