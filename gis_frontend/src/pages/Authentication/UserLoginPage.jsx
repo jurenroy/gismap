@@ -1,20 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-<<<<<<< HEAD:gis_frontend/src/pages/Authentication/LoginPage.jsx
-import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
+import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
-=======
-import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
-
-export default function UserLoginPage() {
-  const [email, setEmail] = useState("");
->>>>>>> 88cfda6f64a86d00a5ed1814ef6c6d116209481d:gis_frontend/src/pages/Authentication/UserLoginPage.jsx
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
   const [loading, setLoading] = useState(false);
@@ -26,9 +19,9 @@ export default function UserLoginPage() {
     setLoading(true);
 
     try {
-      const res = await api.post("/api/token/", { 
-        username, 
-        password 
+      const res = await api.post("/api/token/", {
+        username,
+        password,
       });
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
@@ -140,7 +133,6 @@ export default function UserLoginPage() {
         >
           <FaArrowLeft className="text-xl" />
         </button>
-
       </div>
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
