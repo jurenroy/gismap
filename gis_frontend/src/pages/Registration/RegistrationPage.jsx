@@ -147,7 +147,7 @@ export default function RegisterPage() {
               className="text-[#213555] font-semibold"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/login");
+                navigate("/user/login");
               }}
             >
               Login
