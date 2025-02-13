@@ -65,12 +65,15 @@ export default function RegisterPage() {
   
       console.log("Sending API request with data:", dataToSend);
   
-      const response = await api.post("/api/user/register/", dataToSend);
+      // Send request to Djoser's user registration endpoint
+      const response = await api.post("/auth/users/", dataToSend);
       console.log("API response:", response.data);
+  
+      alert("Registration successful! Please check your email to activate your account.");
       navigate("/user/login");
     } catch (error) {
       console.error("API error:", error.response?.data);
-      alert(error.response?.data?.message || "Registration failed");
+      setErrors(error.response?.data || {});
     } finally {
       setLoading(false);
     }
