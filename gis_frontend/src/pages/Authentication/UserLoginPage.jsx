@@ -97,6 +97,19 @@ export default function LoginPage() {
               </button>
             </div>
 
+            <div className="text-right text-[#213555] text-sm">
+              <a
+                href="#"
+                className="text-[#213555] font-semibold hover:underline"
+                onClick={(e) => {
+                  e.preventDefault(); // Prevent default link behavior
+                  navigate("#"); // edit here to redirect to somewhere
+                }}
+              >
+                Forgot your password?
+              </a>
+            </div>
+
             {loading && <LoadingIndicator />}
 
             <button
