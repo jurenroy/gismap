@@ -69,8 +69,10 @@ export default function RegisterPage() {
       const response = await api.post("/auth/users/", dataToSend);
       console.log("API response:", response.data);
   
-      alert("Registration successful! Please check your email to activate your account.");
-      navigate("/user/login");
+      // alert("Registration successful! Please check your email to activate your account.");
+      
+      // Redirect to an activation-pending page instead of login
+      navigate("/activation-pending");  
     } catch (error) {
       console.error("API error:", error.response?.data);
       setErrors(error.response?.data || {});

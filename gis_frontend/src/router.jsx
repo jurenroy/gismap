@@ -7,6 +7,8 @@ import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
 import RegistrationPage from "./pages/Registration/RegistrationPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ActivationPending from "./waitingPages/ActivationPending.jsx";
+import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 
 function Logout() {
   localStorage.clear()
@@ -56,6 +58,16 @@ const router = createBrowserRouter([
   {
     path: "/register",
     element: <RegisterAndLogout />
+  },
+
+  {
+    path: "user/activate/:uid/:token",
+    element: <ActivateAccountPage />
+  },
+
+  {
+    path: "/activation-pending",
+    element: <ActivationPending />
   },
 
   {

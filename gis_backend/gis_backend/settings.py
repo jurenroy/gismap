@@ -62,18 +62,39 @@ INSTALLED_APPS = [
     'djoser',
 ]
 
+FRONTEND_URL = "http://localhost:5173"  # Change to your frontend URL
+
 DJOSER = {
     "USER_ID_FIELD": "id",
     "LOGIN_FIELD": "username",  # If logging in via email
     "SEND_ACTIVATION_EMAIL": True,
     "SEND_CONFIRMATION_EMAIL": True,
-    "ACTIVATION_URL": "auth/users/activation/{uid}/{token}",
+    "ACTIVATION_URL": FRONTEND_URL + "/user/activate/{uid}/{token}/",  # ✅ Fix here
     "PASSWORD_RESET_CONFIRM_URL": "password-reset/{uid}/{token}/",
     "SERIALIZERS": {
         "user_create": "api.serializers.CustomUserCreateSerializer",
         "user": "api.serializers.UserSerializer",
     },
+    "EMAIL": {
+        "activation": "api.email.CustomActivationEmail",
+    },
 }
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [os.path.join(BASE_DIR, "templates")],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    }
+]
 
 AUTH_USER_MODEL = 'gis.User'
 
@@ -165,7 +186,7 @@ CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOWS_CREDENTIALS = True
 
 # SMTP Email Configuration
-EEMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
