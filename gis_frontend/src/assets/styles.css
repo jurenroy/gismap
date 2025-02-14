@@ -1,0 +1,30 @@
+/* Custom ZoomControl styles */
+.custom-zoom-control {
+  position: absolute;
+  bottom: 50px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.zoom-button {
+  background-color: #ffffff; /* Green background */
+  color: #213555;
+  border: none;
+  border-radius: 35%;
+  width: 40px;
+  height: 40px;
+  font-size: 30px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.zoom-button:hover {
+  background-color: #213555; /* Darker green on hover */
+  color: #ffffff;
+}
