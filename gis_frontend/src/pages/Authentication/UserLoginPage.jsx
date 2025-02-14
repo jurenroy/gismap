@@ -138,7 +138,7 @@ export default function LoginPage() {
           </span>
         </p>
 
-        <p className="mt-2 text-black"> TESTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT</p>
+        <p className="mt-2 text-black"> utro</p>
 
         {/* Back Button */}
         <button
