@@ -19,7 +19,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await api.post("/api/token/", {
+      const res = await api.post("/api/user/login/", {
         username,
         password,
       });
@@ -140,7 +140,7 @@ export default function LoginPage() {
 
         {/* Back Button */}
         <button
-          onClick={() => navigate(-1)} // Goes back to the previous page
+          onClick={() => navigate("/")} // Goes back to the previous page
           className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
           style={{ width: "50px", height: "50px" }} // Square shape
         >

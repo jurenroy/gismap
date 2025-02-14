@@ -1,20 +1,4 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Activate Your Account</title>
-</head>
-<body>
-    <h2>Welcome to Our Website!</h2>
-    <p>Thank you for registering. Please activate your account by clicking the button below:</p>
-
-    <a href="http://localhost:5173/user/activate/{{ uid }}/{{ token }}/"
-       style="display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px;">
-        Activate Your Account
-    </a>
-
-    <p>If the button above does not work, copy and paste this link in your browser:</p>
-    <p>http://localhost:5173/user/activate/{{ uid }}/{{ token }}/</p>
-
-    <p>Best regards,<br>DENR - MGB</p>
-</body>
-</html>
+<p>Hi {{ user.get_full_name|default:user.email }},</p>
+<p>Thank you for registering! Please click the link below to activate your account:</p>
+<p><a href="{{ activation_url }}">{{ activation_url }}</a></p>
+<p>If you did not sign up, you can ignore this email.</p>

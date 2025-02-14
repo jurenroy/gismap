@@ -5,6 +5,8 @@ import uuid
 # Create your models here.
 class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
+    is_deactivated = models.BooleanField(default=False)
+    is_activated = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"

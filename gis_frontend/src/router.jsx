@@ -5,19 +5,19 @@ import PreLoginPage from "./pages/Authentication/PreLoginPage.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
-import RegistrationPage from "./pages/Registration/RegistrationPage";
+import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 
 function Logout() {
   localStorage.clear()
-  return <Navigate to="/login" />
+  return <Navigate to="user/login" />
 }
 
 function RegisterAndLogout() {
     localStorage.clear()
-    return <RegistrationPage />
+    return <RegisterPage />
 }
 
 const router = createBrowserRouter([
@@ -56,7 +56,7 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/register",
+    path: "/register/",
     element: <RegisterAndLogout />
   },
 

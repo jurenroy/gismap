@@ -42,6 +42,7 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
+    "AUTH_HEADER_TYPES": ("JWT",),
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
@@ -60,20 +61,25 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'djoser',
+    "django_extensions",
 ]
 
-FRONTEND_URL = "http://localhost:5173"  # Change to your frontend URL
+DOMAIN = "http://localhost:5173"  # Change to your frontend URL
+SITE_NAME = "DENR-MGB GIS"  # Change to your site name
 
 DJOSER = {
     "USER_ID_FIELD": "id",
     "LOGIN_FIELD": "username",  # If logging in via email
     "SEND_ACTIVATION_EMAIL": True,
     "SEND_CONFIRMATION_EMAIL": True,
-    "ACTIVATION_URL": FRONTEND_URL + "/user/activate/{uid}/{token}/",  # ✅ Fix here
+    "ACTIVATION_URL": "auth/activate/?uid={uid}&token={token}",  # ✅ Fix here
+    "USER_ACTIVATION_REQUIRED": True,  # Prevents login before activation
     "PASSWORD_RESET_CONFIRM_URL": "password-reset/{uid}/{token}/",
     "SERIALIZERS": {
         "user_create": "api.serializers.CustomUserCreateSerializer",
+        'current_user': 'api.serializers.UserSerializer',
         "user": "api.serializers.UserSerializer",
+        "token_obtain_pair": "api.serializers.CustomTokenObtainPairSerializer",
     },
     "EMAIL": {
         "activation": "api.email.CustomActivationEmail",
@@ -83,7 +89,7 @@ DJOSER = {
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [os.path.join(BASE_DIR, "templates")],
+        "DIRS": [BASE_DIR / "templates"],  # Make sure Django looks for templates here
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -93,7 +99,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
             ],
         },
-    }
+    },
 ]
 
 AUTH_USER_MODEL = 'gis.User'
@@ -110,22 +116,6 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'gis_backend.urls'
-
-TEMPLATES = [
-    {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-            ],
-        },
-    },
-]
 
 WSGI_APPLICATION = 'gis_backend.wsgi.application'
 
