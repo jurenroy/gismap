@@ -1,162 +1,203 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
-import api from "../../api";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  FaUser,
+  FaLock,
+  FaEnvelope,
+  FaEye,
+  FaEyeSlash,
+  FaArrowLeft,
+} from "react-icons/fa";
 import LoadingIndicator from "../../components/LoadingIndicator";
+import api from "../../api";
 
 export default function RegisterPage() {
-  const [formData, setFormData] = useState({
-    first_name: "",
-    middle_name: "",
-    last_name: "",
-    username: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-  });
-
-  const [errors, setErrors] = useState({}); // State for form validation errors
+  const [firstname, setFirstname] = useState("");
+  const [middlename, setMiddlename] = useState("");
+  const [lastname, setLastname] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState(""); // Added state for confirmPassword
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const validateForm = () => {
-    let newErrors = {};
-
-    if (!formData.first_name) newErrors.first_name = "First name is required";
-    if (!formData.last_name) newErrors.last_name = "Last name is required";
-    if (!formData.middle_name) newErrors.middle_name = "Middle name is required";
-    if (!formData.username) newErrors.username = "Username is required";
-    if (!formData.email) {
-      newErrors.email = "Email is required";
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Invalid email format";
-    }
-
-    if (!formData.password) {
-      newErrors.password = "Password is required";
-    } else if (formData.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
-    }
-
-    if (!formData.confirmPassword) {
-      newErrors.confirmPassword = "Confirm Password is required";
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-  
-    if (!validateForm()) return;
-  
     setLoading(true);
+
     try {
-      const { confirmPassword, ...dataToSend } = formData; // Remove confirmPassword
-  
-      console.log("Sending API request with data:", dataToSend);
-  
-      const response = await api.post("/api/user/register/", dataToSend);
-      console.log("API response:", response.data);
-      navigate("/user/login");
+      await api.post("/api/register/", {
+        firstname,
+        middlename,
+        lastname,
+        username,
+        email,
+        password,
+        confirmPassword,
+      });
+      navigate("/login");
     } catch (error) {
-      console.error("API error:", error.response?.data);
-      alert(error.response?.data?.message || "Registration failed");
+      alert(
+        "Registration failed: " +
+          (error.response?.data?.message || "An error occurred")
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex h-screen">
-      <div className="w-1/3 flex flex-col justify-center items-center bg-white p-8">
+    <div className="flex h-screen justify-center items-center">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8">
         <img
-          src="./src/assets/denr_logo.png" // Update with the correct path
+          src="../src/assets/denr_logo.png"
           alt="DENR Logo"
-          className="w-40 mb-2" // Increased size from w-24 to w-40
+          className="w-[230px] mb-2"
         />
-        <h1 className="text-[#213555] text-6xl font-bold mb-2">Welcome!</h1>{" "}
-        <p className="text-[#213555] font-medium mb-7">
-          Please fill out the forms to register.
+        <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
+          Sign Up
+        </h1>
+        <p className="text-[#213555] font-medium mb-6">
+          Create your DENR account
         </p>
-        <form onSubmit={handleSubmit} className="w-full flex flex-col items-center">
-          {Object.entries(formData).map(([key, value]) => (
-            key !== "confirmPassword" && key !== "password" ? (
+
+        <form onSubmit={handleSubmit} className="space-y-3 w-full">
+          <div className="space-y-3 w-full">
+            <input
+              type="text"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              value={firstname}
+              onChange={(e) => setFirstname(e.target.value)}
+              placeholder="First Name"
+            />
+            <input
+              type="text"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              value={middlename}
+              onChange={(e) => setMiddlename(e.target.value)}
+              placeholder="Middle Name"
+            />
+            <input
+              type="text"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              value={lastname}
+              onChange={(e) => setLastname(e.target.value)}
+              placeholder="Last Name"
+            />
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaUser className="text-lg" />
+              </div>
               <input
-                key={key}
                 type="text"
-                name={key}
-                placeholder={key
-                  .replace(/_/g, " ") // Replace underscores with spaces
-                  .replace(/\b\w/g, (char) => char.toUpperCase()) // Capitalize each word
-                }
-                className="w-80 p-3 border rounded-lg mb-3 shadow-md"
-                value={value}
-                onChange={handleChange}
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username"
               />
-            ) : null
-          ))}
-          {errors.email && <p className="text-red-500 text-sm">{errors.email}</p>}
-          <div className="relative w-80">
-            <input
-              type={showPassword ? "text" : "password"}
-              name="password"
-              placeholder="Password"
-              className="w-full p-3 border rounded-lg shadow-md pr-10 text-gray-700"
-              value={formData.password}
-              onChange={handleChange}
-            />
-            <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" onClick={() => setShowPassword(!showPassword)}>
-              {showPassword ? <FaEye /> : <FaEyeSlash />}
+            </div>
+
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaEnvelope className="text-lg" />
+              </div>
+              <input
+                type="email"
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email"
+              />
+            </div>
+
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaLock className="text-lg" />
+              </div>
+              <input
+                type={showPassword ? "text" : "password"}
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="px-4 text-gray-500 focus:outline-none"
+              >
+                {showPassword ? (
+                  <FaEye className="text-lg" />
+                ) : (
+                  <FaEyeSlash className="text-lg" />
+                )}
+              </button>
+            </div>
+
+            <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
+              <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
+                <FaLock className="text-lg" />
+              </div>
+              <input
+                type={showConfirmPassword ? "text" : "password"} // Fixed input type
+                className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm Password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                className="px-4 text-gray-500 focus:outline-none"
+              >
+                {showConfirmPassword ? (
+                  <FaEye className="text-lg" />
+                ) : (
+                  <FaEyeSlash className="text-lg" />
+                )}
+              </button>
+            </div>
+
+            {loading && <LoadingIndicator />}
+
+            <button
+              className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150 text-white mt-10 p-3 rounded-lg shadow-md"
+              type="submit"
+            >
+              Register
             </button>
           </div>
-          {errors.password && <p className="text-red-500 text-sm">{errors.password}</p>}
-          <div className="relative w-80 mt-3">
-            <input
-              type={showConfirmPassword ? "text" : "password"}
-              name="confirmPassword"
-              placeholder="Confirm Password"
-              className="w-full p-3 border rounded-lg shadow-md pr-10 text-gray-700"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-            />
-            <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#213555]" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
-              {showConfirmPassword ? <FaEye /> : <FaEyeSlash />}
-            </button>
-          </div>
-          {errors.confirmPassword && <p className="text-red-500 text-sm">{errors.confirmPassword}</p>}
-          {loading && <LoadingIndicator />}
-          <button type="submit" className="w-80 bg-[#213555] text-white p-3 rounded-lg shadow-md mt-8">
-            Register
-          </button>
         </form>
-        <p className="mt-1 text-black">
-          Already have an account?
-          <span className="ml-1">
+
+        <p className="mt-2 text-black">
+          Already have an account? <span></span>
+          <span>
             <a
               href="#"
-              className="text-[#213555] font-semibold"
+              className="text-[#213555] font-semibold hover:underline"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/user/login");
+                navigate("/login");
               }}
             >
               Login
             </a>
           </span>
         </p>
+
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-6 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
+          style={{ width: "50px", height: "50px" }}
+        >
+          <FaArrowLeft className="text-xl" />
+        </button>
       </div>
 
-      <div className="w-2/3">
+      <div className="w-2/3 h-full hidden lg:block">
         <iframe
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125782.66351101962!2d124.58497920736772!3d8.45423621854137!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff8bf9f49051cf%3A0x70f92a2cf9b08a27!2sCagayan%20de%20Oro%2C%20Misamis%20Oriental!5e0!3m2!1sen!2sph!4v1707550250032!5m2!1sen!2sph"
           width="100%"

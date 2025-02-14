@@ -59,7 +59,21 @@ INSTALLED_APPS = [
     'api',
     'rest_framework',
     'corsheaders',
+    'djoser',
 ]
+
+DJOSER = {
+    "USER_ID_FIELD": "id",
+    "LOGIN_FIELD": "username",  # If logging in via email
+    "SEND_ACTIVATION_EMAIL": True,
+    "SEND_CONFIRMATION_EMAIL": True,
+    "ACTIVATION_URL": "auth/users/activation/{uid}/{token}",
+    "PASSWORD_RESET_CONFIRM_URL": "password-reset/{uid}/{token}/",
+    "SERIALIZERS": {
+        "user_create": "api.serializers.CustomUserCreateSerializer",
+        "user": "api.serializers.UserSerializer",
+    },
+}
 
 AUTH_USER_MODEL = 'gis.User'
 
@@ -149,3 +163,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOWS_CREDENTIALS = True
+
+# SMTP Email Configuration
+EEMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'gabbylacar7@gmail.com'
+EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'  # Use App Password, NOT your Gmail password!
+DEFAULT_FROM_EMAIL = 'gabbylacar7@gmail.com'
