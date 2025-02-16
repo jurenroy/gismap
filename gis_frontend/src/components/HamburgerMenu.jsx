@@ -1,4 +1,18 @@
+/**
+ * HamburgerMenu Component
+ * 
+ * Provides a collapsible menu with drawing tools and actions.
+ * Features:
+ * - Toggle menu visibility
+ * - Drawing tools selection (point, line, polygon, rectangle, circle)
+ * - Clear all drawings
+ * - Save drawn items
+ * 
+ * The menu uses the DrawingContext to manage drawing modes and state.
+ */
+
 import React, { useState } from 'react';
+import { useDrawing } from '../context/DrawingContext';
 import { 
   IoChevronBack,
   IoLocationSharp,
@@ -6,20 +20,60 @@ import {
   IoPerson,
   IoLogOut,
   IoSquareOutline,
-  IoEllipseOutline
+  IoEllipseOutline,
+  IoTrashOutline,
+  IoSaveOutline
 } from 'react-icons/io5';
 import { TbPolygon, TbLine } from 'react-icons/tb';
 
+/**
+ * HamburgerMenu component
+ * 
+ * @returns {JSX.Element} The HamburgerMenu component
+ */
 const HamburgerMenu = () => {
+  // State for menu visibility
   const [isOpen, setIsOpen] = useState(false);
+  const { drawingMode, setDrawingMode } = useDrawing();
 
+  /**
+   * Toggle menu open/close
+   */
   const toggleMenu = () => {
     setIsOpen(!isOpen);
+  };
+
+  /**
+   * Handle drawing tool selection
+   * @param {string} toolId - The drawing mode to activate
+   */
+  const handleToolClick = (toolId) => {
+    if (drawingMode === toolId) {
+      setDrawingMode(null); // Turn off the tool if it's already active
+    } else {
+      setDrawingMode(toolId); // Activate the selected tool
+    }
+  };
+
+  /**
+   * Clear all drawings from the map
+   */
+  const handleClearAll = () => {
+    setDrawingMode('clear'); // Triggers clear functionality in DrawingTools
+  };
+
+  /**
+   * Save all drawn items (placeholder for future implementation)
+   */
+  const handleSave = () => {
+    // TODO: Implement save functionality
+    console.log('Save functionality to be implemented');
   };
 
   return (
     <>
       <div className="absolute top-5 left-5 z-[1000]">
+        {/* Hamburger button */}
         <button 
           className="flex flex-col justify-around w-10 h-10 bg-white border-none cursor-pointer p-2 z-10 rounded-lg shadow-md hover:bg-gray-50 transition-colors"
           onClick={toggleMenu}
@@ -44,25 +98,64 @@ const HamburgerMenu = () => {
         <div className="mb-8">
           <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Tools</div>
           <div className="flex flex-col gap-2">
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            <button 
+              onClick={() => handleToolClick('point')}
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
+                drawingMode === 'point' ? 'bg-[#213555] text-white' : 'text-[#213555] hover:bg-[#213555]/10'
+              }`}
+            >
               <IoLocationSharp className="text-xl" />
               Draw point
             </button>
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            <button 
+              onClick={() => handleToolClick('line')}
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
+                drawingMode === 'line' ? 'bg-[#213555] text-white' : 'text-[#213555] hover:bg-[#213555]/10'
+              }`}
+            >
               <TbLine className="text-xl" />
               Draw LineString
             </button>
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            <button 
+              onClick={() => handleToolClick('polygon')}
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
+                drawingMode === 'polygon' ? 'bg-[#213555] text-white' : 'text-[#213555] hover:bg-[#213555]/10'
+              }`}
+            >
               <TbPolygon className="text-xl" />
               Draw Polygon
             </button>
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            <button 
+              onClick={() => handleToolClick('rectangle')}
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
+                drawingMode === 'rectangle' ? 'bg-[#213555] text-white' : 'text-[#213555] hover:bg-[#213555]/10'
+              }`}
+            >
               <IoSquareOutline className="text-xl" />
               Draw Rectangle Polygon
             </button>
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            <button 
+              onClick={() => handleToolClick('circle')}
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
+                drawingMode === 'circle' ? 'bg-[#213555] text-white' : 'text-[#213555] hover:bg-[#213555]/10'
+              }`}
+            >
               <IoEllipseOutline className="text-xl" />
               Draw Circular Polygon
+            </button>
+            <button 
+              onClick={handleClearAll}
+              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+            >
+              <IoTrashOutline className="text-xl" />
+              Clear All Drawings
+            </button>
+            <button 
+              onClick={handleSave}
+              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+            >
+              <IoSaveOutline className="text-xl" />
+              Save Drawings
             </button>
           </div>
         </div>
