@@ -1,24 +1,25 @@
-import React from "react";
-import { useMap } from "react-leaflet";
+import React from 'react';
+import { useMap } from 'react-leaflet';
+import { IoAdd, IoRemove } from 'react-icons/io5';
 
 const CustomZoomControl = () => {
   const map = useMap();
 
-  const zoomIn = () => {
-    map.setZoom(map.getZoom() + 1);
+  const handleZoomIn = () => {
+    map.zoomIn();
   };
 
-  const zoomOut = () => {
-    map.setZoom(map.getZoom() - 1);
+  const handleZoomOut = () => {
+    map.zoomOut();
   };
 
   return (
     <div className="custom-zoom-control">
-      <button onClick={zoomIn} className="zoom-button">
-        +
+      <button className="zoom-button" onClick={handleZoomIn} aria-label="Zoom in">
+        <IoAdd />
       </button>
-      <button onClick={zoomOut} className="zoom-button">
-        -
+      <button className="zoom-button" onClick={handleZoomOut} aria-label="Zoom out">
+        <IoRemove />
       </button>
     </div>
   );
