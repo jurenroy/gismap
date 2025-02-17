@@ -27,6 +27,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework import generics
 from djoser.serializers import UserCreateSerializer
 from .serializers import CustomTokenObtainPairSerializer
+from decouple import config
 
 User = get_user_model()
 

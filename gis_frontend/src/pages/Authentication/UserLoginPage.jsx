@@ -19,7 +19,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await api.post("/api/user/login/", {
+      const res = await api.post("auth/jwt/create/", {
         username,
         password,
       });

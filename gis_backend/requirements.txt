@@ -11,3 +11,4 @@ python-dotenv
 djoser
 django-environ
 django-extensions
+python-decouple

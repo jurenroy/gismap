@@ -12,6 +12,7 @@
  */
 
 import React, { useState } from 'react';
+import { useNavigate } from "react-router-dom";
 import { useDrawing } from '../context/DrawingContext';
 import { 
   IoChevronBack,
@@ -26,6 +27,7 @@ import {
 } from 'react-icons/io5';
 import { TbPolygon, TbLine } from 'react-icons/tb';
 
+
 /**
  * HamburgerMenu component
  * 
@@ -35,6 +37,12 @@ const HamburgerMenu = () => {
   // State for menu visibility
   const [isOpen, setIsOpen] = useState(false);
   const { drawingMode, setDrawingMode } = useDrawing();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    localStorage.clear(); // Clear storage
+    navigate("/user/login"); // Navigate to login page
+  };
 
   /**
    * Toggle menu open/close
@@ -181,7 +189,8 @@ const HamburgerMenu = () => {
         </div>
 
         <div className="absolute bottom-5 left-5 right-5">
-          <button className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#213555] text-white rounded-lg hover:bg-[#1a2a44] transition-colors font-medium">
+          <button className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#213555] text-white rounded-lg hover:bg-[#1a2a44] transition-colors font-medium"
+          onClick={handleLogout}>
             <IoLogOut className="text-xl" />
             LOGOUT
           </button>
