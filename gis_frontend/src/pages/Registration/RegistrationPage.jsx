@@ -41,13 +41,13 @@ const handleSubmit = async (e) => {
     setLoading(true);
     try {
       const dataToSend = {
-        first_name,
-        middle_name,
-        last_name,
-        username,
-        email,
+        first_name: first_name.trim(),
+        middle_name: middle_name.trim(),
+        last_name: last_name.trim(),
+        username: username.trim(),
+        email: email.trim(),
         password,
-        re_password: confirmPassword, // Add re_password field
+        re_password: confirmPassword,
       };
       console.log("Sending API request with data:", dataToSend);
 
