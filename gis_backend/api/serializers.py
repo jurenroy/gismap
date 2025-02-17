@@ -13,28 +13,32 @@ class CustomUserCreateSerializer(UserCreateSerializer):
     class Meta(UserCreateSerializer.Meta):
         model = User
         fields = ('id', 'first_name', 'middle_name', 'last_name', 
-                  'username', 'email', 'password', 'is_active', 'is_deactivated')  
-        extra_kwargs = {'password': {'write_only': True}}
+                  'username', 'email', 'password')  
+        extra_kwargs = {
+            'password': {'write_only': True},
+            'email': {'required': True}
+        }
 
     def create(self, validated_data):
         user = User(**validated_data)
         user.set_password(validated_data['password'])
+        user.is_active = False  
         user.save()
         return user
     
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
-        model = User  # ✅ Explicitly define the model
+        model = User  
         fields = [
             'id', 'first_name', 'last_name', 'email', 
             'username', 'is_active', 'is_deactivated'
         ]
+        read_only_fields = ['is_active']  
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
-        username = validated_attr.get('username', None)  # ✅ Fix: Avoid key error
+        username = validated_attr.get('username', None)  
 
-        # Use request.user to avoid unnecessary queries
         user = self.context["request"].user if "request" in self.context else None
 
         if not user:
@@ -55,13 +59,13 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
 
-        user = self.user  # ✅ Use self.user instead of querying manually
+        user = self.user  
 
         if not user.is_active:
-            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")  # ✅ Custom message
+            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")  
 
         if user.is_deactivated:
-            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")  # ✅ Custom message
+            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")  
 
         data.update({
             "id": user.id,

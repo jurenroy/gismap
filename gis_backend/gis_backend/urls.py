@@ -16,23 +16,17 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from api.views import CreateUserView
-from api.views import CustomTokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView
+from api.views import CustomTokenObtainPairView, CustomUserViewSet
+from rest_framework.routers import DefaultRouter
+
+router = DefaultRouter()
+router.register("users", CustomUserViewSet, basename="users")
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    # path('api/user/register/', CreateUserView.as_view(), name='register'),
-    # path('api/user/login/', CustomTokenObtainPairView.as_view(), name='login'),
-    # path('api/token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('api/token/refresh/', TokenRefreshView.as_view(), name='refresh'),
-
-
-    # mao ni ang mga changes dri karun
-    # mugana na siya sa postman og sa REST Framework
-    # wala pa nako nabutang sa frontend
-    path("activate/", include("api.urls")),
-    path("auth/jwt/create", CustomTokenObtainPairView.as_view(), name="custom_jwt_create"),
-    path("auth/", include("djoser.urls")),
-    path("auth/", include("djoser.urls.jwt")),
+    path('auth/', include(router.urls)),
+    path('auth/', include('djoser.urls')),
+    path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 ]

@@ -28,6 +28,7 @@ from rest_framework import generics
 from djoser.serializers import UserCreateSerializer
 from .serializers import CustomTokenObtainPairSerializer
 from decouple import config
+from djoser.views import UserViewSet
 
 User = get_user_model()
 
@@ -98,3 +99,10 @@ class CreateUserView(generics.CreateAPIView):
 #     result = requests.post(post_url, data=post_data)
 
 #     return Response('Thank you for activating your account you can now go back to the main site')
+
+
+class CustomUserViewSet(UserViewSet):
+    def get_permissions(self):
+        if self.action == "activation":
+            self.permission_classes = [AllowAny]
+        return super().get_permissions()

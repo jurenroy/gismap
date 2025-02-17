@@ -47,6 +47,7 @@ const handleSubmit = async (e) => {
         username,
         email,
         password,
+        re_password: confirmPassword, // Add re_password field
       };
       console.log("Sending API request with data:", dataToSend);
 
@@ -54,11 +55,24 @@ const handleSubmit = async (e) => {
       console.log("API response:", response.data);
 
       setMessage("Registration successful! Please check your email for verification.");
-
-      navigate("/activation-pending"); // ✅ Redirect to ActivationPending page
+      navigate("/activation-pending");
     } catch (error) {
       console.error("API error:", error.response?.data);
-      setMessage(error.response?.data?.message || "Registration failed");
+      // Improved error message handling
+      const errorData = error.response?.data;
+      let errorMessage = "Registration failed. ";
+      
+      if (typeof errorData === 'object') {
+        Object.keys(errorData).forEach(key => {
+          if (Array.isArray(errorData[key])) {
+            errorMessage += `${key}: ${errorData[key].join(', ')} `;
+          }
+        });
+      } else {
+        errorMessage += errorData?.message || "Please try again.";
+      }
+      
+      setMessage(errorMessage);
     } finally {
       setLoading(false);
     }
