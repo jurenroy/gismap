@@ -1,0 +1,84 @@
+/* Custom ZoomControl styles */
+.custom-zoom-control {
+  position: absolute;
+  bottom: 30px;  /* Moved closer to bottom */
+  right: 30px;   /* Moved slightly more to the right */
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;      /* Reduced gap to make it more compact */
+  background-color: #ffffff;
+  padding: 4px;
+  border-radius: 25px;  /* Pill shape container */
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.zoom-button {
+  background-color: #ffffff;
+  color: #213555;
+  border: none;
+  border-radius: 50%;  /* Perfect circle for buttons */
+  width: 36px;        /* Slightly smaller buttons */
+  height: 36px;
+  font-size: 24px;    /* Slightly smaller icons */
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;  /* Smooth transition for hover effects */
+}
+
+.zoom-button:hover {
+  background-color: #213555;
+  color: #ffffff;
+}
+
+/* Map Search styles */
+.map-search-container {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  width: 300px;
+}
+
+.map-search-form {
+  display: flex;
+  gap: 8px;
+  background: white;
+  padding: 8px;
+  border-radius: 25px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.map-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 8px 12px;
+  font-size: 14px;
+  background: transparent;
+}
+
+.map-search-button {
+  background: #213555;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.map-search-button:hover {
+  background: #1a2a44;
+}
+
+.map-search-button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
