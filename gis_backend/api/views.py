@@ -48,7 +48,7 @@ def check_username_exists(request):
 
 @api_view(['GET'])
 def home(request):
-    return Response({'detail': 'DENR-MGB Map!! Supp bruhhh'}, status=status.HTTP_200_OK)
+    return Response({'detail': 'Welcome to DENR Mapping System'}, status=status.HTTP_200_OK)
 
   
 # @api_view(['POST'])

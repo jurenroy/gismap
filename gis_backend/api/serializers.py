@@ -3,12 +3,17 @@ from gis.models import User
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
+from rest_framework.exceptions import AuthenticationFailed
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 class CustomUserCreateSerializer(UserCreateSerializer):
     class Meta(UserCreateSerializer.Meta):
         model = User
-        fields = ('id', 'first_name', 'middle_name', 'last_name', 'username', 'email', 'password', 'is_active','is_deactivated',)	
+        fields = ('id', 'first_name', 'middle_name', 'last_name', 
+                  'username', 'email', 'password', 'is_active', 'is_deactivated')  
         extra_kwargs = {'password': {'write_only': True}}
 
     def create(self, validated_data):
@@ -18,7 +23,8 @@ class CustomUserCreateSerializer(UserCreateSerializer):
         return user
     
 class UserSerializer(BaseUserSerializer):
-    class Meta(BaseUserSerializer.Meta):  # Fix: Use BaseUserSerializer.Meta
+    class Meta(BaseUserSerializer.Meta):
+        model = User  # ✅ Explicitly define the model
         fields = [
             'id', 'first_name', 'last_name', 'email', 
             'username', 'is_active', 'is_deactivated'
@@ -26,38 +32,36 @@ class UserSerializer(BaseUserSerializer):
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
-        username = validated_attr.get('username')
+        username = validated_attr.get('username', None)  # ✅ Fix: Avoid key error
 
-        try:
-            user = User.objects.get(username=username)  # Fix: Capitalize "User"
-        except User.DoesNotExist:
-            raise serializers.ValidationError("User not found")  # Handle missing user properly
+        # Use request.user to avoid unnecessary queries
+        user = self.context["request"].user if "request" in self.context else None
+
+        if not user:
+            try:
+                user = User.objects.get(username=username)
+            except User.DoesNotExist:
+                raise serializers.ValidationError({"detail": "User not found"})
 
         if user.is_deactivated:
-            raise serializers.ValidationError("Account deactivated")  # Fix: Proper error message
+            raise serializers.ValidationError({"detail": "Account deactivated"})
 
         if not user.is_active:
-            raise serializers.ValidationError("Account not activated")  # Fix: Proper error message
+            raise serializers.ValidationError({"detail": "Account not activated"})
 
         return validated_attr
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
-        username = attrs.get("username")
-        try:
-            user = User.objects.get(username=username)
-        except User.DoesNotExist:
-            raise serializers.ValidationError({"detail": "Invalid username or password"})
-
-        # Prevent login if the account is not activated
-        if not user.is_active:
-            raise serializers.ValidationError({"detail": "Account Not Activated"})  # ✅ Custom message
-
-        # Prevent login if the account is deactivated
-        if user.is_deactivated:
-            raise serializers.ValidationError({"detail": "Account Deactivated"})  # ✅ Custom message
-
         data = super().validate(attrs)
+
+        user = self.user  # ✅ Use self.user instead of querying manually
+
+        if not user.is_active:
+            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")  # ✅ Custom message
+
+        if user.is_deactivated:
+            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")  # ✅ Custom message
 
         data.update({
             "id": user.id,

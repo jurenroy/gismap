@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from decouple import config
 import os
 
 load_dotenv()
@@ -64,32 +65,28 @@ INSTALLED_APPS = [
     "django_extensions",
 ]
 
-DOMAIN = "http://localhost:5173"  # Change to your frontend URL
-SITE_NAME = "DENR-MGB GIS"  # Change to your site name
+DOMAIN = "localhost:5173"  # Changed to remove http://
+SITE_NAME = "DENR-MGB GIS"
 
+# Djoser settings
 DJOSER = {
-    "USER_ID_FIELD": "id",
-    "LOGIN_FIELD": "username",  # If logging in via email
-    "SEND_ACTIVATION_EMAIL": True,
-    "SEND_CONFIRMATION_EMAIL": True,
-    "ACTIVATION_URL": "auth/activate/?uid={uid}&token={token}",  # ✅ Fix here
-    "USER_ACTIVATION_REQUIRED": True,  # Prevents login before activation
-    "PASSWORD_RESET_CONFIRM_URL": "password-reset/{uid}/{token}/",
-    "SERIALIZERS": {
-        "user_create": "api.serializers.CustomUserCreateSerializer",
+    'SERIALIZERS': {
+        'user_create': 'api.serializers.CustomUserCreateSerializer',
+        'user': 'api.serializers.UserSerializer',
         'current_user': 'api.serializers.UserSerializer',
-        "user": "api.serializers.UserSerializer",
-        "token_obtain_pair": "api.serializers.CustomTokenObtainPairSerializer",
     },
-    "EMAIL": {
-        "activation": "api.email.CustomActivationEmail",
-    },
+    'SEND_ACTIVATION_EMAIL': True,
+    'ACTIVATION_URL': 'user/activate/{uid}/{token}',
+    'SEND_CONFIRMATION_EMAIL': True,
+    'PASSWORD_RESET_CONFIRM_URL': 'password/reset/confirm/{uid}/{token}',
+    'USERNAME_RESET_CONFIRM_URL': 'username/reset/confirm/{uid}/{token}',
+    'TOKEN_MODEL': None,
 }
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],  # Make sure Django looks for templates here
+        "DIRS": [],  
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -175,11 +172,11 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOWS_CREDENTIALS = True
 
-# SMTP Email Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# Email settings
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'  # Switch back to SMTP
 EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+EMAIL_PORT = 587
 EMAIL_HOST_USER = 'gabbylacar7@gmail.com'
-EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'  # Use App Password, NOT your Gmail password!
-DEFAULT_FROM_EMAIL = 'gabbylacar7@gmail.com'
+EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'
+DEFAULT_FROM_EMAIL = 'DENR-MGB GIS <gabbylacar7@gmail.com>'
