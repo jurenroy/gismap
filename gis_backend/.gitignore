@@ -27,9 +27,8 @@ db.sqlite3
 db.sqlite3-journal
 media
 
-# Environment variables
+# Environment variables (only ignore .env, not .env.example)
 .env
-.env.*
 
 # IDE
 .idea/
