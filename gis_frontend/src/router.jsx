@@ -1,21 +1,23 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import UserHomePage from "./pages/Home/UserHomePage.jsx";
 import AdminHomePage from "./pages/Home/AdminHomePage.jsx";
 import PreLoginPage from "./pages/Authentication/PreLoginPage.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
-import RegistrationPage from "./pages/Registration/RegistrationPage";
+import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ActivationPending from "./waitingPages/ActivationPending.jsx";
+import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 
 function Logout() {
   localStorage.clear()
-  return <Navigate to="/login" />
+  return <Navigate to="user/login" />
 }
 
 function RegisterAndLogout() {
     localStorage.clear()
-    return <RegistrationPage />
+    return <RegisterPage />
 }
 
 const router = createBrowserRouter([
@@ -54,8 +56,18 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/register",
+    path: "/register/",
     element: <RegisterAndLogout />
+  },
+
+  {
+    path: "user/activate/:uid/:token",
+    element: <ActivateAccountPage />
+  },
+
+  {
+    path: "/activation-pending",
+    element: <ActivationPending />
   },
 
   {

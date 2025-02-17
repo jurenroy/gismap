@@ -12,11 +12,12 @@ import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
 
 export default function RegisterPage() {
-  const [firstname, setFirstname] = useState("");
-  const [middlename, setMiddlename] = useState("");
-  const [lastname, setLastname] = useState("");
+  const [first_name, setFirstname] = useState("");
+  const [middle_name, setMiddlename] = useState("");
+  const [last_name, setLastname] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState(""); // Added state for confirmPassword
   const [showPassword, setShowPassword] = useState(false);
@@ -24,30 +25,59 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  const validateForm = () => {
+    if (password !== confirmPassword) {
+      setMessage("Passwords do not match!");
+      return false;
+    }
+    return true;
+  };
 
+
+const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    setLoading(true);
     try {
-      await api.post("/api/register/", {
-        firstname,
-        middlename,
-        lastname,
+      const dataToSend = {
+        first_name,
+        middle_name,
+        last_name,
         username,
         email,
         password,
-        confirmPassword,
-      });
-      navigate("/login");
+        re_password: confirmPassword, // Add re_password field
+      };
+      console.log("Sending API request with data:", dataToSend);
+
+      const response = await api.post("/auth/users/", dataToSend);
+      console.log("API response:", response.data);
+
+      setMessage("Registration successful! Please check your email for verification.");
+      navigate("/activation-pending");
     } catch (error) {
-      alert(
-        "Registration failed: " +
-          (error.response?.data?.message || "An error occurred")
-      );
+      console.error("API error:", error.response?.data);
+      // Improved error message handling
+      const errorData = error.response?.data;
+      let errorMessage = "Registration failed. ";
+      
+      if (typeof errorData === 'object') {
+        Object.keys(errorData).forEach(key => {
+          if (Array.isArray(errorData[key])) {
+            errorMessage += `${key}: ${errorData[key].join(', ')} `;
+          }
+        });
+      } else {
+        errorMessage += errorData?.message || "Please try again.";
+      }
+      
+      setMessage(errorMessage);
     } finally {
       setLoading(false);
     }
-  };
+};
+
 
   return (
     <div className="flex h-screen justify-center items-center">
@@ -63,27 +93,27 @@ export default function RegisterPage() {
         <p className="text-[#213555] font-medium mb-6">
           Create your DENR account
         </p>
-
+        {message && <p>{message}</p>}
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           <div className="space-y-3 w-full">
             <input
               type="text"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              value={firstname}
+              value={first_name}
               onChange={(e) => setFirstname(e.target.value)}
               placeholder="First Name"
             />
             <input
               type="text"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              value={middlename}
+              value={middle_name}
               onChange={(e) => setMiddlename(e.target.value)}
               placeholder="Middle Name"
             />
             <input
               type="text"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              value={lastname}
+              value={last_name}
               onChange={(e) => setLastname(e.target.value)}
               placeholder="Last Name"
             />
@@ -180,7 +210,7 @@ export default function RegisterPage() {
               className="text-[#213555] font-semibold hover:underline"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/login");
+                navigate("/user/login/");
               }}
             >
               Login
