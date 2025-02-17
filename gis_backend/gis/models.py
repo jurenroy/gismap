@@ -1,12 +1,43 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 import uuid
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Create your models here.
 class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        # Log the incoming data
+        logger.info(f"Saving user {self.username} with fields:")
+        logger.info(f"First name: '{self.first_name}'")
+        logger.info(f"Middle name: '{self.middle_name}'")
+        logger.info(f"Last name: '{self.last_name}'")
+        
+        # Clean the fields
+        if self.first_name is not None:
+            self.first_name = self.first_name.strip()
+        if self.middle_name is not None:
+            self.middle_name = self.middle_name.strip()
+        if self.last_name is not None:
+            self.last_name = self.last_name.strip()
+        if self.username is not None:
+            self.username = self.username.strip()
+        if self.email is not None:
+            self.email = self.email.strip()
+            
+        # Call parent save
+        super().save(*args, **kwargs)
+        
+        # Log the saved data
+        logger.info(f"Saved user {self.username} with fields:")
+        logger.info(f"First name: '{self.first_name}'")
+        logger.info(f"Middle name: '{self.middle_name}'")
+        logger.info(f"Last name: '{self.last_name}'")
 
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"

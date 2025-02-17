@@ -73,6 +73,7 @@ DJOSER = {
         'user_create': 'api.serializers.CustomUserCreateSerializer',
         'user': 'api.serializers.UserSerializer',
         'current_user': 'api.serializers.UserSerializer',
+        'user_create_password_retype': 'api.serializers.CustomUserCreateSerializer',
     },
     'SEND_ACTIVATION_EMAIL': True,
     'ACTIVATION_URL': 'user/activate/{uid}/{token}',
@@ -87,8 +88,12 @@ DJOSER = {
     'USERNAME_RESET_CONFIRM_RETYPE': True,
     'PASSWORD_RESET_SHOW_EMAIL_NOT_FOUND': True,
     'USERNAME_RESET_SHOW_EMAIL_NOT_FOUND': True,
-    'DOMAIN': config('DOMAIN'),
-    'SITE_NAME': config('SITE_NAME'),
+    'DOMAIN': 'localhost:5173',
+    'SITE_NAME': 'DENR-MGB GIS',
+    'EMAIL': {
+        'activation': 'api.email.ActivationEmail',
+        'confirmation': 'api.email.ConfirmationEmail',
+    },
     'PERMISSIONS': {
         'activation': ['rest_framework.permissions.AllowAny'],
         'password_reset': ['rest_framework.permissions.AllowAny'],
@@ -103,15 +108,9 @@ DJOSER = {
         'user_list': ['djoser.permissions.CurrentUserOrAdmin'],
         'token_create': ['rest_framework.permissions.AllowAny'],
         'token_destroy': ['rest_framework.permissions.IsAuthenticated'],
+        'resend_activation': ['rest_framework.permissions.AllowAny'],
     },
-    'EMAIL': {
-        'activation': 'djoser.email.ActivationEmail',
-        'confirmation': 'djoser.email.ConfirmationEmail',
-        'password_reset': 'djoser.email.PasswordResetEmail',
-        'password_changed_confirmation': 'djoser.email.PasswordChangedConfirmationEmail',
-        'username_reset': 'djoser.email.UsernameResetEmail',
-        'username_changed_confirmation': 'djoser.email.UsernameChangedConfirmationEmail',
-    }
+    'HIDE_USERS': False,
 }
 
 TEMPLATES = [

@@ -7,6 +7,7 @@ export default function ActivateAccountPage() {
   const navigate = useNavigate();
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     const activateAccount = async () => {
@@ -16,6 +17,7 @@ export default function ActivateAccountPage() {
           token,
         });
         console.log("Account activated successfully");
+        setSuccess(true);
         setLoading(false);
         setTimeout(() => {
           navigate("/user/login");
@@ -49,6 +51,17 @@ export default function ActivateAccountPage() {
     );
   }
 
+  if (success) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
+        <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
+          <h2 className="text-lg font-semibold text-green-600 mb-4">Account Activated Successfully!</h2>
+          <p className="text-gray-600">Redirecting you to login...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
@@ -65,12 +78,5 @@ export default function ActivateAccountPage() {
     );
   }
 
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
-      <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
-        <h2 className="text-lg font-semibold text-green-600 mb-4">Account Activated Successfully!</h2>
-        <p className="text-gray-600">Redirecting you to login...</p>
-      </div>
-    </div>
-  );
+  return null;
 }
