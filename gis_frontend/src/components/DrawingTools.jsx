@@ -16,7 +16,7 @@
  * - Proper cleanup of drawing tools
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet-draw';
@@ -29,12 +29,141 @@ const DrawingTools = () => {
   // Refs to store drawing layers and tools
   const drawnItemsRef = useRef(null);
   const drawingLayerRef = useRef(null);
+  const [locationInfo, setLocationInfo] = useState({});
+
+  // Function to get location name from coordinates
+  const getLocationName = async (lat, lng) => {
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+        {
+          headers: {
+            'Accept-Language': 'en-US,en;q=0.9',
+            'User-Agent': 'GIS-Application'
+          }
+        }
+      );
+      const data = await response.json();
+      return data.display_name || 'Location name not found';
+    } catch (error) {
+      console.error('Error fetching location name:', error);
+      return 'Location name not found';
+    }
+  };
+
+  // Function to save drawn items to localStorage
+  const saveDrawnItems = (items) => {
+    const drawnItems = [];
+    items.eachLayer((layer) => {
+      if (layer instanceof L.Marker) {
+        const latlng = layer.getLatLng();
+        drawnItems.push({
+          type: 'marker',
+          lat: latlng.lat,
+          lng: latlng.lng,
+          locationName: layer.locationName
+        });
+      }
+    });
+    localStorage.setItem('drawnItems', JSON.stringify(drawnItems));
+  };
+
+  // Function to restore drawn items from localStorage
+  const restoreDrawnItems = async () => {
+    const savedItems = localStorage.getItem('drawnItems');
+    if (savedItems) {
+      const items = JSON.parse(savedItems);
+      for (const item of items) {
+        if (item.type === 'marker') {
+          const layer = L.marker([item.lat, item.lng]);
+          layer.locationName = item.locationName;
+          
+          const popup = L.popup({
+            closeButton: false,
+            offset: L.point(0, -20)
+          });
+
+          layer.on('mouseover', function(e) {
+            const content = `
+              <div style="text-align: center; min-width: 200px; color: #213555;">
+                <strong style="font-size: 14px;">${layer.locationName}</strong><br>
+                <div style="font-size: 13px; margin-top: 4px;">
+                  Lat: ${item.lat.toFixed(6)}<br>
+                  Lng: ${item.lng.toFixed(6)}
+                </div>
+              </div>
+            `;
+            popup.setContent(content);
+            popup.setLatLng(e.latlng);
+            popup.openOn(map);
+          });
+
+          layer.on('mouseout', function() {
+            map.closePopup(popup);
+          });
+
+          drawnItemsRef.current.addLayer(layer);
+        }
+      }
+    }
+  };
 
   // Initialize feature group for storing drawn items
   useEffect(() => {
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
+
+    // Restore previously drawn items
+    restoreDrawnItems();
+
+    // Add event listener for created items
+    map.on(L.Draw.Event.CREATED, async (event) => {
+      const layer = event.layer;
+      
+      if (event.layerType === 'marker') {
+        const latlng = layer.getLatLng();
+        const locationName = await getLocationName(latlng.lat, latlng.lng);
+        const popupId = `popup-${Date.now()}`;
+        
+        // Set the location info first
+        setLocationInfo(prev => ({
+          ...prev,
+          [popupId]: locationName
+        }));
+
+        const popup = L.popup({
+          closeButton: false,
+          offset: L.point(0, -20)
+        });
+
+        // Store the location name directly on the layer for immediate access
+        layer.locationName = locationName;
+
+        layer.on('mouseover', function(e) {
+          const content = `
+            <div style="text-align: center; min-width: 200px; color: #213555;">
+              <strong style="font-size: 14px;">${layer.locationName}</strong><br>
+              <div style="font-size: 13px; margin-top: 4px;">
+                Lat: ${latlng.lat.toFixed(6)}<br>
+                Lng: ${latlng.lng.toFixed(6)}
+              </div>
+            </div>
+          `;
+          popup.setContent(content);
+          popup.setLatLng(e.latlng);
+          popup.openOn(map);
+        });
+
+        layer.on('mouseout', function() {
+          map.closePopup(popup);
+        });
+      }
+
+      drawnItemsRef.current.addLayer(layer);
+      // Save drawn items after adding new layer
+      saveDrawnItems(drawnItemsRef.current);
+    });
 
     // Cleanup on unmount
     return () => {
@@ -57,6 +186,8 @@ const DrawingTools = () => {
     if (drawingMode === 'clear') {
       if (drawnItemsRef.current) {
         drawnItemsRef.current.clearLayers();
+        // Clear localStorage when clearing all drawings
+        localStorage.removeItem('drawnItems');
       }
       setDrawingMode(null);
       return;
@@ -123,7 +254,6 @@ const DrawingTools = () => {
     const handleDrawCreated = (e) => {
       if (drawnItemsRef.current) {
         const layer = e.layer;
-        drawnItemsRef.current.addLayer(layer);
         setDrawingMode(null); // Reset drawing mode after shape is created
       }
     };
