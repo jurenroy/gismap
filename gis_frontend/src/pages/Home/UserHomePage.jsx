@@ -45,10 +45,10 @@ const UserHomePage = () => {
     // This component provides the drawing context to its child components
     <DrawingProvider>
       {/* Main container with full viewport height and width */}
-      // This div element serves as the main container for the map and its controls
+      {/* This div element serves as the main container for the map and its controls */}
       <div style={{ height: "100vh", width: "100%", position: "relative" }}>
-        // MapContainer component
-        // This component renders the map and its controls
+        {/* MapContainer component
+        This component renders the map and its controls */}
         <MapContainer
           // Centers the map on specified coordinates
           center={[8.48222, 124.64722]} 
@@ -62,24 +62,24 @@ const UserHomePage = () => {
           zoomControl={false} 
         >
           {/* Map Controls */}
-          // CustomZoomControl component
-          // This component provides custom zoom in/out buttons
+          {/* // CustomZoomControl component
+          // This component provides custom zoom in/out buttons */}
           <CustomZoomControl /> 
-          // MapSearch component
-          // This component provides search functionality
+          {/* // MapSearch component
+          // This component provides search functionality */}
           <MapSearch /> 
-          // CustomLayerControl component
-          // This component provides layer switching control (Hybrid is default)
+          {/* // CustomLayerControl component
+          // This component provides layer switching control (Hybrid is default) */}
           <CustomLayerControl /> 
-          // ShpUploadButton component
-          // This component provides shape file upload functionality
+          {/* // ShpUploadButton component
+          // This component provides shape file upload functionality */}
           <ShpUploadButton /> 
-          // DrawingTools component
-          // This component provides drawing tools for shapes
+          {/* // DrawingTools component
+          // This component provides drawing tools for shapes */}
           <DrawingTools /> 
         </MapContainer>
-        // HamburgerMenu component
-        // This component provides a hamburger menu for tool selection
+        {/* // HamburgerMenu component
+        // This component provides a hamburger menu for tool selection */}
         <HamburgerMenu />
       </div>
     </DrawingProvider>

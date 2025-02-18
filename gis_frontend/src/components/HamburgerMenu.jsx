@@ -187,7 +187,7 @@ const HamburgerMenu = () => {
           </div>
         </div>
 
-        {/* Tools section */}
+    {/* Tools section */}
         <div className="mb-8">
           {/* Tools header */}
           <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Tools</div>
@@ -231,7 +231,7 @@ const HamburgerMenu = () => {
               }`}
             >
               <IoSquareOutline className="text-xl" />
-              Draw Rectangle
+              Draw Rectangle Polygon
             </button>
             {/* Circle tool button */}
             <button 
@@ -241,105 +241,107 @@ const HamburgerMenu = () => {
               }`}
             >
               <IoEllipseOutline className="text-xl" />
-              Draw Circle
+              Draw Circular Polygon
             </button>
-          </div>
-        </div>
-
-        {/* Actions section */}
-        <div>
-          {/* Actions header */}
-          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Actions</div>
-          {/* Actions list */}
-          <div className="flex flex-col gap-2">
-            {/* Clear drawings button */}
-            <button 
-              onClick={toggleClearDropdown}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-            >
-              <IoTrashOutline className="text-xl" />
-              Clear Drawings
-            </button>
-            {/* Clear drawings dropdown */}
-            {showClearDropdown && (
-              <div className="flex flex-col gap-2 ml-5">
-                {/* Clear points button */}
-                <button 
-                  onClick={() => handleClearDrawing('point')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear Points
-                </button>
-                {/* Clear lines button */}
-                <button 
-                  onClick={() => handleClearDrawing('line')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear LineStrings
-                </button>
-                {/* Clear polygons button */}
-                <button 
-                  onClick={() => handleClearDrawing('polygon')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear Polygons
-                </button>
-                {/* Clear rectangles button */}
-                <button 
-                  onClick={() => handleClearDrawing('rectangle')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear Rectangles
-                </button>
-                {/* Clear circles button */}
-                <button 
-                  onClick={() => handleClearDrawing('circle')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear Circles
-                </button>
-                {/* Clear all button */}
-                <button 
-                  onClick={() => handleClearDrawing('all')}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-                >
-                  Clear All
-                </button>
-              </div>
-            )}
-            {/* Save drawings button */}
+            <div className="relative">
+              {/* Clear drawings button */}
+              <button 
+                onClick={toggleClearDropdown}
+                className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+              >
+                <IoTrashOutline className="text-xl" />
+                Clear All Drawings
+                <span className="ml-auto">▼</span>
+              </button>
+              {/* Clear drawings dropdown */}
+              {showClearDropdown && (
+                <div className="absolute left-0 w-full bg-white rounded-lg shadow-lg mt-1 py-1 z-50">
+                  {/* Clear points button */}
+                  <button
+                    onClick={() => handleClearDrawing('point')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>📍</span> Clear Markers
+                  </button>
+                   {/* Clear lines button */}
+                  <button
+                    onClick={() => handleClearDrawing('line')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>↗️</span> Clear Lines
+                  </button>
+                  {/* Clear polygons button */}
+                  <button
+                    onClick={() => handleClearDrawing('polygon')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>🔷</span> Clear Polygons
+                  </button>
+                  {/* Clear rectangles button */}
+                  <button
+                    onClick={() => handleClearDrawing('rectangle')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>⬜</span> Clear Rectangles
+                  </button>
+                  {/* Clear circles button */}
+                  <button
+                    onClick={() => handleClearDrawing('circle')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>⭕</span> Clear Circles
+                  </button>
+                  <div className="h-px bg-gray-200 my-1" />
+                  {/* Clear all button */}
+                  <button
+                    onClick={() => handleClearDrawing('all')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-red-600 hover:bg-red-50 text-left text-sm"
+                  >
+                    <span>🗑️</span> Clear All
+                  </button>
+                </div>
+              )}
+            </div>
+             {/* Save drawings button */}
             <button 
               onClick={handleSave}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
             >
               <IoSaveOutline className="text-xl" />
               Save Drawings
             </button>
-            {/* Profile button */}
-            <button 
-              onClick={() => navigate('/user/profile')}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-            >
-              <IoPerson className="text-xl" />
-              Profile
-            </button>
-            {/* Logout button */}
-            <button 
-              onClick={handleLogout}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-            >
-              <IoLogOut className="text-xl" />
-              Logout
-            </button>
+          </div>
+        </div>
+
+        <div className="mb-8">
+          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Certificate</div>
+          <div className="flex flex-col gap-2">
             {/* Download button */}
-            <button 
-              onClick={() => navigate('/download')}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
-            >
+            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
               <IoDownload className="text-xl" />
-              Download
+              Download Certificate
             </button>
           </div>
+        </div>
+
+        <div className="mb-8">
+          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Settings</div>
+          <div className="flex flex-col gap-2">
+            {/* Profile button */}
+            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+              <IoPerson className="text-xl" />
+              Edit Profile
+            </button>
+          </div>
+        </div>
+
+        <div className="absolute bottom-5 left-5 right-5">
+           {/* Logout button */}
+          <button className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#213555] text-white rounded-lg hover:bg-[#1a2a44] transition-colors font-medium"
+          onClick={handleLogout}>
+            <IoLogOut className="text-xl" />
+            LOGOUT
+          </button>
         </div>
       </div>
     </>
