@@ -1,17 +1,27 @@
+// ActivateAccountPage Component
+// Handles the activation of user accounts using a unique token.
+
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../api";
 
 export default function ActivateAccountPage() {
+  // Extract uid and token from the URL parameters
   const { uid, token } = useParams();
+  // Hook for navigation
   const navigate = useNavigate();
+  // State to store any activation error messages
   const [error, setError] = useState(null);
+  // State to track loading status
   const [loading, setLoading] = useState(true);
+  // State to track if activation was successful
   const [success, setSuccess] = useState(false);
 
+  // Effect to activate the account when component mounts
   useEffect(() => {
     const activateAccount = async () => {
       try {
+        // Send activation request to the server
         await api.post("/auth/users/activation/", {
           uid,
           token,
@@ -19,6 +29,7 @@ export default function ActivateAccountPage() {
         console.log("Account activated successfully");
         setSuccess(true);
         setLoading(false);
+        // Redirect to login page after successful activation
         setTimeout(() => {
           navigate("/user/login");
         }, 2000);

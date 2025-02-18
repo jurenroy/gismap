@@ -1,12 +1,20 @@
+// ActivationPending Component
+// Allows users to request a new activation email if they did not receive the initial one.
+
 import { useState } from "react";
 import api from "../api";
 
 export default function ActivationPending() {
+  // State to store the user's email address
   const [email, setEmail] = useState("");
+  // State to store feedback messages
   const [message, setMessage] = useState("");
+  // State to track loading status
   const [loading, setLoading] = useState(false);
+  // State to store the activation URL
   const [activationUrl, setActivationUrl] = useState("");
 
+  // Handle the resend activation email request
   const handleResendActivation = async (e) => {
     e.preventDefault();
     if (!email) {
@@ -16,6 +24,7 @@ export default function ActivationPending() {
 
     setLoading(true);
     try {
+      // Send request to resend activation email
       const response = await api.post("/auth/users/resend_activation/", {
         email: email,
       });

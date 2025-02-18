@@ -1,24 +1,35 @@
+// PreLoginPage Component
+// Provides an interface for users to choose their login path (Admin or User).
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 
 export default function PreLoginPage() {
+  // State to store the email
   const [email, setEmail] = useState("");
+  // State to store the password
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false); // State to toggle password visibility
+  // State to toggle password visibility
+  const [showPassword, setShowPassword] = useState(false);
+  // State to track loading status
   const [loading, setLoading] = useState(false);
+  // Hook for navigation
   const navigate = useNavigate(); // Hook for navigation
 
-  // dri nalang ibutang ang form para mas plastar ang code
+  // Handle form submission for login
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
+      // Send login request to the server
       const res = await api.post("/admin/login", { username: email, password });
+      // Store access and refresh tokens in localStorage
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
+      // Navigate to the homepage on successful login
       navigate("/");
     } catch (error) {
       alert("Login failed: " + error.message);

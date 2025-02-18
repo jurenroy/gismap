@@ -29,7 +29,6 @@ import {
 } from 'react-icons/io5';
 import { TbPolygon, TbLine } from 'react-icons/tb';
 
-
 /**
  * HamburgerMenu component
  * 
@@ -38,15 +37,26 @@ import { TbPolygon, TbLine } from 'react-icons/tb';
 const HamburgerMenu = () => {
   // State for menu visibility
   const [isOpen, setIsOpen] = useState(false);
+  
+  // State to store user data
   const [userData, setUserData] = useState(null);
+  
+  // Drawing mode and its setter from DrawingContext
   const { drawingMode, setDrawingMode } = useDrawing();
+  
+  // State to control the visibility of the clear dropdown
+  const [showClearDropdown, setShowClearDropdown] = useState(false);
+  
+  // Hook to navigate programmatically
   const navigate = useNavigate();
 
+  // Effect to load user data from localStorage on mount
   useEffect(() => {
     // Try to get user data from localStorage first
     const storedUserData = localStorage.getItem('userData');
     if (storedUserData) {
       try {
+        // Parse and set user data if available
         setUserData(JSON.parse(storedUserData));
       } catch (e) {
         console.error('Error parsing stored user data:', e);
@@ -55,20 +65,28 @@ const HamburgerMenu = () => {
 
     // Then try to fetch fresh data
     const fetchUserData = async () => {
+      // Get the access token from localStorage
       const token = localStorage.getItem(ACCESS_TOKEN);
+      
+      // If no token is found, navigate to the login page
       if (!token) {
         navigate('/user/login');
         return;
       }
 
       try {
+        // Fetch user data from the API
         const response = await api.get('/auth/users/me/');  
         const newUserData = response.data;
         console.log('User data fetched:', newUserData);  
+        
+        // Set the user data in state and localStorage
         setUserData(newUserData);
         localStorage.setItem('userData', JSON.stringify(newUserData));
       } catch (error) {
         console.error('Error fetching user data:', error);
+        
+        // If the error is a 401, remove the user data from localStorage and navigate to the login page
         if (error.response?.status === 401) {
           localStorage.removeItem('userData');
           localStorage.clear();
@@ -79,15 +97,20 @@ const HamburgerMenu = () => {
     fetchUserData();
   }, [navigate]);
 
+  // Handle logout functionality
   const handleLogout = () => {
-    localStorage.clear(); // Clear storage
-    navigate("/user/login"); // Navigate to login page
+    // Clear localStorage
+    localStorage.clear(); 
+    
+    // Navigate to the login page
+    navigate("/user/login"); 
   };
 
   /**
    * Toggle menu open/close
    */
   const toggleMenu = () => {
+    // Toggle the isOpen state
     setIsOpen(!isOpen);
   };
 
@@ -96,18 +119,31 @@ const HamburgerMenu = () => {
    * @param {string} toolId - The drawing mode to activate
    */
   const handleToolClick = (toolId) => {
+    // If the tool is already active, turn it off
     if (drawingMode === toolId) {
-      setDrawingMode(null); // Turn off the tool if it's already active
+      setDrawingMode(null); 
     } else {
-      setDrawingMode(toolId); // Activate the selected tool
+      // Activate the selected tool
+      setDrawingMode(toolId); 
     }
   };
 
   /**
-   * Clear all drawings from the map
+   * Clear specific type of drawings
+   * @param {string} type - The type of drawing to clear
    */
-  const handleClearAll = () => {
-    setDrawingMode('clear'); // Triggers clear functionality in DrawingTools
+  const handleClearDrawing = (type) => {
+    // Dispatch the clearDrawingType event
+    const event = new CustomEvent('clearDrawingType', { detail: type });
+    document.dispatchEvent(event);
+  };
+
+  /**
+   * Toggle clear dropdown
+   */
+  const toggleClearDropdown = () => {
+    // Toggle the showClearDropdown state
+    setShowClearDropdown(!showClearDropdown);
   };
 
   /**
@@ -120,34 +156,44 @@ const HamburgerMenu = () => {
 
   return (
     <>
+      {/* Hamburger button container */}
       <div className="absolute top-5 left-5 z-[1000]">
         {/* Hamburger button */}
         <button 
           className="flex flex-col justify-around w-10 h-10 bg-white border-none cursor-pointer p-2 z-10 rounded-lg shadow-md hover:bg-gray-50 transition-colors"
           onClick={toggleMenu}
         >
+          {/* Hamburger button lines */}
           <span className={`block w-6 h-0.5 bg-[#213555] rounded-lg transition-all duration-300 origin-left ${isOpen ? 'rotate-45' : ''}`}></span>
           <span className={`block w-6 h-0.5 bg-[#213555] rounded-lg transition-all duration-300 ${isOpen ? 'opacity-0' : ''}`}></span>
           <span className={`block w-6 h-0.5 bg-[#213555] rounded-lg transition-all duration-300 origin-left ${isOpen ? '-rotate-45' : ''}`}></span>
         </button>
       </div>
       
+      {/* Menu container */}
       <div className={`fixed top-0 left-0 h-screen w-[300px] bg-white shadow-md transition-all duration-300 ease-in-out z-[1001] p-5 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        {/* Menu header */}
         <div className="flex items-center mb-5">
+          {/* Back button */}
           <button 
             className="bg-transparent border-none cursor-pointer text-2xl text-[#213555] p-0 mr-4"
             onClick={toggleMenu}
           >
             <IoChevronBack />
           </button>
+          {/* User greeting */}
           <div className="text-lg font-medium text-[#213555]">
             Hi {userData?.first_name || 'User'}!
           </div>
         </div>
 
+        {/* Tools section */}
         <div className="mb-8">
+          {/* Tools header */}
           <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Tools</div>
+          {/* Tools list */}
           <div className="flex flex-col gap-2">
+            {/* Point tool button */}
             <button 
               onClick={() => handleToolClick('point')}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
@@ -157,6 +203,7 @@ const HamburgerMenu = () => {
               <IoLocationSharp className="text-xl" />
               Draw point
             </button>
+            {/* Line tool button */}
             <button 
               onClick={() => handleToolClick('line')}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
@@ -166,6 +213,7 @@ const HamburgerMenu = () => {
               <TbLine className="text-xl" />
               Draw LineString
             </button>
+            {/* Polygon tool button */}
             <button 
               onClick={() => handleToolClick('polygon')}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
@@ -175,6 +223,7 @@ const HamburgerMenu = () => {
               <TbPolygon className="text-xl" />
               Draw Polygon
             </button>
+            {/* Rectangle tool button */}
             <button 
               onClick={() => handleToolClick('rectangle')}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
@@ -182,8 +231,9 @@ const HamburgerMenu = () => {
               }`}
             >
               <IoSquareOutline className="text-xl" />
-              Draw Rectangle Polygon
+              Draw Rectangle
             </button>
+            {/* Circle tool button */}
             <button 
               onClick={() => handleToolClick('circle')}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left ${
@@ -191,51 +241,105 @@ const HamburgerMenu = () => {
               }`}
             >
               <IoEllipseOutline className="text-xl" />
-              Draw Circular Polygon
+              Draw Circle
             </button>
+          </div>
+        </div>
+
+        {/* Actions section */}
+        <div>
+          {/* Actions header */}
+          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Actions</div>
+          {/* Actions list */}
+          <div className="flex flex-col gap-2">
+            {/* Clear drawings button */}
             <button 
-              onClick={handleClearAll}
-              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+              onClick={toggleClearDropdown}
+              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
             >
               <IoTrashOutline className="text-xl" />
-              Clear All Drawings
+              Clear Drawings
             </button>
+            {/* Clear drawings dropdown */}
+            {showClearDropdown && (
+              <div className="flex flex-col gap-2 ml-5">
+                {/* Clear points button */}
+                <button 
+                  onClick={() => handleClearDrawing('point')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear Points
+                </button>
+                {/* Clear lines button */}
+                <button 
+                  onClick={() => handleClearDrawing('line')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear LineStrings
+                </button>
+                {/* Clear polygons button */}
+                <button 
+                  onClick={() => handleClearDrawing('polygon')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear Polygons
+                </button>
+                {/* Clear rectangles button */}
+                <button 
+                  onClick={() => handleClearDrawing('rectangle')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear Rectangles
+                </button>
+                {/* Clear circles button */}
+                <button 
+                  onClick={() => handleClearDrawing('circle')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear Circles
+                </button>
+                {/* Clear all button */}
+                <button 
+                  onClick={() => handleClearDrawing('all')}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+                >
+                  Clear All
+                </button>
+              </div>
+            )}
+            {/* Save drawings button */}
             <button 
               onClick={handleSave}
-              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
             >
               <IoSaveOutline className="text-xl" />
               Save Drawings
             </button>
-          </div>
-        </div>
-
-        <div className="mb-8">
-          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Certificate</div>
-          <div className="flex flex-col gap-2">
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
-              <IoDownload className="text-xl" />
-              Download Certificate
-            </button>
-          </div>
-        </div>
-
-        <div className="mb-8">
-          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Settings</div>
-          <div className="flex flex-col gap-2">
-            <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
+            {/* Profile button */}
+            <button 
+              onClick={() => navigate('/user/profile')}
+              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+            >
               <IoPerson className="text-xl" />
-              Edit Profile
+              Profile
+            </button>
+            {/* Logout button */}
+            <button 
+              onClick={handleLogout}
+              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+            >
+              <IoLogOut className="text-xl" />
+              Logout
+            </button>
+            {/* Download button */}
+            <button 
+              onClick={() => navigate('/download')}
+              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg transition-colors text-left text-[#213555] hover:bg-[#213555]/10"
+            >
+              <IoDownload className="text-xl" />
+              Download
             </button>
           </div>
-        </div>
-
-        <div className="absolute bottom-5 left-5 right-5">
-          <button className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#213555] text-white rounded-lg hover:bg-[#1a2a44] transition-colors font-medium"
-          onClick={handleLogout}>
-            <IoLogOut className="text-xl" />
-            LOGOUT
-          </button>
         </div>
       </div>
     </>

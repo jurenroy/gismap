@@ -6,35 +6,46 @@ import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
 
+// UserLoginPage Component
+// Provides a login interface for regular users.
 export default function LoginPage() {
+  // State to store the username
   const [username, setUsername] = useState("");
+  // State to store the password
   const [password, setPassword] = useState("");
+  // State to toggle password visibility
   const [showPassword, setShowPassword] = useState(false);
+  // State to track loading status
   const [loading, setLoading] = useState(false);
+  // State to track if fields have been touched
   const [touched, setTouched] = useState({ username: false, password: false });
+  // Hook for navigation
   const navigate = useNavigate();
 
+  // Handle form submission for user login
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Set both fields as touched when form is submitted
     setTouched({ username: true, password: true });
-    
+
     // Return early if validation fails
     if (!username || !password) {
       return;
     }
-    
+
     setLoading(true);
 
     try {
+      // Send login request to the server
       const res = await api.post("auth/jwt/create/", {
         username,
         password,
       });
+      // Store access and refresh tokens in localStorage
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
-      
+
       // Fetch user data after successful login
       try {
         const userResponse = await api.get("/auth/users/me/", {
@@ -47,7 +58,8 @@ export default function LoginPage() {
       } catch (userError) {
         console.error('Error fetching user data:', userError);
       }
-      
+
+      // Navigate to the user homepage
       navigate("/user/homepage");
     } catch (error) {
       const errorMessage =

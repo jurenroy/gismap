@@ -11,18 +11,32 @@ import {
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
 
+// RegistrationPage Component
+// Provides a registration interface for new users.
 export default function RegisterPage() {
+  // State to store the first name
   const [first_name, setFirstname] = useState("");
+  // State to store the middle name
   const [middle_name, setMiddlename] = useState("");
+  // State to store the last name
   const [last_name, setLastname] = useState("");
+  // State to store the username
   const [username, setUsername] = useState("");
+  // State to store the email
   const [email, setEmail] = useState("");
+  // State to store the message for validation feedback
   const [message, setMessage] = useState("");
+  // State to store the password
   const [password, setPassword] = useState("");
+  // State to store the confirmation password
   const [confirmPassword, setConfirmPassword] = useState("");
+  // State to toggle password visibility
   const [showPassword, setShowPassword] = useState(false);
+  // State to toggle confirmation password visibility
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // State to track loading status
   const [loading, setLoading] = useState(false);
+  // State to track if fields have been touched
   const [touched, setTouched] = useState({
     first_name: false,
     last_name: false,
@@ -31,8 +45,10 @@ export default function RegisterPage() {
     password: false,
     confirmPassword: false
   });
+  // Hook for navigation
   const navigate = useNavigate();
 
+  // Validate the registration form
   const validateForm = () => {
     if (password !== confirmPassword) {
       setMessage("Passwords do not match!");
@@ -41,6 +57,7 @@ export default function RegisterPage() {
     return true;
   };
 
+  // Handle form submission for registration
   const handleSubmit = async (e) => {
     e.preventDefault();
     
