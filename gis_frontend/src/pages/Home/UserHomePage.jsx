@@ -45,10 +45,10 @@ const UserHomePage = () => {
     // This component provides the drawing context to its child components
     <DrawingProvider>
       {/* Main container with full viewport height and width */}
-      // This div element serves as the main container for the map and its controls
+      {/* // This div element serves as the main container for the map and its controls */}
       <div style={{ height: "100vh", width: "100%", position: "relative" }}>
-        // MapContainer component
-        // This component renders the map and its controls
+        {/* // MapContainer component
+        // This component renders the map and its controls */}
         <MapContainer
           // Centers the map on specified coordinates
           center={[8.48222, 124.64722]} 

@@ -23,11 +23,11 @@ const CustomZoomControl = () => {
   return (
     // Render custom zoom control buttons with respective icons
     <div className="custom-zoom-control">
-      // Button to zoom in
+      {/* // Button to zoom in */}
       <button className="zoom-button" onClick={handleZoomIn} aria-label="Zoom in">
         <IoAdd />
       </button>
-      // Button to zoom out
+      {/* // Button to zoom out */}
       <button className="zoom-button" onClick={handleZoomOut} aria-label="Zoom out">
         <IoRemove />
       </button>
