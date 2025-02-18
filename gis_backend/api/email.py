@@ -5,3 +5,6 @@ class ActivationEmail(email.ActivationEmail):
 
 class ConfirmationEmail(email.ConfirmationEmail):
     template_name = "email/confirmation.html"
+
+class PasswordResetEmail(email.PasswordResetEmail):
+    template_name = "email/password_reset.html"

@@ -144,8 +144,8 @@ export default function LoginPage() {
                 href="#"
                 className="text-[#213555] font-semibold hover:underline"
                 onClick={(e) => {
-                  e.preventDefault(); // Prevent default link behavior
-                  navigate("#"); // edit here to redirect to somewhere
+                  e.preventDefault();
+                  navigate("/reset-password");
                 }}
               >
                 Forgot your password?

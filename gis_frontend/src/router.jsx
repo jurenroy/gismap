@@ -9,6 +9,8 @@ import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
+import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
+import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
 
 function Logout() {
   localStorage.clear()
@@ -68,6 +70,16 @@ const router = createBrowserRouter([
   {
     path: "/activation-pending",
     element: <ActivationPending />
+  },
+
+  {
+    path: "/reset-password",
+    element: <ResetPassword />
+  },
+
+  {
+    path: "/reset-password/confirm/",
+    element: <ResetPasswordConfirm />
   },
 
   {

@@ -93,6 +93,7 @@ DJOSER = {
     'EMAIL': {
         'activation': 'api.email.ActivationEmail',
         'confirmation': 'api.email.ConfirmationEmail',
+        'password_reset': 'api.email.PasswordResetEmail',
     },
     'PERMISSIONS': {
         'activation': ['rest_framework.permissions.AllowAny'],

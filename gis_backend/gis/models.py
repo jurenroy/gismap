@@ -10,6 +10,7 @@ class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
+    email = models.EmailField(unique=True)  # Make email field unique
 
     def save(self, *args, **kwargs):
         # Log the incoming data
