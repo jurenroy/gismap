@@ -51,7 +51,10 @@ const CustomLayerControl = () => {
 
     // Add the Hybrid layer as default
     const hybridLayer = L.tileLayer(layers.Hybrid.url, {
-      attribution: layers.Hybrid.attribution
+      attribution: layers.Hybrid.attribution,
+      maxZoom: 22,
+      maxNativeZoom: 22,
+      minZoom: 4
     });
     hybridLayer.addTo(map);
 
@@ -76,7 +79,9 @@ const CustomLayerControl = () => {
     // Add the newly selected layer
     const selectedLayer = layers[layerName];
     L.tileLayer(selectedLayer.url, {
-      attribution: selectedLayer.attribution
+      attribution: selectedLayer.attribution,
+      maxZoom: 22,
+      maxNativeZoom: 22
     }).addTo(map);
     setActiveLayer(layerName);
   };

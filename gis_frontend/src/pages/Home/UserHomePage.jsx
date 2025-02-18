@@ -44,6 +44,7 @@ const UserHomePage = () => {
         <MapContainer
           center={[8.48222, 124.64722]} // Centers the map on specified coordinates
           zoom={13}
+          maxZoom={22}
           style={{ height: "100%", width: "100%" }}
           zoomControl={false} // Disabled default zoom control to use custom control
         >
