@@ -15,8 +15,11 @@ import React, { useState, useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 
+// CustomLayerControl Component: Provides a custom control panel for switching between different map layers.
 const CustomLayerControl = () => {
+  // Get the map instance from the react-leaflet context
   const map = useMap();
+
   // State to track the currently active layer, defaults to 'Hybrid'
   const [activeLayer, setActiveLayer] = useState('Hybrid');
 
@@ -45,6 +48,7 @@ const CustomLayerControl = () => {
     // First remove any existing tile layers
     map.eachLayer((layer) => {
       if (layer instanceof L.TileLayer) {
+        // Remove existing tile layers to prevent layer duplication
         map.removeLayer(layer);
       }
     });
@@ -60,6 +64,7 @@ const CustomLayerControl = () => {
 
     // Cleanup function to remove layer when component unmounts
     return () => {
+      // Remove the layer to prevent memory leaks
       map.removeLayer(hybridLayer);
     };
   }, [map]); // Only run once when component mounts
@@ -72,6 +77,7 @@ const CustomLayerControl = () => {
     // Remove all existing tile layers first
     map.eachLayer((layer) => {
       if (layer.options.attribution) {  
+        // Remove existing tile layers to prevent layer duplication
         map.removeLayer(layer);
       }
     });

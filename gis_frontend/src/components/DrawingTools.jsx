@@ -23,17 +23,39 @@ import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import { useDrawing } from '../context/DrawingContext';
 
+/**
+ * DrawingTools component
+ * 
+ * Handles drawing functionality and map interactions
+ */
 const DrawingTools = () => {
+  // Get the map instance from react-leaflet
   const map = useMap();
+  
+  // Drawing mode and its setter from DrawingContext
   const { drawingMode, setDrawingMode } = useDrawing();
+  
   // Refs to store drawing layers and tools
   const drawnItemsRef = useRef(null);
   const drawingLayerRef = useRef(null);
+  
+  // State to store location information
   const [locationInfo, setLocationInfo] = useState({});
+  
+  // State to control the visibility of the dropdown
   const [showDropdown, setShowDropdown] = useState(false);
 
-  // Function to get location name from coordinates
+  /**
+   * Function to get location name from coordinates
+   * 
+   * Uses reverse geocoding to fetch location name
+   * 
+   * @param {number} lat Latitude
+   * @param {number} lng Longitude
+   * @returns {string} Location name or error message
+   */
   const getLocationName = async (lat, lng) => {
+    // Fetch location name using reverse geocoding
     try {
       const response = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
@@ -45,71 +67,175 @@ const DrawingTools = () => {
         }
       );
       const data = await response.json();
+      // Return location name or error message if not found
       return data.display_name || 'Location name not found';
     } catch (error) {
+      // Log error if fetching location name fails
       console.error('Error fetching location name:', error);
+      // Return error message if location name not found
       return 'Location name not found';
     }
   };
 
-  // Function to save drawn items to localStorage
-  const saveDrawnItems = (items) => {
-    const drawnItems = [];
-    items.eachLayer((layer) => {
+  /**
+   * Save drawn items to localStorage
+   * 
+   * Serializes drawn items and saves them to localStorage
+   * 
+   * @param {L.FeatureGroup} featureGroup Feature group containing drawn items
+   */
+  const saveDrawnItems = (featureGroup) => {
+    const items = [];
+    featureGroup.eachLayer((layer) => {
+      let item = null;
       if (layer instanceof L.Marker) {
         const latlng = layer.getLatLng();
-        drawnItems.push({
-          type: 'marker',
+        item = {
+          type: 'point',
           lat: latlng.lat,
           lng: latlng.lng,
           locationName: layer.locationName
-        });
+        };
+      } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+        item = {
+          type: 'line',
+          latlngs: layer.getLatLngs(),
+          options: {
+            color: layer.options.color,
+            weight: layer.options.weight
+          }
+        };
+      } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+        item = {
+          type: 'polygon',
+          latlngs: layer.getLatLngs(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
+      } else if (layer instanceof L.Rectangle) {
+        item = {
+          type: 'rectangle',
+          bounds: layer.getBounds(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
+      } else if (layer instanceof L.Circle) {
+        item = {
+          type: 'circle',
+          center: layer.getLatLng(),
+          radius: layer.getRadius(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
+      }
+      if (item) {
+        items.push(item);
       }
     });
-    localStorage.setItem('drawnItems', JSON.stringify(drawnItems));
+    localStorage.setItem('drawnItems', JSON.stringify(items));
   };
 
-  // Function to restore drawn items from localStorage
-  const restoreDrawnItems = async () => {
+  /**
+   * Restore drawn items from localStorage
+   * 
+   * Deserializes drawn items from localStorage and adds them to the map
+   */
+  const restoreDrawnItems = () => {
     const savedItems = localStorage.getItem('drawnItems');
-    if (savedItems) {
+    if (!savedItems || !drawnItemsRef.current) return;
+
+    try {
       const items = JSON.parse(savedItems);
-      for (const item of items) {
-        if (item.type === 'marker') {
-          const layer = L.marker([item.lat, item.lng]);
-          layer.locationName = item.locationName;
-          
-          const popup = L.popup({
-            closeButton: false,
-            offset: L.point(0, -20)
-          });
+      items.forEach(async (item) => {
+        let layer;
+        switch (item.type) {
+          case 'point':
+            layer = L.marker([item.lat, item.lng]);
+            if (item.locationName) {
+              layer.locationName = item.locationName;
+              const popup = L.popup({
+                closeButton: false,
+                offset: L.point(0, -20)
+              });
 
-          layer.on('mouseover', function(e) {
-            const content = `
-              <div style="text-align: center; min-width: 200px; color: #213555;">
-                <strong style="font-size: 14px;">${layer.locationName}</strong><br>
-                <div style="font-size: 13px; margin-top: 4px;">
-                  Lat: ${item.lat.toFixed(6)}<br>
-                  Lng: ${item.lng.toFixed(6)}
-                </div>
-              </div>
-            `;
-            popup.setContent(content);
-            popup.setLatLng(e.latlng);
-            popup.openOn(map);
-          });
+              layer.on('mouseover', function(e) {
+                const content = `
+                  <div style="text-align: center; min-width: 200px; color: #213555;">
+                    <strong style="font-size: 14px;">${item.locationName}</strong><br>
+                    <div style="font-size: 13px; margin-top: 4px;">
+                      Lat: ${item.lat.toFixed(6)}<br>
+                      Lng: ${item.lng.toFixed(6)}
+                    </div>
+                  </div>
+                `;
+                popup.setContent(content);
+                popup.setLatLng(e.latlng);
+                popup.openOn(map);
+              });
 
-          layer.on('mouseout', function() {
-            map.closePopup(popup);
-          });
-
+              layer.on('mouseout', function() {
+                map.closePopup(popup);
+              });
+            }
+            break;
+          case 'line':
+            layer = L.polyline(item.latlngs, {
+              ...item.options,
+              color: item.options?.color || '#FF9100',
+              weight: item.options?.weight || 5
+            });
+            break;
+          case 'polygon':
+            layer = L.polygon(item.latlngs, {
+              ...item.options,
+              color: item.options?.color || '#E52020',
+              fillColor: item.options?.fillColor || '#FB4141',
+              fillOpacity: item.options?.fillOpacity || 0.5
+            });
+            break;
+          case 'rectangle':
+            layer = L.rectangle(item.bounds, {
+              ...item.options,
+              color: item.options?.color || '#06D001',
+              fillColor: item.options?.fillColor || '#06D001',
+              fillOpacity: item.options?.fillOpacity || 0.5
+            });
+            break;
+          case 'circle':
+            layer = L.circle(item.center, {
+              ...item.options,
+              radius: item.radius,
+              color: item.options?.color || '#FFEB00',
+              fillColor: item.options?.fillColor || '#FFEB00',
+              fillOpacity: item.options?.fillOpacity || 0.5
+            });
+            break;
+        }
+        if (layer) {
           drawnItemsRef.current.addLayer(layer);
         }
-      }
+      });
+    } catch (error) {
+      console.error('Error restoring drawn items:', error);
     }
   };
 
-  // Function to clear specific drawing types
+  /**
+   * Function to clear specific drawing types
+   * 
+   * Removes layers of the specified type from the map and updates localStorage
+   * 
+   * @param {string} type Type of drawing to clear (e.g. 'point', 'line', 'polygon', etc.)
+   */
   const clearDrawingType = (type) => {
     if (!drawnItemsRef.current) return;
 
@@ -140,23 +266,70 @@ const DrawingTools = () => {
     // Update localStorage with remaining items
     const remainingItems = [];
     drawnItemsRef.current.eachLayer((layer) => {
+      let item = null;
       if (layer instanceof L.Marker) {
         const latlng = layer.getLatLng();
-        remainingItems.push({
-          type: 'marker',
+        item = {
+          type: 'point',
           lat: latlng.lat,
           lng: latlng.lng,
           locationName: layer.locationName
-        });
+        };
+      } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+        item = {
+          type: 'line',
+          latlngs: layer.getLatLngs(),
+          options: {
+            color: layer.options.color,
+            weight: layer.options.weight
+          }
+        };
+      } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+        item = {
+          type: 'polygon',
+          latlngs: layer.getLatLngs(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
+      } else if (layer instanceof L.Rectangle) {
+        item = {
+          type: 'rectangle',
+          bounds: layer.getBounds(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
+      } else if (layer instanceof L.Circle) {
+        item = {
+          type: 'circle',
+          center: layer.getLatLng(),
+          radius: layer.getRadius(),
+          options: {
+            color: layer.options.color,
+            fillColor: layer.options.fillColor,
+            fillOpacity: layer.options.fillOpacity
+          }
+        };
       }
-      // Add other types if needed
+      if (item) {
+        remainingItems.push(item);
+      }
     });
     localStorage.setItem('drawnItems', JSON.stringify(remainingItems));
     setShowDropdown(false);
     setDrawingMode(null);
   };
 
-  // Function to handle dropdown visibility
+  /**
+   * Function to handle dropdown visibility
+   * 
+   * Toggles the visibility of the dropdown menu
+   */
   const toggleDropdown = () => {
     setShowDropdown(!showDropdown);
   };
@@ -220,23 +393,42 @@ const DrawingTools = () => {
         } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
           item = {
             type: 'line',
-            latlngs: layer.getLatLngs()
+            latlngs: layer.getLatLngs(),
+            options: {
+              color: layer.options.color,
+              weight: layer.options.weight
+            }
           };
         } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
           item = {
             type: 'polygon',
-            latlngs: layer.getLatLngs()
+            latlngs: layer.getLatLngs(),
+            options: {
+              color: layer.options.color,
+              fillColor: layer.options.fillColor,
+              fillOpacity: layer.options.fillOpacity
+            }
           };
         } else if (layer instanceof L.Rectangle) {
           item = {
             type: 'rectangle',
-            bounds: layer.getBounds()
+            bounds: layer.getBounds(),
+            options: {
+              color: layer.options.color,
+              fillColor: layer.options.fillColor,
+              fillOpacity: layer.options.fillOpacity
+            }
           };
         } else if (layer instanceof L.Circle) {
           item = {
             type: 'circle',
             center: layer.getLatLng(),
-            radius: layer.getRadius()
+            radius: layer.getRadius(),
+            options: {
+              color: layer.options.color,
+              fillColor: layer.options.fillColor,
+              fillOpacity: layer.options.fillOpacity
+            }
           };
         }
         if (item) {
