@@ -73,17 +73,17 @@ const DrawingTools = () => {
       case 'line':
         drawingTool = new L.Draw.Polyline(map, {
           shapeOptions: {
-            color: '#213555',
-            weight: 3
+            color: '#FF9100',
+            weight: 5
           }
         });
         break;
       case 'polygon':
         drawingTool = new L.Draw.Polygon(map, {
           shapeOptions: {
-            color: '#213555',
-            fillColor: '#213555',
-            fillOpacity: 0.2
+            color: '#E52020',
+            fillColor: '#FB4141',
+            fillOpacity: 0.5
           },
           allowIntersection: false // Prevents self-intersecting polygons
         });
@@ -91,18 +91,18 @@ const DrawingTools = () => {
       case 'rectangle':
         drawingTool = new L.Draw.Rectangle(map, {
           shapeOptions: {
-            color: '#213555',
-            fillColor: '#213555',
-            fillOpacity: 0.2
+            color: '#06D001',
+            fillColor: '#06D001',
+            fillOpacity: 0.5
           }
         });
         break;
       case 'circle':
         drawingTool = new L.Draw.Circle(map, {
           shapeOptions: {
-            color: '#213555',
-            fillColor: '#213555',
-            fillOpacity: 0.2
+            color: '#FFEB00',
+            fillColor: '#FFEB00',
+            fillOpacity: 0.5
           }
         });
         break;

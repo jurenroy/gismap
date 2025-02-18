@@ -11,9 +11,11 @@
  * The menu uses the DrawingContext to manage drawing modes and state.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from "react-router-dom";
 import { useDrawing } from '../context/DrawingContext';
+import api from '../api';
+import { ACCESS_TOKEN } from '../constants';
 import { 
   IoChevronBack,
   IoLocationSharp,
@@ -36,8 +38,46 @@ import { TbPolygon, TbLine } from 'react-icons/tb';
 const HamburgerMenu = () => {
   // State for menu visibility
   const [isOpen, setIsOpen] = useState(false);
+  const [userData, setUserData] = useState(null);
   const { drawingMode, setDrawingMode } = useDrawing();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Try to get user data from localStorage first
+    const storedUserData = localStorage.getItem('userData');
+    if (storedUserData) {
+      try {
+        setUserData(JSON.parse(storedUserData));
+      } catch (e) {
+        console.error('Error parsing stored user data:', e);
+      }
+    }
+
+    // Then try to fetch fresh data
+    const fetchUserData = async () => {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      if (!token) {
+        navigate('/user/login');
+        return;
+      }
+
+      try {
+        const response = await api.get('/auth/users/me/');  
+        const newUserData = response.data;
+        console.log('User data fetched:', newUserData);  
+        setUserData(newUserData);
+        localStorage.setItem('userData', JSON.stringify(newUserData));
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        if (error.response?.status === 401) {
+          localStorage.removeItem('userData');
+          localStorage.clear();
+          navigate('/user/login');
+        }
+      }
+    };
+    fetchUserData();
+  }, [navigate]);
 
   const handleLogout = () => {
     localStorage.clear(); // Clear storage
@@ -100,7 +140,9 @@ const HamburgerMenu = () => {
           >
             <IoChevronBack />
           </button>
-          <div className="text-lg font-medium text-[#213555]">Hi Gabinayot!</div>
+          <div className="text-lg font-medium text-[#213555]">
+            Hi {userData?.first_name || 'User'}!
+          </div>
         </div>
 
         <div className="mb-8">

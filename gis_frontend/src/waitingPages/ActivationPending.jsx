@@ -5,6 +5,7 @@ export default function ActivationPending() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activationUrl, setActivationUrl] = useState("");
 
   const handleResendActivation = async (e) => {
     e.preventDefault();
@@ -15,9 +16,10 @@ export default function ActivationPending() {
 
     setLoading(true);
     try {
-      await api.post("/auth/users/resend_activation/", {
+      const response = await api.post("/auth/users/resend_activation/", {
         email: email,
       });
+      setActivationUrl(response.data.activation_url);
       setMessage("New activation email has been sent. Please check your inbox.");
       setEmail("");
     } catch (error) {
@@ -66,6 +68,11 @@ export default function ActivationPending() {
             <p className={`mt-4 text-sm ${message.includes('sent') ? 'text-green-600' : 'text-red-600'}`}>
               {message}
             </p>
+          )}
+          {activationUrl && (
+            <button onClick={() => window.location.href=activationUrl} className="w-full bg-[#213555] text-white py-2 px-4 rounded-md hover:bg-[#213555]/90 transition-colors mt-4">
+              Activate Account
+            </button>
           )}
         </div>
       </div>

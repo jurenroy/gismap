@@ -19,7 +19,11 @@ http://localhost:5173/{{ url|safe }}
 <p>{% blocktrans %}You're receiving this email because you need to finish your account activation process.{% endblocktrans %}</p>
 
 <p>{% trans "Please go to the following page to activate account:" %}</p>
-<p><a href="http://localhost:5173/{{ url|safe }}">http://localhost:5173/{{ url|safe }}</a></p>
+<p style="text-align: start;">
+    <a href="http://localhost:5173/{{ url|safe }}" style="display: inline-block; padding: 12px 24px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; margin: 16px 0;">
+        {% trans "Activate Account" %}
+    </a>
+</p>
 
 <p>{% trans "Thanks for using our site!" %}</p>
 

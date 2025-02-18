@@ -34,6 +34,20 @@ export default function LoginPage() {
       });
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
+      
+      // Fetch user data after successful login
+      try {
+        const userResponse = await api.get("/auth/users/me/", {
+          headers: {
+            'Authorization': `JWT ${res.data.access}`  
+          }
+        });
+        // Store user data in localStorage
+        localStorage.setItem('userData', JSON.stringify(userResponse.data));
+      } catch (userError) {
+        console.error('Error fetching user data:', userError);
+      }
+      
       navigate("/user/homepage");
     } catch (error) {
       const errorMessage =
