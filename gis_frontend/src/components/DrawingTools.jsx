@@ -30,6 +30,7 @@ const DrawingTools = () => {
   const drawnItemsRef = useRef(null);
   const drawingLayerRef = useRef(null);
   const [locationInfo, setLocationInfo] = useState({});
+  const [showDropdown, setShowDropdown] = useState(false);
 
   // Function to get location name from coordinates
   const getLocationName = async (lat, lng) => {
@@ -108,11 +109,270 @@ const DrawingTools = () => {
     }
   };
 
+  // Function to clear specific drawing types
+  const clearDrawingType = (type) => {
+    if (!drawnItemsRef.current) return;
+
+    if (type === 'all') {
+      drawnItemsRef.current.clearLayers();
+      localStorage.removeItem('drawnItems');
+      return;
+    }
+
+    const layersToRemove = [];
+    drawnItemsRef.current.eachLayer((layer) => {
+      let layerType = '';
+      if (layer instanceof L.Marker) layerType = 'point';
+      else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) layerType = 'line';
+      else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) layerType = 'polygon';
+      else if (layer instanceof L.Rectangle) layerType = 'rectangle';
+      else if (layer instanceof L.Circle) layerType = 'circle';
+
+      if (layerType === type) {
+        layersToRemove.push(layer);
+      }
+    });
+
+    layersToRemove.forEach(layer => {
+      drawnItemsRef.current.removeLayer(layer);
+    });
+
+    // Update localStorage with remaining items
+    const remainingItems = [];
+    drawnItemsRef.current.eachLayer((layer) => {
+      if (layer instanceof L.Marker) {
+        const latlng = layer.getLatLng();
+        remainingItems.push({
+          type: 'marker',
+          lat: latlng.lat,
+          lng: latlng.lng,
+          locationName: layer.locationName
+        });
+      }
+      // Add other types if needed
+    });
+    localStorage.setItem('drawnItems', JSON.stringify(remainingItems));
+    setShowDropdown(false);
+    setDrawingMode(null);
+  };
+
+  // Function to handle dropdown visibility
+  const toggleDropdown = () => {
+    setShowDropdown(!showDropdown);
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showDropdown && !event.target.closest('.clear-dropdown')) {
+        setShowDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showDropdown]);
+
+  // Listen for clear drawing type events
+  useEffect(() => {
+    const handleClearDrawingType = (event) => {
+      const type = event.detail;
+      if (!drawnItemsRef.current) return;
+
+      if (type === 'all') {
+        drawnItemsRef.current.clearLayers();
+        localStorage.removeItem('drawnItems');
+        return;
+      }
+
+      const layersToRemove = [];
+      drawnItemsRef.current.eachLayer((layer) => {
+        let layerType = '';
+        if (layer instanceof L.Marker) layerType = 'point';
+        else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) layerType = 'line';
+        else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) layerType = 'polygon';
+        else if (layer instanceof L.Rectangle) layerType = 'rectangle';
+        else if (layer instanceof L.Circle) layerType = 'circle';
+
+        if (layerType === type) {
+          layersToRemove.push(layer);
+        }
+      });
+
+      layersToRemove.forEach(layer => {
+        drawnItemsRef.current.removeLayer(layer);
+      });
+
+      // Save remaining items to localStorage
+      const remainingItems = [];
+      drawnItemsRef.current.eachLayer((layer) => {
+        let item = null;
+        if (layer instanceof L.Marker) {
+          const latlng = layer.getLatLng();
+          item = {
+            type: 'point',
+            lat: latlng.lat,
+            lng: latlng.lng,
+            locationName: layer.locationName
+          };
+        } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+          item = {
+            type: 'line',
+            latlngs: layer.getLatLngs()
+          };
+        } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+          item = {
+            type: 'polygon',
+            latlngs: layer.getLatLngs()
+          };
+        } else if (layer instanceof L.Rectangle) {
+          item = {
+            type: 'rectangle',
+            bounds: layer.getBounds()
+          };
+        } else if (layer instanceof L.Circle) {
+          item = {
+            type: 'circle',
+            center: layer.getLatLng(),
+            radius: layer.getRadius()
+          };
+        }
+        if (item) {
+          remainingItems.push(item);
+        }
+      });
+      
+      if (remainingItems.length > 0) {
+        localStorage.setItem('drawnItems', JSON.stringify(remainingItems));
+      } else {
+        localStorage.removeItem('drawnItems');
+      }
+    };
+
+    document.addEventListener('clearDrawingType', handleClearDrawingType);
+    return () => {
+      document.removeEventListener('clearDrawingType', handleClearDrawingType);
+    };
+  }, []);
+
+  // Handle drawing mode changes
+  useEffect(() => {
+    // Clear any active drawing
+    if (drawingLayerRef.current) {
+      drawingLayerRef.current.disable();
+      drawingLayerRef.current = null;
+    }
+
+    // Handle clear all functionality
+    if (drawingMode === 'clear') {
+      // Don't clear anything here, let the specific clear functions handle it
+      setDrawingMode(null);
+      return;
+    }
+
+    if (!drawingMode) return;
+
+    // Initialize appropriate drawing tool based on mode
+    let drawingTool;
+    switch (drawingMode) {
+      case 'point':
+        drawingTool = new L.Draw.Marker(map, {
+          showLength: false,
+          showRadius: false,
+          showArea: false
+        });
+        break;
+      case 'line':
+        drawingTool = new L.Draw.Polyline(map, {
+          shapeOptions: {
+            color: '#FF9100',
+            weight: 5
+          },
+          showLength: false,
+          showRadius: false,
+          showArea: false
+        });
+        break;
+      case 'polygon':
+        drawingTool = new L.Draw.Polygon(map, {
+          shapeOptions: {
+            color: '#E52020',
+            fillColor: '#FB4141',
+            fillOpacity: 0.5
+          },
+          showLength: false,
+          showRadius: false,
+          showArea: false,
+          allowIntersection: false // Prevents self-intersecting polygons
+        });
+        break;
+      case 'rectangle':
+        drawingTool = new L.Draw.Rectangle(map, {
+          shapeOptions: {
+            color: '#06D001',
+            fillColor: '#06D001',
+            fillOpacity: 0.5
+          },
+          showLength: false,
+          showRadius: false,
+          showArea: false
+        });
+        break;
+      case 'circle':
+        drawingTool = new L.Draw.Circle(map, {
+          shapeOptions: {
+            color: '#FFEB00',
+            fillColor: '#FFEB00',
+            fillOpacity: 0.5
+          },
+          showLength: false,
+          showRadius: false,
+          showArea: false
+        });
+        break;
+      default:
+        return;
+    }
+
+    // Enable the selected drawing tool
+    if (drawingTool) {
+      drawingLayerRef.current = drawingTool;
+      drawingTool.enable();
+    }
+  }, [drawingMode, map]);
+
+  // Handle drawing events
+  useEffect(() => {
+    // Handler for when a shape is created
+    const handleDrawCreated = (e) => {
+      if (drawnItemsRef.current) {
+        const layer = e.layer;
+        setDrawingMode(null); // Reset drawing mode after shape is created
+      }
+    };
+
+    // Subscribe to the CREATED event
+    map.on(L.Draw.Event.CREATED, handleDrawCreated);
+
+    // Cleanup event listener on unmount
+    return () => {
+      map.off(L.Draw.Event.CREATED, handleDrawCreated);
+    };
+  }, [map, setDrawingMode]);
+
   // Initialize feature group for storing drawn items
   useEffect(() => {
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
+
+    // Disable default toolbar controls
+    map.on('draw:deletestart', (e) => {
+      e.preventDefault();
+      return false;
+    });
 
     // Restore previously drawn items
     restoreDrawnItems();
@@ -174,100 +434,135 @@ const DrawingTools = () => {
     };
   }, [map]);
 
-  // Handle drawing mode changes
-  useEffect(() => {
-    // Clear any active drawing
-    if (drawingLayerRef.current) {
-      drawingLayerRef.current.disable();
-      drawingLayerRef.current = null;
-    }
+  // Dropdown Menu Component
+  const ClearDropdown = () => {
+    if (!showDropdown) return null;
 
-    // Handle clear all functionality
-    if (drawingMode === 'clear') {
-      if (drawnItemsRef.current) {
-        drawnItemsRef.current.clearLayers();
-        // Clear localStorage when clearing all drawings
-        localStorage.removeItem('drawnItems');
-      }
-      setDrawingMode(null);
-      return;
-    }
-
-    if (!drawingMode) return;
-
-    // Initialize appropriate drawing tool based on mode
-    let drawingTool;
-    switch (drawingMode) {
-      case 'point':
-        drawingTool = new L.Draw.Marker(map);
-        break;
-      case 'line':
-        drawingTool = new L.Draw.Polyline(map, {
-          shapeOptions: {
-            color: '#FF9100',
-            weight: 5
-          }
-        });
-        break;
-      case 'polygon':
-        drawingTool = new L.Draw.Polygon(map, {
-          shapeOptions: {
-            color: '#E52020',
-            fillColor: '#FB4141',
-            fillOpacity: 0.5
-          },
-          allowIntersection: false // Prevents self-intersecting polygons
-        });
-        break;
-      case 'rectangle':
-        drawingTool = new L.Draw.Rectangle(map, {
-          shapeOptions: {
-            color: '#06D001',
-            fillColor: '#06D001',
-            fillOpacity: 0.5
-          }
-        });
-        break;
-      case 'circle':
-        drawingTool = new L.Draw.Circle(map, {
-          shapeOptions: {
-            color: '#FFEB00',
-            fillColor: '#FFEB00',
-            fillOpacity: 0.5
-          }
-        });
-        break;
-      default:
-        return;
-    }
-
-    // Enable the selected drawing tool
-    if (drawingTool) {
-      drawingLayerRef.current = drawingTool;
-      drawingTool.enable();
-    }
-  }, [drawingMode, map]);
-
-  // Handle drawing events
-  useEffect(() => {
-    // Handler for when a shape is created
-    const handleDrawCreated = (e) => {
-      if (drawnItemsRef.current) {
-        const layer = e.layer;
-        setDrawingMode(null); // Reset drawing mode after shape is created
-      }
+    const dropdownStyle = {
+      position: 'absolute',
+      top: '50px',  // Position below the toolbar
+      right: '10px',
+      backgroundColor: 'white',
+      borderRadius: '8px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+      zIndex: 1000,
+      minWidth: '200px',
+      padding: '8px 0',
     };
 
-    // Subscribe to the CREATED event
-    map.on(L.Draw.Event.CREATED, handleDrawCreated);
-
-    // Cleanup event listener on unmount
-    return () => {
-      map.off(L.Draw.Event.CREATED, handleDrawCreated);
+    const buttonStyle = {
+      display: 'flex',
+      alignItems: 'center',
+      width: '100%',
+      padding: '8px 16px',
+      border: 'none',
+      backgroundColor: 'transparent',
+      cursor: 'pointer',
+      color: '#213555',
+      fontSize: '14px',
+      textAlign: 'left',
     };
-  }, [map, setDrawingMode]);
 
-  return null;
+    const iconStyle = {
+      marginRight: '8px',
+      width: '20px',
+      display: 'inline-flex',
+      alignItems: 'center',
+    };
+
+    const dividerStyle = {
+      height: '1px',
+      backgroundColor: '#e0e0e0',
+      margin: '4px 0',
+    };
+
+    return (
+      <div style={dropdownStyle} className="clear-dropdown">
+        <button 
+          style={buttonStyle}
+          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('point');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>📍</span>
+          Clear Markers
+        </button>
+        <button 
+          style={buttonStyle}
+          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('line');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>↗️</span>
+          Clear Lines
+        </button>
+        <button 
+          style={buttonStyle}
+          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('polygon');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>🔷</span>
+          Clear Polygons
+        </button>
+        <button 
+          style={buttonStyle}
+          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('rectangle');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>⬜</span>
+          Clear Rectangles
+        </button>
+        <button 
+          style={buttonStyle}
+          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('circle');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>⭕</span>
+          Clear Circles
+        </button>
+        <div style={dividerStyle} />
+        <button 
+          style={{
+            ...buttonStyle,
+            color: '#dc3545',
+          }}
+          onMouseOver={e => e.target.style.backgroundColor = '#fff5f5'}
+          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
+          onClick={() => {
+            clearDrawingType('all');
+            toggleDropdown();
+          }}
+        >
+          <span style={iconStyle}>🗑️</span>
+          Clear All
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <ClearDropdown />
+    </>
+  );
 };
 
 export default DrawingTools;

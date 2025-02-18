@@ -40,6 +40,7 @@ const HamburgerMenu = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [userData, setUserData] = useState(null);
   const { drawingMode, setDrawingMode } = useDrawing();
+  const [showClearDropdown, setShowClearDropdown] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -104,10 +105,20 @@ const HamburgerMenu = () => {
   };
 
   /**
-   * Clear all drawings from the map
+   * Clear specific type of drawings
+   * @param {string} type - The type of drawing to clear
    */
-  const handleClearAll = () => {
-    setDrawingMode('clear'); // Triggers clear functionality in DrawingTools
+  const handleClearDrawing = (type) => {
+    // Dispatch the clearDrawingType event
+    const event = new CustomEvent('clearDrawingType', { detail: type });
+    document.dispatchEvent(event);
+  };
+
+  /**
+   * Toggle clear dropdown
+   */
+  const toggleClearDropdown = () => {
+    setShowClearDropdown(!showClearDropdown);
   };
 
   /**
@@ -193,13 +204,57 @@ const HamburgerMenu = () => {
               <IoEllipseOutline className="text-xl" />
               Draw Circular Polygon
             </button>
-            <button 
-              onClick={handleClearAll}
-              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
-            >
-              <IoTrashOutline className="text-xl" />
-              Clear All Drawings
-            </button>
+            <div className="relative">
+              <button 
+                onClick={toggleClearDropdown}
+                className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
+              >
+                <IoTrashOutline className="text-xl" />
+                Clear All Drawings
+                <span className="ml-auto">▼</span>
+              </button>
+              {showClearDropdown && (
+                <div className="absolute left-0 w-full bg-white rounded-lg shadow-lg mt-1 py-1 z-50">
+                  <button
+                    onClick={() => handleClearDrawing('point')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>📍</span> Clear Markers
+                  </button>
+                  <button
+                    onClick={() => handleClearDrawing('line')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>↗️</span> Clear Lines
+                  </button>
+                  <button
+                    onClick={() => handleClearDrawing('polygon')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>🔷</span> Clear Polygons
+                  </button>
+                  <button
+                    onClick={() => handleClearDrawing('rectangle')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>⬜</span> Clear Rectangles
+                  </button>
+                  <button
+                    onClick={() => handleClearDrawing('circle')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-[#213555] hover:bg-[#213555]/10 text-left text-sm"
+                  >
+                    <span>⭕</span> Clear Circles
+                  </button>
+                  <div className="h-px bg-gray-200 my-1" />
+                  <button
+                    onClick={() => handleClearDrawing('all')}
+                    className="flex items-center gap-2 w-full px-4 py-2 text-red-600 hover:bg-red-50 text-left text-sm"
+                  >
+                    <span>🗑️</span> Clear All
+                  </button>
+                </div>
+              )}
+            </div>
             <button 
               onClick={handleSave}
               className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
