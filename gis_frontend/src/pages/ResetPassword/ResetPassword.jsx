@@ -98,7 +98,7 @@ const ResetPassword = () => {
               type="submit"
               disabled={isLoading}
               className={`group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white ${
-                isLoading ? 'bg-indigo-400' : 'bg-[#213555] hover:bg-[#1a2e4e]'
+                isLoading ? 'bg-[#213555]' : 'bg-[#213555] hover:bg-[#1a2e4e]'
               } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500`}
             >
               {isLoading ? 'Sending...' : 'Send Reset Instructions'}

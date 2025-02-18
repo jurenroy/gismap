@@ -38,7 +38,7 @@ const ResetPasswordConfirm = () => {
       
       setMessage('Password has been reset successfully!');
       setTimeout(() => {
-        navigate('/login');
+        navigate('/user/login');
       }, 3000);
     } catch (err) {
       setError(
@@ -84,8 +84,8 @@ const ResetPasswordConfirm = () => {
           </p>
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
+          <div className=" ">
+            <div className="">
               <label htmlFor="new-password" className="sr-only">
                 New Password
               </label>
@@ -94,7 +94,7 @@ const ResetPasswordConfirm = () => {
                 name="new-password"
                 type="password"
                 required
-                className="appearance-none rounded-none rounded-t-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                className="appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="New Password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -110,7 +110,7 @@ const ResetPasswordConfirm = () => {
                 name="re-new-password"
                 type="password"
                 required
-                className="appearance-none rounded-none rounded-b-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                className="appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Confirm New Password"
                 value={reNewPassword}
                 onChange={(e) => setReNewPassword(e.target.value)}
@@ -154,7 +154,7 @@ const ResetPasswordConfirm = () => {
               type="submit"
               disabled={isLoading}
               className={`group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white ${
-                isLoading ? 'bg-indigo-400' : 'bg-indigo-600 hover:bg-indigo-700'
+                isLoading ? 'bg-[#213555]' : 'bg-[#213555] hover:bg-[#1a2e4e]'
               } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500`}
             >
               {isLoading ? 'Resetting...' : 'Reset Password'}
