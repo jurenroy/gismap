@@ -15,7 +15,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from "react-router-dom";
 import { useDrawing } from '../context/DrawingContext';
 import api from '../api';
-import { ACCESS_TOKEN } from '../constants';
+import { ACCESS_TOKEN, REFRESH_TOKEN } from '../constants';
 import { 
   IoChevronBack,
   IoLocationSharp,
@@ -88,8 +88,10 @@ const HamburgerMenu = () => {
         
         // If the error is a 401, remove the user data from localStorage and navigate to the login page
         if (error.response?.status === 401) {
+          // Only remove auth-related items
           localStorage.removeItem('userData');
-          localStorage.clear();
+          localStorage.removeItem(ACCESS_TOKEN);
+          localStorage.removeItem(REFRESH_TOKEN);
           navigate('/user/login');
         }
       }
@@ -99,8 +101,10 @@ const HamburgerMenu = () => {
 
   // Handle logout functionality
   const handleLogout = () => {
-    // Clear localStorage
-    localStorage.clear(); 
+    // Only remove auth-related items, preserve saved accounts
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('userData');
     
     // Navigate to the login page
     navigate("/user/login"); 

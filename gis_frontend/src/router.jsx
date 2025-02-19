@@ -11,15 +11,30 @@ import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
-  localStorage.clear()
-  return <Navigate to="user/login" />
+  try {
+    // Only remove auth-related items, preserve saved accounts
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('userData');
+  } catch (error) {
+    console.error('Error during logout:', error);
+  }
+  return <Navigate to="/user/login" />
 }
 
 function RegisterAndLogout() {
-    localStorage.clear()
-    return <RegisterPage />
+  try {
+    // Only remove auth-related items, preserve saved accounts
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('userData');
+  } catch (error) {
+    console.error('Error during register logout:', error);
+  }
+  return <RegisterPage />
 }
 
 const router = createBrowserRouter([
