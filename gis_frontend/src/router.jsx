@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import UserHomePage from "./pages/Home/UserHomePage.jsx";
-import AdminHomePage from "./pages/Home/AdminHomePage.jsx";
+import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
 import PreLoginPage from "./pages/Authentication/PreLoginPage.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
@@ -36,7 +36,7 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/admin/homepage/",
+    path: "/admin/homepage",
     element: <AdminHomePage />
   },
 
@@ -58,7 +58,7 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/register/",
+    path: "/register",
     element: <RegisterAndLogout />
   },
 
@@ -78,7 +78,7 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/reset-password/confirm/",
+    path: "/reset-password/confirm",
     element: <ResetPasswordConfirm />
   },
 

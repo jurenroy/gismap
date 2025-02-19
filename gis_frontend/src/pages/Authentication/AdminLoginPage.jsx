@@ -4,7 +4,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
+import LoadingIndicator from "../../components/LoadingIndicator";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
+import api from "../../api"; // Import the api module to handle HTTP requests
+
+// Constants for token storage
+const ACCESS_TOKEN = "access_token";
+const REFRESH_TOKEN = "refresh_token";
 
 export default function AdminLoginPage() {
   // State to store the admin email
@@ -15,24 +21,62 @@ export default function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   // State to track loading status
   const [loading, setLoading] = useState(false);
+  // State to track error message
+  const [error, setError] = useState("");
+  // State to track if fields have been touched
+  const [touched, setTouched] = useState({ email: false, password: false });
   // Hook for navigation
   const navigate = useNavigate(); // Hook for navigation
 
   // Handle form submission for admin login
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+
+    // Set both fields as touched when form is submitted
+    setTouched({ email: true, password: true });
+
+    // Return early if validation fails
+    if (!email || !password) {
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Send login request to the server
-      const res = await api.post("/admin/login", { username: email, password });
-      // Store access and refresh tokens in localStorage
-      localStorage.setItem(ACCESS_TOKEN, res.data.access);
-      localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
-      // Navigate to the homepage on successful login
-      navigate("/");
+      // First, attempt to login
+      const loginRes = await api.post("/auth/jwt/create/", { 
+        username: email, 
+        password 
+      });
+
+      // Store tokens temporarily
+      const accessToken = loginRes.data.access;
+      const refreshToken = loginRes.data.refresh;
+
+      // Check if user is superuser
+      try {
+        const userResponse = await api.get("/auth/users/me/", {
+          headers: {
+            'Authorization': `JWT ${accessToken}`
+          }
+        });
+
+        if (userResponse.data.is_superuser) {
+          // Only store tokens and navigate if user is superuser
+          localStorage.setItem(ACCESS_TOKEN, accessToken);
+          localStorage.setItem(REFRESH_TOKEN, refreshToken);
+          navigate("/admin/home");
+        } else {
+          setError("Access denied: Only superuser accounts can log in here.");
+        }
+      } catch (userError) {
+        setError("Failed to verify admin privileges. Please try again.");
+        console.error("User verification failed:", userError);
+      }
     } catch (error) {
-      alert("Login failed: " + error.message);
+      console.error("Login failed:", error);
+      setError(error.response?.data?.detail || "Invalid credentials. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -48,57 +92,72 @@ export default function AdminLoginPage() {
           className="w-[230px] mb-6"
         />
         <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
-          Welcome!
+          Admin Login
         </h1>
-        <p className="text-[#213555] font-medium mb-10">
-          Login your admin account.
-        </p>
-
-        <div className="space-y-3 w-full">
-          {/* Username Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaUser className="text-lg" />
-            </div>
-            <input
-              type="text"
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
-              placeholder="Admin"
-            />
-          </div>
-
-          {/* Password Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            {/* Lock Icon */}
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaLock className="text-lg" />
-            </div>
-
-            {/* Password Input */}
-            <input
-              type={showPassword ? "text" : "password"}
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
-              placeholder="Admin Password"
-            />
-
-            {/* Toggle Visibility Button */}
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="px-4 text-gray-500 focus:outline-none"
-            >
-              {showPassword ? (
-                <FaEye className="text-lg" />
-              ) : (
-                <FaEyeSlash className="text-lg" />
+        <form onSubmit={handleSubmit} className="space-y-3 w-full">
+          <div className="space-y-3 w-full">
+            {/* Email Field */}
+            <div>
+              <div className={`flex items-center w-full border ${touched.email && !email ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
+                <div className={`px-4 py-3 ${touched.email && !email ? 'text-red-500' : 'text-gray-500'} border-r border-gray-300`}>
+                  <FaUser className="text-lg" />
+                </div>
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${touched.email && !email ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setTouched(prev => ({ ...prev, email: true }))}
+                  placeholder="Email"
+                />
+              </div>
+              {touched.email && !email && (
+                <p className="text-red-500 text-sm mt-1">Please enter your email</p>
               )}
+            </div>
+
+            {/* Password Field */}
+            <div>
+              <div className={`flex items-center w-full border ${touched.password && !password ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
+                <div className={`px-4 py-3 ${touched.password && !password ? 'text-red-500' : 'text-gray-500'} border-r border-gray-300`}>
+                  <FaLock className="text-lg" />
+                </div>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${touched.password && !password ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onBlur={() => setTouched(prev => ({ ...prev, password: true }))}
+                  placeholder="Password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className={`px-4 ${touched.password && !password ? 'text-red-500' : 'text-gray-500'} focus:outline-none`}
+                >
+                  {showPassword ? (
+                    <FaEye className="text-lg" />
+                  ) : (
+                    <FaEyeSlash className="text-lg" />
+                  )}
+                </button>
+              </div>
+              {touched.password && !password && (
+                <p className="text-red-500 text-sm mt-1">Please enter your password</p>
+              )}
+            </div>
+
+            {loading && <LoadingIndicator />}
+            {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+
+            <button
+              className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150 text-white mt-10 p-3 rounded-lg shadow-md"
+              type="submit"
+            >
+              Login
             </button>
           </div>
-
-          <button className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150  text-white mt-10 p-3 rounded-lg shadow-md">
-            Login
-          </button>
-        </div>
+        </form>
 
         {/* Back Button */}
         <button
@@ -108,7 +167,6 @@ export default function AdminLoginPage() {
         >
           <FaArrowLeft className="text-xl" />
         </button>
-
       </div>
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
