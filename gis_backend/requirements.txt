@@ -12,3 +12,8 @@ djoser
 django-environ
 django-extensions
 python-decouple
+django-leaflet
+django-geojson
+djangorestframework-gis
+gdal
+shapely

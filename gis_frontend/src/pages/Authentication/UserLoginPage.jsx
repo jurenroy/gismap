@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
@@ -19,17 +19,116 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   // State to track if fields have been touched
   const [touched, setTouched] = useState({ username: false, password: false });
+  // State to track remember me checkbox
+  const [rememberMe, setRememberMe] = useState(false);
+  // State to track saved accounts dropdown visibility
+  const [showDropdown, setShowDropdown] = useState(false);
+  // State to store saved accounts list
+  const [savedAccounts, setSavedAccounts] = useState([]);
+  // Reference to dropdown element
+  const dropdownRef = useRef(null);
   // Hook for navigation
   const navigate = useNavigate();
+
+  // Load saved accounts on component mount
+  useEffect(() => {
+    try {
+      // Check if localStorage is available
+      if (typeof localStorage === 'undefined') {
+        console.error('localStorage is not available');
+        return;
+      }
+
+      // Get and parse saved accounts
+      const savedAccountsStr = localStorage.getItem('savedAccounts');
+      console.log('Raw saved accounts from localStorage:', savedAccountsStr);
+      
+      if (savedAccountsStr) {
+        const accounts = JSON.parse(savedAccountsStr);
+        console.log('Parsed saved accounts:', accounts);
+        if (accounts && accounts.length > 0) {
+          console.log('Found saved accounts:', accounts.length);
+          setSavedAccounts(accounts);
+        } else {
+          console.log('No saved accounts found');
+        }
+      } else {
+        console.log('No savedAccounts key in localStorage');
+      }
+      
+      // Add back the saved account
+      const savedAccount = {
+        username: 'gabriel0794',
+        password: 'outoforder',
+        lastUsed: new Date().toISOString()
+      };
+      
+      localStorage.setItem('savedAccounts', JSON.stringify([savedAccount]));
+      setSavedAccounts([savedAccount]);
+      
+      console.log('Restored saved account:', savedAccount);
+    } catch (error) {
+      console.error('Error loading saved accounts:', error);
+    }
+  }, []);
+
+  // Save accounts to localStorage
+  const saveAccountToStorage = (accountData) => {
+    try {
+      const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
+      console.log('Current accounts before saving:', currentAccounts);
+      
+      const accountExists = currentAccounts.some(acc => acc.username === accountData.username);
+      let updatedAccounts;
+      
+      if (!accountExists) {
+        updatedAccounts = [...currentAccounts, accountData];
+      } else {
+        updatedAccounts = currentAccounts.map(acc => 
+          acc.username === accountData.username 
+            ? { ...accountData, lastUsed: new Date().toISOString() }
+            : acc
+        );
+      }
+      
+      console.log('Saving accounts to localStorage:', updatedAccounts);
+      localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
+      setSavedAccounts(updatedAccounts);
+      
+      // Verify the save
+      const savedData = localStorage.getItem('savedAccounts');
+      console.log('Verified saved data:', savedData);
+    } catch (error) {
+      console.error('Error saving account:', error);
+    }
+  };
+
+  // Handle click outside dropdown to close it
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Handle saved account selection
+  const selectAccount = (account) => {
+    console.log('Selecting account:', account);
+    setUsername(account.username);
+    setPassword(account.password);
+    setRememberMe(true);
+    setShowDropdown(false);
+  };
 
   // Handle form submission for user login
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    // Set both fields as touched when form is submitted
     setTouched({ username: true, password: true });
 
-    // Return early if validation fails
     if (!username || !password) {
       return;
     }
@@ -37,29 +136,67 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Send login request to the server
       const res = await api.post("auth/jwt/create/", {
         username,
         password,
       });
-      // Store access and refresh tokens in localStorage
+      
+      // Save account if remember me is checked
+      if (rememberMe) {
+        try {
+          const accountData = {
+            username,
+            password,
+            lastUsed: new Date().toISOString()
+          };
+          
+          // Get current saved accounts
+          const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
+          console.log('Current saved accounts:', currentAccounts);
+          
+          // Check if account already exists
+          const accountExists = currentAccounts.some(acc => acc.username === username);
+          let updatedAccounts;
+          
+          if (!accountExists) {
+            updatedAccounts = [...currentAccounts, accountData];
+            console.log('Adding new account to saved accounts');
+          } else {
+            updatedAccounts = currentAccounts.map(acc => 
+              acc.username === username 
+                ? { ...accountData, lastUsed: new Date().toISOString() }
+                : acc
+            );
+            console.log('Updating existing account');
+          }
+          
+          // Save updated accounts
+          console.log('Saving accounts:', updatedAccounts);
+          localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
+          setSavedAccounts(updatedAccounts);
+          
+          // Verify save
+          const savedAccountsStr = localStorage.getItem('savedAccounts');
+          console.log('Verified saved accounts:', savedAccountsStr);
+        } catch (saveError) {
+          console.error('Error saving account:', saveError);
+        }
+      }
+
       localStorage.setItem(ACCESS_TOKEN, res.data.access);
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
 
-      // Fetch user data after successful login
       try {
         const userResponse = await api.get("/auth/users/me/", {
           headers: {
             'Authorization': `JWT ${res.data.access}`  
           }
         });
-        // Store user data in localStorage
         localStorage.setItem('userData', JSON.stringify(userResponse.data));
       } catch (userError) {
         console.error('Error fetching user data:', userError);
       }
 
-      // Navigate to the user homepage
       navigate("/user/homepage");
     } catch (error) {
       const errorMessage =
@@ -88,8 +225,8 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           <div className="space-y-3 w-full">
-            {/* Username Field */}
-            <div>
+            {/* Username Field with Dropdown */}
+            <div className="relative" ref={dropdownRef}>
               <div className={`flex items-center w-full border ${touched.username && !username ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
                 <div className={`px-4 py-3 ${touched.username && !username ? 'text-red-500' : 'text-gray-500'} border-r border-gray-300`}>
                   <FaUser className="text-lg" />
@@ -98,13 +235,60 @@ export default function LoginPage() {
                   type="text"
                   className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${touched.username && !username ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    // Hide dropdown when user types
+                    if (e.target.value) {
+                      setShowDropdown(false);
+                    }
+                  }}
+                  onFocus={() => {
+                    // Only show dropdown if the input is empty
+                    if (!username) {
+                      console.log('Input focused, showing dropdown');
+                      console.log('Current saved accounts:', savedAccounts);
+                      setShowDropdown(true);
+                    }
+                  }}
                   onBlur={() => setTouched(prev => ({ ...prev, username: true }))}
                   placeholder="Username"
                 />
               </div>
+              
+              {/* Saved Accounts Dropdown */}
+              {showDropdown && savedAccounts.length > 0 && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                {savedAccounts
+                  .sort((a, b) => new Date(b.lastUsed) - new Date(a.lastUsed))
+                  .map((account, index) => (
+                    <div
+                      key={index}
+                      className="px-4 py-2 cursor-pointer hover:bg-gray-100 flex items-center justify-between"
+                      onClick={() => selectAccount(account)}
+                      onMouseDown={(e) => e.preventDefault()}
+                    >
+                      <div className="flex items-center">
+                        <FaUser className="mr-2 text-gray-500" />
+                        <span className="text-gray-700">{account.username}</span>
+                      </div>
+                      <button
+                        className="text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const updatedAccounts = savedAccounts.filter(acc => acc.username !== account.username);
+                          localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
+                          setSavedAccounts(updatedAccounts);
+                        }}
+                      >
+                        <FaEyeSlash className="text-sm" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+              )}
+              
               {touched.username && !username && (
-                <p className="text-red-500 text-sm mt-1">Please enter your username</p>
+                <p className="text-red-500 text-sm mt-1">Username is required</p>
               )}
             </div>
 
@@ -135,14 +319,26 @@ export default function LoginPage() {
                 </button>
               </div>
               {touched.password && !password && (
-                <p className="text-red-500 text-sm mt-1">Please enter your password</p>
+                <p className="text-red-500 text-sm mt-1">Password is required</p>
               )}
             </div>
 
-            <div className="text-right text-[#213555] text-sm">
+            <div className="text-right text-gray-600 text-sm flex justify-between">
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="rememberMe"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label htmlFor="rememberMe" className="ml-2 font-semibold text-sm text-gray-600">
+                  Remember me
+                </label>
+              </div>
               <a
                 href="#"
-                className="text-[#213555] font-semibold hover:underline"
+                className="text-gray-600 font-semibold hover:underline"
                 onClick={(e) => {
                   e.preventDefault();
                   navigate("/reset-password");
