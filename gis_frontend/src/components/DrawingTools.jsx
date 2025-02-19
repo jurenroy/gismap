@@ -193,6 +193,43 @@ const DrawingTools = () => {
               color: item.options?.color || '#FF9100',
               weight: item.options?.weight || 5
             });
+            
+            // Calculate distances for each segment
+            let totalDistance = 0;
+            const segmentDistances = [];
+            for (let i = 0; i < item.latlngs.length - 1; i++) {
+              const distance = map.distance(item.latlngs[i], item.latlngs[i + 1]);
+              segmentDistances.push(distance);
+              totalDistance += distance;
+            }
+
+            // Add click event to show popup with distances
+            layer.on('click', function(e) {
+              let content = '<div style="text-align: left; min-width: 200px;">';
+              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+              
+              // Add each segment's distance
+              segmentDistances.forEach((distance, index) => {
+                content += `
+                  <div style="margin: 4px 0;">
+                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
+                  </div>
+                `;
+              });
+
+              // Add total distance at the bottom
+              content += `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
+                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
+                </div>
+              </div>`;
+
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(content);
+              layer.bindPopup(popup);
+              layer.openPopup();
+            });
             break;
           case 'polygon':
             layer = L.polygon(item.latlngs, {
@@ -477,7 +514,7 @@ const DrawingTools = () => {
         });
         break;
       case 'line':
-        drawingTool = new L.Draw.Polyline(map, {
+        drawingLayerRef.current = new L.Draw.Polyline(map, {
           shapeOptions: {
             color: '#FF9100',
             weight: 5
@@ -486,6 +523,59 @@ const DrawingTools = () => {
           showRadius: false,
           showArea: false
         });
+
+        // Add event listener for the drawing complete event
+        map.off('draw:created').on('draw:created', (e) => {
+          if (e.layerType === 'polyline') {
+            const layer = e.layer;
+            const latlngs = layer.getLatLngs();
+            
+            // Calculate distances for each segment
+            let totalDistance = 0;
+            const segmentDistances = [];
+            for (let i = 0; i < latlngs.length - 1; i++) {
+              const distance = map.distance(latlngs[i], latlngs[i + 1]);
+              segmentDistances.push(distance);
+              totalDistance += distance;
+            }
+
+            // Add click event to show popup with distances
+            layer.on('click', function(e) {
+              let content = '<div style="text-align: left; min-width: 200px;">';
+              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+              
+              // Add each segment's distance
+              segmentDistances.forEach((distance, index) => {
+                content += `
+                  <div style="margin: 4px 0;">
+                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
+                  </div>
+                `;
+              });
+
+              // Add total distance at the bottom
+              content += `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
+                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
+                </div>
+              </div>`;
+
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(content);
+              layer.bindPopup(popup);
+              layer.openPopup();
+            });
+
+            // Add the line to the feature group
+            drawnItemsRef.current.addLayer(layer);
+
+            // Save the drawn items
+            saveDrawnItems(drawnItemsRef.current);
+          }
+        });
+
+        drawingLayerRef.current.enable();
         break;
       case 'polygon':
         drawingTool = new L.Draw.Polygon(map, {
@@ -559,6 +649,70 @@ const DrawingTools = () => {
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
+
+    // Restore previously drawn items
+    const savedItems = localStorage.getItem('drawnItems');
+    if (savedItems) {
+      try {
+        const items = JSON.parse(savedItems);
+        items.forEach(item => {
+          if (item.type === 'line' && item.latlngs) {
+            // Create the polyline
+            const line = L.polyline(item.latlngs, {
+              color: item.options?.color || '#FF9100',
+              weight: item.options?.weight || 5
+            });
+            
+            // Calculate distances for each segment
+            let totalDistance = 0;
+            const segmentDistances = [];
+            for (let i = 0; i < item.latlngs.length - 1; i++) {
+              const distance = map.distance(item.latlngs[i], item.latlngs[i + 1]);
+              segmentDistances.push(distance);
+              totalDistance += distance;
+            }
+
+            // Add click event to show popup with distances
+            line.on('click', function(e) {
+              let content = '<div style="text-align: left; min-width: 200px;">';
+              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+              
+              // Add each segment's distance
+              segmentDistances.forEach((distance, index) => {
+                content += `
+                  <div style="margin: 4px 0;">
+                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
+                  </div>
+                `;
+              });
+
+              // Add total distance at the bottom
+              content += `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
+                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
+                </div>
+              </div>`;
+
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(content);
+              line.bindPopup(popup);
+              line.openPopup();
+            });
+
+            drawnItems.addLayer(line);
+          } else if (item.type === 'point') {
+            const marker = L.marker([item.lat, item.lng]);
+            if (item.locationName) {
+              marker.locationName = item.locationName;
+            }
+            drawnItems.addLayer(marker);
+          }
+        });
+      } catch (error) {
+        console.error('Error restoring drawn items:', error);
+      }
+    }
 
     // Disable default toolbar controls
     map.on('draw:deletestart', (e) => {
