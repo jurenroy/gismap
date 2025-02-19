@@ -249,6 +249,21 @@ const DrawingTools = () => {
               fillColor: item.options?.fillColor || '#FB4141',
               fillOpacity: item.options?.fillOpacity || 0.5
             });
+            
+            // Add area calculation
+            const area = L.GeometryUtil.geodesicArea(
+              item.latlngs[0]
+            );
+
+            layer.on('click', function(e) {
+              let selectedUnit = 'sqm';
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(createAreaPopup(area, selectedUnit));
+              
+              layer.bindPopup(popup);
+              layer.openPopup();
+            });
             break;
           case 'rectangle':
             layer = L.rectangle(item.bounds, {
@@ -257,17 +272,95 @@ const DrawingTools = () => {
               fillColor: item.options?.fillColor || '#06D001',
               fillOpacity: item.options?.fillOpacity || 0.5
             });
+
+            // Add area calculation
+            const rectangleArea = L.GeometryUtil.geodesicArea([
+              item.bounds._northEast,
+              [item.bounds._northEast.lat, item.bounds._southWest.lng],
+              item.bounds._southWest,
+              [item.bounds._southWest.lat, item.bounds._northEast.lng]
+            ]);
+
+            layer.on('click', function(e) {
+              let selectedUnit = 'sqm';
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(createAreaPopup(rectangleArea, selectedUnit));
+              
+              layer.bindPopup(popup);
+              layer.openPopup();
+            });
             break;
           case 'circle':
             layer = L.circle(item.center, {
-              ...item.options,
               radius: item.radius,
               color: item.options?.color || '#FFEB00',
               fillColor: item.options?.fillColor || '#FFEB00',
               fillOpacity: item.options?.fillOpacity || 0.5
             });
+
+            // Calculate area for circles (πr²)
+            const circleArea = Math.PI * item.radius * item.radius;
+
+            layer.on('click', function(e) {
+              let selectedUnit = 'sqm';
+              let selectedRadiusUnit = 'm';
+              
+              const updatePopup = () => {
+                const content = createCirclePopup(item.radius, circleArea, selectedUnit, selectedRadiusUnit);
+                layer.setPopupContent(content);
+                
+                setTimeout(() => {
+                  // Area unit selector
+                  const areaSelector = document.getElementById('areaUnitSelector');
+                  if (areaSelector) {
+                    areaSelector.addEventListener('change', (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+
+                  // Radius unit selector
+                  const radiusSelector = document.getElementById('radiusUnitSelector');
+                  if (radiusSelector) {
+                    radiusSelector.addEventListener('change', (event) => {
+                      selectedRadiusUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
+              };
+
+              const popup = L.popup()
+                .setLatLng(e.latlng)
+                .setContent(createCirclePopup(item.radius, circleArea, selectedUnit, selectedRadiusUnit));
+              
+              layer.bindPopup(popup);
+              layer.openPopup();
+              
+              setTimeout(() => {
+                // Area unit selector
+                const areaSelector = document.getElementById('areaUnitSelector');
+                if (areaSelector) {
+                  areaSelector.addEventListener('change', (event) => {
+                    selectedUnit = event.target.value;
+                    updatePopup();
+                  });
+                }
+
+                // Radius unit selector
+                const radiusSelector = document.getElementById('radiusUnitSelector');
+                if (radiusSelector) {
+                  radiusSelector.addEventListener('change', (event) => {
+                    selectedRadiusUnit = event.target.value;
+                    updatePopup();
+                  });
+                }
+              }, 0);
+            });
             break;
         }
+        
         if (layer) {
           drawnItemsRef.current.addLayer(layer);
         }
@@ -426,7 +519,7 @@ const DrawingTools = () => {
         drawnItemsRef.current.removeLayer(layer);
       });
 
-      // Save remaining items to localStorage
+      // Update localStorage with remaining items
       const remainingItems = [];
       drawnItemsRef.current.eachLayer((layer) => {
         let item = null;
@@ -655,6 +748,116 @@ const DrawingTools = () => {
           
           layer.bindPopup(popup);
           layer.openPopup();
+          
+          setTimeout(() => {
+            const selector = document.getElementById('unitSelector');
+            if (selector) {
+              selector.addEventListener('change', (event) => {
+                selectedUnit = event.target.value;
+                updatePopup();
+              });
+            }
+          }, 0);
+        });
+      } else if (event.layerType === 'polygon' || event.layerType === 'rectangle') {
+        // Calculate area for polygons and rectangles
+        const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
+        
+        layer.on('click', function(e) {
+          let selectedUnit = 'sqm';
+          
+          const updatePopup = () => {
+            const content = createAreaPopup(area, selectedUnit);
+            layer.setPopupContent(content);
+            
+            setTimeout(() => {
+              const selector = document.getElementById('areaUnitSelector');
+              if (selector) {
+                selector.addEventListener('change', (event) => {
+                  selectedUnit = event.target.value;
+                  updatePopup();
+                });
+              }
+            }, 0);
+          };
+
+          const popup = L.popup()
+            .setLatLng(e.latlng)
+            .setContent(createAreaPopup(area, selectedUnit));
+          
+          layer.bindPopup(popup);
+          layer.openPopup();
+          
+          setTimeout(() => {
+            const selector = document.getElementById('areaUnitSelector');
+            if (selector) {
+              selector.addEventListener('change', (event) => {
+                selectedUnit = event.target.value;
+                updatePopup();
+              });
+            }
+          }, 0);
+        });
+      } else if (event.layerType === 'circle') {
+        // Calculate area for circles (πr²)
+        const radius = layer.getRadius(); // radius in meters
+        const area = Math.PI * radius * radius;
+        
+        layer.on('click', function(e) {
+          let selectedUnit = 'sqm';
+          let selectedRadiusUnit = 'm';
+          
+          const updatePopup = () => {
+            const content = createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit);
+            layer.setPopupContent(content);
+            
+            setTimeout(() => {
+              // Area unit selector
+              const areaSelector = document.getElementById('areaUnitSelector');
+              if (areaSelector) {
+                areaSelector.addEventListener('change', (event) => {
+                  selectedUnit = event.target.value;
+                  updatePopup();
+                });
+              }
+
+              // Radius unit selector
+              const radiusSelector = document.getElementById('radiusUnitSelector');
+              if (radiusSelector) {
+                radiusSelector.addEventListener('change', (event) => {
+                  selectedRadiusUnit = event.target.value;
+                  updatePopup();
+                });
+              }
+            }, 0);
+          };
+
+          const popup = L.popup()
+            .setLatLng(e.latlng)
+            .setContent(createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit));
+          
+          layer.bindPopup(popup);
+          layer.openPopup();
+          
+          setTimeout(() => {
+            // Area unit selector
+            const areaSelector = document.getElementById('areaUnitSelector');
+            if (areaSelector) {
+              areaSelector.addEventListener('change', (event) => {
+                selectedUnit = event.target.value;
+                updatePopup();
+              });
+            }
+
+            // Radius unit selector
+            const radiusSelector = document.getElementById('radiusUnitSelector');
+            if (radiusSelector) {
+              radiusSelector.addEventListener('change', (event) => {
+                selectedRadiusUnit = event.target.value;
+                updatePopup();
+              });
+            }
+          }, 0);
         });
       }
 
@@ -735,12 +938,45 @@ const DrawingTools = () => {
                 fillColor: item.options?.fillColor || '#FB4141',
                 fillOpacity: item.options?.fillOpacity || 0.5
               });
+              
+              // Add area calculation
+              const area = L.GeometryUtil.geodesicArea(
+                item.latlngs[0]
+              );
+
+              layer.on('click', function(e) {
+                let selectedUnit = 'sqm';
+                const popup = L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(createAreaPopup(area, selectedUnit));
+                
+                layer.bindPopup(popup);
+                layer.openPopup();
+              });
               break;
             case 'rectangle':
               layer = L.rectangle(item.bounds, {
                 color: item.options?.color || '#06D001',
                 fillColor: item.options?.fillColor || '#06D001',
                 fillOpacity: item.options?.fillOpacity || 0.5
+              });
+
+              // Add area calculation
+              const rectangleArea = L.GeometryUtil.geodesicArea([
+                item.bounds._northEast,
+                [item.bounds._northEast.lat, item.bounds._southWest.lng],
+                item.bounds._southWest,
+                [item.bounds._southWest.lat, item.bounds._northEast.lng]
+              ]);
+
+              layer.on('click', function(e) {
+                let selectedUnit = 'sqm';
+                const popup = L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(createAreaPopup(rectangleArea, selectedUnit));
+                
+                layer.bindPopup(popup);
+                layer.openPopup();
               });
               break;
             case 'circle':
@@ -749,6 +985,67 @@ const DrawingTools = () => {
                 color: item.options?.color || '#FFEB00',
                 fillColor: item.options?.fillColor || '#FFEB00',
                 fillOpacity: item.options?.fillOpacity || 0.5
+              });
+
+              // Calculate area for circles (πr²)
+              const circleArea = Math.PI * item.radius * item.radius;
+              const radius = item.radius;
+
+              layer.on('click', function(e) {
+                let selectedUnit = 'sqm';
+                let selectedRadiusUnit = 'm';
+                
+                const updatePopup = () => {
+                  const content = createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit);
+                  layer.setPopupContent(content);
+                  
+                  setTimeout(() => {
+                    // Area unit selector
+                    const areaSelector = document.getElementById('areaUnitSelector');
+                    if (areaSelector) {
+                      areaSelector.addEventListener('change', (event) => {
+                        selectedUnit = event.target.value;
+                        updatePopup();
+                      });
+                    }
+
+                    // Radius unit selector
+                    const radiusSelector = document.getElementById('radiusUnitSelector');
+                    if (radiusSelector) {
+                      radiusSelector.addEventListener('change', (event) => {
+                        selectedRadiusUnit = event.target.value;
+                        updatePopup();
+                      });
+                    }
+                  }, 0);
+                };
+
+                const popup = L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit));
+                
+                layer.bindPopup(popup);
+                layer.openPopup();
+                
+                setTimeout(() => {
+                  // Area unit selector
+                  const areaSelector = document.getElementById('areaUnitSelector');
+                  if (areaSelector) {
+                    areaSelector.addEventListener('change', (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+
+                  // Radius unit selector
+                  const radiusSelector = document.getElementById('radiusUnitSelector');
+                  if (radiusSelector) {
+                    radiusSelector.addEventListener('change', (event) => {
+                      selectedRadiusUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
               });
               break;
           }
@@ -817,6 +1114,79 @@ const DrawingTools = () => {
     </div>`;
 
     return content;
+  };
+
+  // Function to create area popup content
+  const createAreaPopup = (area, selectedUnit = 'sqm') => {
+    const sqMeters = area;
+    const sqKilometers = sqMeters / 1000000;
+    const hectares = sqMeters / 10000;
+
+    return `
+      <div style="min-width: 200px; padding: 10px; color: #213555;">
+        <div style="font-weight: bold; margin-bottom: 8px; text-align: center;">Area Measurement</div>
+        <div style="margin-bottom: 10px;">
+          <select id="areaUnitSelector" class="unit-selector" style="width: 100%; padding: 4px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
+            <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
+            <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
+            <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+          </select>
+        </div>
+        <div class="measurement-value" style="text-align: center; font-size: 14px;">
+          ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
+            selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
+            sqKilometers.toFixed(4) + ' km²'}
+        </div>
+      </div>
+    `;
+  };
+
+  // Function to create circle popup content with both radius and area
+  const createCirclePopup = (radius, area, selectedUnit = 'sqm', selectedRadiusUnit = 'm') => {
+    const sqMeters = area;
+    const sqKilometers = sqMeters / 1000000;
+    const hectares = sqMeters / 10000;
+
+    // Radius conversions
+    const meters = radius;
+    const kilometers = meters / 1000;
+
+    return `
+      <div style="min-width: 240px; padding: 10px; color: #213555;">
+        <div style="font-weight: bold; margin-bottom: 8px; text-align: center;">Circle Measurements</div>
+        
+        <!-- Radius Section -->
+        <div style="margin-bottom: 16px;">
+          <div style="font-weight: 600; margin-bottom: 4px;">Radius:</div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="radiusUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="m" ${selectedRadiusUnit === 'm' ? 'selected' : ''}>Meters</option>
+              <option value="km" ${selectedRadiusUnit === 'km' ? 'selected' : ''}>Kilometers</option>
+            </select>
+            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
+              ${selectedRadiusUnit === 'm' ? meters.toFixed(2) + ' m' : kilometers.toFixed(4) + ' km'}
+            </div>
+          </div>
+        </div>
+
+        <!-- Area Section -->
+        <div>
+          <div style="font-weight: 600; margin-bottom: 4px;">Area:</div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
+              <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
+              <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+            </select>
+            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
+              ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
+                selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
+                sqKilometers.toFixed(4) + ' km²'}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
   };
 
   // Dropdown Menu Component
