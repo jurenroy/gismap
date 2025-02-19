@@ -205,30 +205,41 @@ const DrawingTools = () => {
 
             // Add click event to show popup with distances
             layer.on('click', function(e) {
-              let content = '<div style="text-align: left; min-width: 200px;">';
-              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+              let selectedUnit = 'km';
               
-              // Add each segment's distance
-              segmentDistances.forEach((distance, index) => {
-                content += `
-                  <div style="margin: 4px 0;">
-                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
-                  </div>
-                `;
-              });
-
-              // Add total distance at the bottom
-              content += `
-                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
-                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
-                </div>
-              </div>`;
+              const updatePopup = () => {
+                const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
+                layer.setPopupContent(content);
+                
+                // Add event listener to unit selector after popup is updated
+                setTimeout(() => {
+                  const selector = document.getElementById('unitSelector');
+                  if (selector) {
+                    selector.addEventListener('change', (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
+              };
 
               const popup = L.popup()
                 .setLatLng(e.latlng)
-                .setContent(content);
+                .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
+              
               layer.bindPopup(popup);
               layer.openPopup();
+              
+              // Add event listener to unit selector after popup is opened
+              setTimeout(() => {
+                const selector = document.getElementById('unitSelector');
+                if (selector) {
+                  selector.addEventListener('change', (event) => {
+                    selectedUnit = event.target.value;
+                    updatePopup();
+                  });
+                }
+              }, 0);
             });
             break;
           case 'polygon':
@@ -496,7 +507,6 @@ const DrawingTools = () => {
 
     // Handle clear all functionality
     if (drawingMode === 'clear') {
-      // Don't clear anything here, let the specific clear functions handle it
       setDrawingMode(null);
       return;
     }
@@ -514,7 +524,7 @@ const DrawingTools = () => {
         });
         break;
       case 'line':
-        drawingLayerRef.current = new L.Draw.Polyline(map, {
+        drawingTool = new L.Draw.Polyline(map, {
           shapeOptions: {
             color: '#FF9100',
             weight: 5
@@ -523,59 +533,6 @@ const DrawingTools = () => {
           showRadius: false,
           showArea: false
         });
-
-        // Add event listener for the drawing complete event
-        map.off('draw:created').on('draw:created', (e) => {
-          if (e.layerType === 'polyline') {
-            const layer = e.layer;
-            const latlngs = layer.getLatLngs();
-            
-            // Calculate distances for each segment
-            let totalDistance = 0;
-            const segmentDistances = [];
-            for (let i = 0; i < latlngs.length - 1; i++) {
-              const distance = map.distance(latlngs[i], latlngs[i + 1]);
-              segmentDistances.push(distance);
-              totalDistance += distance;
-            }
-
-            // Add click event to show popup with distances
-            layer.on('click', function(e) {
-              let content = '<div style="text-align: left; min-width: 200px;">';
-              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
-              
-              // Add each segment's distance
-              segmentDistances.forEach((distance, index) => {
-                content += `
-                  <div style="margin: 4px 0;">
-                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
-                  </div>
-                `;
-              });
-
-              // Add total distance at the bottom
-              content += `
-                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
-                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
-                </div>
-              </div>`;
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(content);
-              layer.bindPopup(popup);
-              layer.openPopup();
-            });
-
-            // Add the line to the feature group
-            drawnItemsRef.current.addLayer(layer);
-
-            // Save the drawn items
-            saveDrawnItems(drawnItemsRef.current);
-          }
-        });
-
-        drawingLayerRef.current.enable();
         break;
       case 'polygon':
         drawingTool = new L.Draw.Polygon(map, {
@@ -587,7 +544,7 @@ const DrawingTools = () => {
           showLength: false,
           showRadius: false,
           showArea: false,
-          allowIntersection: false // Prevents self-intersecting polygons
+          allowIntersection: false
         });
         break;
       case 'rectangle':
@@ -625,131 +582,30 @@ const DrawingTools = () => {
     }
   }, [drawingMode, map]);
 
-  // Handle drawing events
-  useEffect(() => {
-    // Handler for when a shape is created
-    const handleDrawCreated = (e) => {
-      if (drawnItemsRef.current) {
-        const layer = e.layer;
-        setDrawingMode(null); // Reset drawing mode after shape is created
-      }
-    };
-
-    // Subscribe to the CREATED event
-    map.on(L.Draw.Event.CREATED, handleDrawCreated);
-
-    // Cleanup event listener on unmount
-    return () => {
-      map.off(L.Draw.Event.CREATED, handleDrawCreated);
-    };
-  }, [map, setDrawingMode]);
-
   // Initialize feature group for storing drawn items
   useEffect(() => {
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
 
-    // Restore previously drawn items
-    const savedItems = localStorage.getItem('drawnItems');
-    if (savedItems) {
-      try {
-        const items = JSON.parse(savedItems);
-        items.forEach(item => {
-          if (item.type === 'line' && item.latlngs) {
-            // Create the polyline
-            const line = L.polyline(item.latlngs, {
-              color: item.options?.color || '#FF9100',
-              weight: item.options?.weight || 5
-            });
-            
-            // Calculate distances for each segment
-            let totalDistance = 0;
-            const segmentDistances = [];
-            for (let i = 0; i < item.latlngs.length - 1; i++) {
-              const distance = map.distance(item.latlngs[i], item.latlngs[i + 1]);
-              segmentDistances.push(distance);
-              totalDistance += distance;
-            }
-
-            // Add click event to show popup with distances
-            line.on('click', function(e) {
-              let content = '<div style="text-align: left; min-width: 200px;">';
-              content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
-              
-              // Add each segment's distance
-              segmentDistances.forEach((distance, index) => {
-                content += `
-                  <div style="margin: 4px 0;">
-                    <strong>Segment ${index + 1}:</strong> ${(distance / 1000).toFixed(2)} km
-                  </div>
-                `;
-              });
-
-              // Add total distance at the bottom
-              content += `
-                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
-                  <strong>Total Distance:</strong> ${(totalDistance / 1000).toFixed(2)} km
-                </div>
-              </div>`;
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(content);
-              line.bindPopup(popup);
-              line.openPopup();
-            });
-
-            drawnItems.addLayer(line);
-          } else if (item.type === 'point') {
-            const marker = L.marker([item.lat, item.lng]);
-            if (item.locationName) {
-              marker.locationName = item.locationName;
-            }
-            drawnItems.addLayer(marker);
-          }
-        });
-      } catch (error) {
-        console.error('Error restoring drawn items:', error);
-      }
-    }
-
-    // Disable default toolbar controls
-    map.on('draw:deletestart', (e) => {
-      e.preventDefault();
-      return false;
-    });
-
-    // Restore previously drawn items
-    restoreDrawnItems();
-
     // Add event listener for created items
-    map.on(L.Draw.Event.CREATED, async (event) => {
+    const handleDrawCreated = async (event) => {
       const layer = event.layer;
       
       if (event.layerType === 'marker') {
         const latlng = layer.getLatLng();
         const locationName = await getLocationName(latlng.lat, latlng.lng);
-        const popupId = `popup-${Date.now()}`;
-        
-        // Set the location info first
-        setLocationInfo(prev => ({
-          ...prev,
-          [popupId]: locationName
-        }));
+        layer.locationName = locationName;
 
         const popup = L.popup({
           closeButton: false,
           offset: L.point(0, -20)
         });
 
-        // Store the location name directly on the layer for immediate access
-        layer.locationName = locationName;
-
         layer.on('mouseover', function(e) {
           const content = `
             <div style="text-align: center; min-width: 200px; color: #213555;">
-              <strong style="font-size: 14px;">${layer.locationName}</strong><br>
+              <strong style="font-size: 14px;">${locationName}</strong><br>
               <div style="font-size: 13px; margin-top: 4px;">
                 Lat: ${latlng.lat.toFixed(6)}<br>
                 Lng: ${latlng.lng.toFixed(6)}
@@ -764,21 +620,204 @@ const DrawingTools = () => {
         layer.on('mouseout', function() {
           map.closePopup(popup);
         });
+      } else if (event.layerType === 'polyline') {
+        const latlngs = layer.getLatLngs();
+        let totalDistance = 0;
+        const segmentDistances = [];
+        
+        for (let i = 0; i < latlngs.length - 1; i++) {
+          const distance = map.distance(latlngs[i], latlngs[i + 1]);
+          segmentDistances.push(distance);
+          totalDistance += distance;
+        }
+
+        layer.on('click', function(e) {
+          let selectedUnit = 'km';
+          
+          const updatePopup = () => {
+            const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
+            layer.setPopupContent(content);
+            
+            setTimeout(() => {
+              const selector = document.getElementById('unitSelector');
+              if (selector) {
+                selector.addEventListener('change', (event) => {
+                  selectedUnit = event.target.value;
+                  updatePopup();
+                });
+              }
+            }, 0);
+          };
+
+          const popup = L.popup()
+            .setLatLng(e.latlng)
+            .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
+          
+          layer.bindPopup(popup);
+          layer.openPopup();
+        });
       }
 
       drawnItemsRef.current.addLayer(layer);
-      // Save drawn items after adding new layer
       saveDrawnItems(drawnItemsRef.current);
-    });
+      setDrawingMode(null);
+    };
 
-    // Cleanup on unmount
-    return () => {
-      if (drawingLayerRef.current) {
-        drawingLayerRef.current.disable();
+    map.on(L.Draw.Event.CREATED, handleDrawCreated);
+
+    // Restore previously drawn items
+    const savedItems = localStorage.getItem('drawnItems');
+    if (savedItems) {
+      try {
+        const items = JSON.parse(savedItems);
+        items.forEach(item => {
+          let layer = null;
+          switch (item.type) {
+            case 'line':
+              layer = L.polyline(item.latlngs, {
+                color: item.options?.color || '#FF9100',
+                weight: item.options?.weight || 5
+              });
+              
+              // Add distance calculation for lines
+              const latlngs = layer.getLatLngs();
+              let totalDistance = 0;
+              const segmentDistances = [];
+              
+              for (let i = 0; i < latlngs.length - 1; i++) {
+                const distance = map.distance(latlngs[i], latlngs[i + 1]);
+                segmentDistances.push(distance);
+                totalDistance += distance;
+              }
+
+              layer.on('click', function(e) {
+                let selectedUnit = 'km';
+                const popup = L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
+                
+                layer.bindPopup(popup);
+                layer.openPopup();
+              });
+              break;
+            case 'point':
+              layer = L.marker([item.lat, item.lng]);
+              if (item.locationName) {
+                layer.locationName = item.locationName;
+                const popup = L.popup({
+                  closeButton: false,
+                  offset: L.point(0, -20)
+                });
+
+                layer.on('mouseover', function(e) {
+                  const content = `
+                    <div style="text-align: center; min-width: 200px; color: #213555;">
+                      <strong style="font-size: 14px;">${item.locationName}</strong><br>
+                      <div style="font-size: 13px; margin-top: 4px;">
+                        Lat: ${item.lat.toFixed(6)}<br>
+                        Lng: ${item.lng.toFixed(6)}
+                      </div>
+                    </div>
+                  `;
+                  popup.setContent(content);
+                  popup.setLatLng(e.latlng);
+                  popup.openOn(map);
+                });
+
+                layer.on('mouseout', function() {
+                  map.closePopup(popup);
+                });
+              }
+              break;
+            case 'polygon':
+              layer = L.polygon(item.latlngs, {
+                color: item.options?.color || '#E52020',
+                fillColor: item.options?.fillColor || '#FB4141',
+                fillOpacity: item.options?.fillOpacity || 0.5
+              });
+              break;
+            case 'rectangle':
+              layer = L.rectangle(item.bounds, {
+                color: item.options?.color || '#06D001',
+                fillColor: item.options?.fillColor || '#06D001',
+                fillOpacity: item.options?.fillOpacity || 0.5
+              });
+              break;
+            case 'circle':
+              layer = L.circle(item.center, {
+                radius: item.radius,
+                color: item.options?.color || '#FFEB00',
+                fillColor: item.options?.fillColor || '#FFEB00',
+                fillOpacity: item.options?.fillOpacity || 0.5
+              });
+              break;
+          }
+          
+          if (layer) {
+            drawnItemsRef.current.addLayer(layer);
+          }
+        });
+      } catch (error) {
+        console.error('Error restoring drawn items:', error);
       }
-      map.removeLayer(drawnItems);
+    }
+
+    return () => {
+      map.off(L.Draw.Event.CREATED, handleDrawCreated);
+      if (drawnItemsRef.current) {
+        map.removeLayer(drawnItemsRef.current);
+      }
     };
   }, [map]);
+
+  // Function to convert distance to selected unit
+  const convertDistance = (meters, unit) => {
+    switch (unit) {
+      case 'km':
+        return (meters / 1000).toFixed(2) + ' km';
+      case 'm':
+        return Math.round(meters) + ' m';
+      case 'mi':
+        return (meters / 1609.344).toFixed(2) + ' mi';
+      default:
+        return (meters / 1000).toFixed(2) + ' km';
+    }
+  };
+
+  // Function to create popup content with unit selector
+  const createDistancePopup = (segmentDistances, totalDistance, selectedUnit) => {
+    let content = '<div style="text-align: left; min-width: 200px; color: #213555;">';
+    content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+    
+    // Add unit selector
+    content += `
+      <div style="text-align: center; margin-bottom: 8px;">
+        <select id="unitSelector" style="padding: 2px; border: 1px solid #ccc; border-radius: 4px;">
+          <option value="km" ${selectedUnit === 'km' ? 'selected' : ''}>Kilometers</option>
+          <option value="m" ${selectedUnit === 'm' ? 'selected' : ''}>Meters</option>
+          <option value="mi" ${selectedUnit === 'mi' ? 'selected' : ''}>Miles</option>
+        </select>
+      </div>
+    `;
+    
+    // Add each segment's distance
+    segmentDistances.forEach((distance, index) => {
+      content += `
+        <div style="margin: 4px 0;">
+          <strong>Segment ${index + 1}:</strong> ${convertDistance(distance, selectedUnit)}
+        </div>
+      `;
+    });
+
+    // Add total distance at the bottom
+    content += `
+      <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
+        <strong>Total Distance:</strong> ${convertDistance(totalDistance, selectedUnit)}
+      </div>
+    </div>`;
+
+    return content;
+  };
 
   // Dropdown Menu Component
   const ClearDropdown = () => {
