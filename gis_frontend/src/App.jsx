@@ -7,7 +7,7 @@ export default function App() {
     <Router>
       <Switch>
         {/* Admin Dashboard Route */}
-        <Route path="/admin/home" component={AdminHomePage} />
+        <Route path="/admin/homepage" component={AdminHomePage} />
         {/* Admin Login Route */}
         <Route path="/admin/login" component={AdminLoginPage} />
         {/* Other routes can be added here */}
