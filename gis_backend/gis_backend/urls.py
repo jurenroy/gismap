@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenRefreshView
-from api.views import CustomTokenObtainPairView, CustomUserViewSet
+from api.views import CustomTokenObtainPairView, CustomUserViewSet, AdminHomePageView
 from rest_framework.routers import DefaultRouter
 
 router = DefaultRouter()
@@ -25,8 +25,16 @@ router.register("users", CustomUserViewSet, basename="users")
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    
+    # API routes
+    path('api/', include('api.urls')),
+
+    # Custom user registration/login routes
     path('auth/', include(router.urls)),
-    path('auth/', include('djoser.urls')),
     path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+
+    # Djoser authentication routes
+    path('auth/', include('djoser.urls')),
+    path('auth/', include('djoser.urls.jwt')),  # Include JWT endpoints for Djoser
 ]
