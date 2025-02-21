@@ -39,7 +39,7 @@ function RegisterAndLogout() {
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Navigate to="/user/login" replace />
+    element: <PreLoginPage />
   },
   
   {
