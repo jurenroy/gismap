@@ -135,17 +135,32 @@ class UserSerializer(BaseUserSerializer):
         return validated_attr
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        # Add custom claims
+        token['is_superuser'] = user.is_superuser
+        token['username'] = user.username
+        return token
+
     def validate(self, attrs):
         data = super().validate(attrs)
-
         user = self.user  
 
         if not user.is_active:
             raise AuthenticationFailed("Account Not Activated", code="account_not_activated")  
 
         if user.is_deactivated:
-            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")  
+            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
+        
+        # Check if this is an admin login attempt
+        is_admin_login = self.context['request'].data.get('is_admin_login', False)
+        if is_admin_login and not user.is_superuser:
+            raise AuthenticationFailed("Access Denied: Admin Only", code="admin_only")
+        elif not is_admin_login and user.is_superuser:
+            raise AuthenticationFailed("Please use the admin login page", code="use_admin_login")
 
+        # Add additional user data to response
         data.update({
             "id": user.id,
             "first_name": user.first_name,
@@ -155,6 +170,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             "username": user.username,
             "is_active": user.is_active,
             "is_deactivated": user.is_deactivated,
+            "is_superuser": user.is_superuser
         })
 
         logger.info(f"Token obtained for user: {user.username}")

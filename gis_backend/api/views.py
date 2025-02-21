@@ -30,6 +30,10 @@ from .serializers import CustomTokenObtainPairSerializer
 from decouple import config
 from djoser.views import UserViewSet
 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAdminUser
+
 User = get_user_model()
 
 
@@ -70,15 +74,44 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
     def post(self, request, *args, **kwargs):
         try:
-            user = User.objects.get(username=request.data.get('username'))
-            if not user.is_active:
-                return Response({'detail': 'Account not activated'}, status=status.HTTP_401_UNAUTHORIZED)
-            if user.is_deactivated:
-                return Response({'detail': 'Account deactivated'}, status=status.HTTP_401_UNAUTHORIZED)
-        except User.DoesNotExist:
-            return Response({'error': 'Invalid username or password'}, status=status.HTTP_400_BAD_REQUEST)
+            username = request.data.get('username')
+            is_admin_login = request.data.get('is_admin_login', False)
+            
+            try:
+                user = User.objects.get(username=username)
+            except User.DoesNotExist:
+                return Response({'detail': 'Invalid username or password'}, 
+                              status=status.HTTP_401_UNAUTHORIZED)
 
-        return super().post(request, *args, **kwargs)
+            if not user.is_active:
+                return Response({'detail': 'Account not activated'}, 
+                              status=status.HTTP_401_UNAUTHORIZED)
+
+            if hasattr(user, 'is_deactivated') and user.is_deactivated:
+                return Response({'detail': 'Account deactivated'}, 
+                              status=status.HTTP_401_UNAUTHORIZED)
+
+            # For admin login, check superuser status
+            if is_admin_login and not user.is_superuser:
+                return Response({'detail': 'Access denied. Superuser privileges required.'}, 
+                              status=status.HTTP_403_FORBIDDEN)
+
+            # For regular user login, ensure it's not a superuser trying to use regular login
+            if not is_admin_login and user.is_superuser:
+                return Response({'detail': 'Please use the admin login page'}, 
+                              status=status.HTTP_403_FORBIDDEN)
+
+            # Proceed with token creation
+            response = super().post(request, *args, **kwargs)
+            
+            # Add user role information to the response
+            response.data['is_superuser'] = user.is_superuser
+            response.data['is_staff'] = user.is_staff
+            
+            return response
+
+        except Exception as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # CreateUserView using Djoser's UserCreateSerializer
@@ -106,3 +139,41 @@ class CustomUserViewSet(UserViewSet):
         if self.action == "activation":
             self.permission_classes = [AllowAny]
         return super().get_permissions()
+
+
+
+class AdminHomePageView(APIView):
+    permission_classes = [IsAdminUser]  # Only allow admin users
+
+    def get(self, request):
+        if not request.user.is_superuser:
+            return Response({'detail': 'Access denied. Superuser privileges required.'}, 
+                          status=status.HTTP_403_FORBIDDEN)
+        return Response({'detail': 'Welcome to Admin Dashboard'}, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def validate_superuser(request):
+    """
+    Endpoint to validate if a user is a superuser
+    """
+    try:
+        username = request.data.get('username')
+        if not username:
+            return Response({'error': 'Username is required'}, 
+                          status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(username=username)
+            return Response({
+                'is_superuser': user.is_superuser,
+                'is_active': user.is_active
+            }, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found'}, 
+                          status=status.HTTP_404_NOT_FOUND)
+
+    except Exception as e:
+        return Response({'error': str(e)}, 
+                       status=status.HTTP_500_INTERNAL_SERVER_ERROR)
