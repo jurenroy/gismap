@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('gis', '0003_user_middle_name'),
+        ('mgb_gis', '0003_user_middle_name'),
     ]
 
     operations = [

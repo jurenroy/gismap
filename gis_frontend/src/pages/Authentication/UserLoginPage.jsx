@@ -31,98 +31,98 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   // Load saved accounts on component mount
-  useEffect(() => {
-    try {
-      // Check if localStorage is available
-      if (typeof localStorage === 'undefined') {
-        console.error('localStorage is not available');
-        return;
-      }
+  // useEffect(() => {
+  //   try {
+  //     // Check if localStorage is available
+  //     if (typeof localStorage === 'undefined') {
+  //       console.error('localStorage is not available');
+  //       return;
+  //     }
 
-      // Get and parse saved accounts
-      const savedAccountsStr = localStorage.getItem('savedAccounts');
-      console.log('Raw saved accounts from localStorage:', savedAccountsStr);
+  //     // Get and parse saved accounts
+  //     const savedAccountsStr = localStorage.getItem('savedAccounts');
+  //     console.log('Raw saved accounts from localStorage:', savedAccountsStr);
       
-      if (savedAccountsStr) {
-        const accounts = JSON.parse(savedAccountsStr);
-        console.log('Parsed saved accounts:', accounts);
-        if (accounts && accounts.length > 0) {
-          console.log('Found saved accounts:', accounts.length);
-          setSavedAccounts(accounts);
-        } else {
-          console.log('No saved accounts found');
-        }
-      } else {
-        console.log('No savedAccounts key in localStorage');
-      }
+  //     if (savedAccountsStr) {
+  //       const accounts = JSON.parse(savedAccountsStr);
+  //       console.log('Parsed saved accounts:', accounts);
+  //       if (accounts && accounts.length > 0) {
+  //         console.log('Found saved accounts:', accounts.length);
+  //         setSavedAccounts(accounts);
+  //       } else {
+  //         console.log('No saved accounts found');
+  //       }
+  //     } else {
+  //       console.log('No savedAccounts key in localStorage');
+  //     }
       
-      // Add back the saved account
-      const savedAccount = {
-        username: 'gabriel0794',
-        password: 'outoforder',
-        lastUsed: new Date().toISOString()
-      };
+  //     // Add back the saved account
+  //     const savedAccount = {
+  //       username: 'gabriel0794',
+  //       password: 'outoforder',
+  //       lastUsed: new Date().toISOString()
+  //     };
       
-      localStorage.setItem('savedAccounts', JSON.stringify([savedAccount]));
-      setSavedAccounts([savedAccount]);
+  //     localStorage.setItem('savedAccounts', JSON.stringify([savedAccount]));
+  //     setSavedAccounts([savedAccount]);
       
-      console.log('Restored saved account:', savedAccount);
-    } catch (error) {
-      console.error('Error loading saved accounts:', error);
-    }
-  }, []);
+  //     console.log('Restored saved account:', savedAccount);
+  //   } catch (error) {
+  //     console.error('Error loading saved accounts:', error);
+  //   }
+  // }, []);
 
-  // Save accounts to localStorage
-  const saveAccountToStorage = (accountData) => {
-    try {
-      const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-      console.log('Current accounts before saving:', currentAccounts);
+  // // Save accounts to localStorage
+  // const saveAccountToStorage = (accountData) => {
+  //   try {
+  //     const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
+  //     console.log('Current accounts before saving:', currentAccounts);
       
-      const accountExists = currentAccounts.some(acc => acc.username === accountData.username);
-      let updatedAccounts;
+  //     const accountExists = currentAccounts.some(acc => acc.username === accountData.username);
+  //     let updatedAccounts;
       
-      if (!accountExists) {
-        updatedAccounts = [...currentAccounts, accountData];
-      } else {
-        updatedAccounts = currentAccounts.map(acc => 
-          acc.username === accountData.username 
-            ? { ...accountData, lastUsed: new Date().toISOString() }
-            : acc
-        );
-      }
+  //     if (!accountExists) {
+  //       updatedAccounts = [...currentAccounts, accountData];
+  //     } else {
+  //       updatedAccounts = currentAccounts.map(acc => 
+  //         acc.username === accountData.username 
+  //           ? { ...accountData, lastUsed: new Date().toISOString() }
+  //           : acc
+  //       );
+  //     }
       
-      console.log('Saving accounts to localStorage:', updatedAccounts);
-      localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
-      setSavedAccounts(updatedAccounts);
+  //     console.log('Saving accounts to localStorage:', updatedAccounts);
+  //     localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
+  //     setSavedAccounts(updatedAccounts);
       
-      // Verify the save
-      const savedData = localStorage.getItem('savedAccounts');
-      console.log('Verified saved data:', savedData);
-    } catch (error) {
-      console.error('Error saving account:', error);
-    }
-  };
+  //     // Verify the save
+  //     const savedData = localStorage.getItem('savedAccounts');
+  //     console.log('Verified saved data:', savedData);
+  //   } catch (error) {
+  //     console.error('Error saving account:', error);
+  //   }
+  // };
 
-  // Handle click outside dropdown to close it
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
-    };
+  // // Handle click outside dropdown to close it
+  // useEffect(() => {
+  //   const handleClickOutside = (event) => {
+  //     if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+  //       setShowDropdown(false);
+  //     }
+  //   };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  //   document.addEventListener('mousedown', handleClickOutside);
+  //   return () => document.removeEventListener('mousedown', handleClickOutside);
+  // }, []);
 
-  // Handle saved account selection
-  const selectAccount = (account) => {
-    console.log('Selecting account:', account);
-    setUsername(account.username);
-    setPassword(account.password);
-    setRememberMe(true);
-    setShowDropdown(false);
-  };
+  // // Handle saved account selection
+  // const selectAccount = (account) => {
+  //   console.log('Selecting account:', account);
+  //   setUsername(account.username);
+  //   setPassword(account.password);
+  //   setRememberMe(true);
+  //   setShowDropdown(false);
+  // };
 
   // Handle form submission for user login
   const handleSubmit = async (e) => {
@@ -136,9 +136,24 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      // First check if user is a superuser
+      try {
+        const validateResponse = await api.post("/api/validate-superuser/", { username });
+        if (validateResponse.data.is_superuser) {
+          setLoading(false);
+          alert("Please use the admin login page if you are a superuser.");
+          return;
+        }
+      } catch (error) {
+        // If user not found or other error, proceed with regular login
+        console.log("User validation error:", error);
+      }
+
+      // Proceed with regular user login
       const res = await api.post("auth/jwt/create/", {
         username,
         password,
+        is_admin_login: false // Explicitly indicate this is not an admin login
       });
       
       // Save account if remember me is checked
@@ -152,7 +167,6 @@ export default function LoginPage() {
           
           // Get current saved accounts
           const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-          console.log('Current saved accounts:', currentAccounts);
           
           // Check if account already exists
           const accountExists = currentAccounts.some(acc => acc.username === username);
@@ -160,24 +174,17 @@ export default function LoginPage() {
           
           if (!accountExists) {
             updatedAccounts = [...currentAccounts, accountData];
-            console.log('Adding new account to saved accounts');
           } else {
             updatedAccounts = currentAccounts.map(acc => 
               acc.username === username 
                 ? { ...accountData, lastUsed: new Date().toISOString() }
                 : acc
             );
-            console.log('Updating existing account');
           }
           
           // Save updated accounts
-          console.log('Saving accounts:', updatedAccounts);
           localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
           setSavedAccounts(updatedAccounts);
-          
-          // Verify save
-          const savedAccountsStr = localStorage.getItem('savedAccounts');
-          console.log('Verified saved accounts:', savedAccountsStr);
         } catch (saveError) {
           console.error('Error saving account:', saveError);
         }
@@ -199,9 +206,12 @@ export default function LoginPage() {
 
       navigate("/user/homepage");
     } catch (error) {
-      const errorMessage =
-        error.response?.data?.message || "Invalid username or password";
-      alert("Login failed: " + errorMessage);
+      console.error("Login error:", error);
+      if (error.response?.status === 403) {
+        alert("Please use the admin login page if you are a superuser.");
+      } else {
+        alert(error.response?.data?.detail || "Invalid username or password");
+      }
     } finally {
       setLoading(false);
     }
@@ -242,14 +252,14 @@ export default function LoginPage() {
                       setShowDropdown(false);
                     }
                   }}
-                  onFocus={() => {
-                    // Only show dropdown if the input is empty
-                    if (!username) {
-                      console.log('Input focused, showing dropdown');
-                      console.log('Current saved accounts:', savedAccounts);
-                      setShowDropdown(true);
-                    }
-                  }}
+                  // onFocus={() => {
+                  //   // Only show dropdown if the input is empty
+                  //   if (!username) {
+                  //     console.log('Input focused, showing dropdown');
+                  //     console.log('Current saved accounts:', savedAccounts);
+                  //     setShowDropdown(true);
+                  //   }
+                  // }}
                   onBlur={() => setTouched(prev => ({ ...prev, username: true }))}
                   placeholder="Username"
                 />
@@ -323,19 +333,7 @@ export default function LoginPage() {
               )}
             </div>
 
-            <div className="text-right text-gray-600 text-sm flex justify-between">
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="rememberMe"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label htmlFor="rememberMe" className="ml-2 font-semibold text-sm text-gray-600">
-                  Remember me
-                </label>
-              </div>
+            <div className="text-right text-gray-600 text-sm">
               <a
                 href="#"
                 className="text-gray-600 font-semibold hover:underline"

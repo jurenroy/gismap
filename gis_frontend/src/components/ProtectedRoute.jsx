@@ -25,7 +25,7 @@ function ProtectedRoute({ children }) {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN);
     try {
       // Request a new access token from the backend
-      const response = await api.post("/api/token/refresh/", {
+      const response = await api.post("/auth/jwt/refresh/", {
         refresh: refreshToken,
       }); // mag try siya og send og response sa kani nga route with the refresh token nga maoy mag hatag saatoa og bago nga access token
       if (response.status === 200) {

@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.gis.db import models
 from django.contrib.auth.models import AbstractUser
 import uuid
 import logging
@@ -82,3 +83,29 @@ class AreaAssessment(models.Model):
 
     def __str__(self):
         return f"{self.proponent.name} - {self.type.name} - {self.sitio} - {self.barangay} - {self.municipality} - {self.province}"
+
+
+class Document(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=255, null=True, blank=True)
+    document = models.FileField(upload_to='documents/')
+    area_assessment = models.ForeignKey(AreaAssessment, on_delete=models.CASCADE)
+
+class LandParcel(models.Model):
+    fid = models.AutoField(primary_key=True)
+    shape = models.PolygonField()  # Stores polygon geometry
+    shape_length = models.FloatField()
+    shape_area = models.FloatField()
+    sitio = models.CharField(max_length=255, blank=True, null=True)
+    barangay = models.CharField(max_length=255)
+    municipal = models.CharField(max_length=255)
+    assessed_by = models.CharField(max_length=255, blank=True, null=True)
+    index_code = models.CharField(max_length=50, unique=True)
+    proponent = models.CharField(max_length=255, blank=True, null=True)
+    province = models.CharField(max_length=255)
+    type = models.CharField(max_length=100)
+    month = models.IntegerField()
+    year = models.IntegerField()
+
+    def __str__(self):
+        return f"{self.municipal}, {self.province} - {self.index_code}"

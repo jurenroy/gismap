@@ -31,10 +31,17 @@ const NavBar = () => {
   const unreadCount = notifications.filter(n => n.unread).length;
 
   const handleLogout = () => {
+    // Clear all authentication-related data
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+    localStorage.removeItem('userData');
     localStorage.removeItem('admin_name');
-    navigate('/admin/login');
+    
+    // Clear any other admin-specific data
+    localStorage.removeItem('adminData');
+    
+    // Force a page reload to clear any in-memory state
+    window.location.href = '/admin/login';
   };
 
   return (
@@ -125,9 +132,17 @@ const AdminHomePage = () => {
   });
 
   const handleLogout = () => {
+    // Clear all authentication-related data
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
-    navigate('/admin/login');
+    localStorage.removeItem('userData');
+    localStorage.removeItem('admin_name');
+    
+    // Clear any other admin-specific data
+    localStorage.removeItem('adminData');
+    
+    // Force a page reload to clear any in-memory state
+    window.location.href = '/admin/login';
   };
 
   // Mock data for the progress bars

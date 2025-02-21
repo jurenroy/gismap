@@ -15,5 +15,5 @@ python-decouple
 django-leaflet
 django-geojson
 djangorestframework-gis
-gdal
+# gdal==3.10.2
 shapely

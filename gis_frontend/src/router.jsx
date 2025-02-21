@@ -7,6 +7,7 @@ import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
 import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminProtectedRoute from "./components/AdminProtectedRoute";
 import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
@@ -15,7 +16,6 @@ import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
   try {
-    // Only remove auth-related items, preserve saved accounts
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem('userData');
@@ -27,7 +27,6 @@ function Logout() {
 
 function RegisterAndLogout() {
   try {
-    // Only remove auth-related items, preserve saved accounts
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem('userData');
@@ -40,22 +39,26 @@ function RegisterAndLogout() {
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <PreLoginPage />
+    element: <Navigate to="/user/login" replace />
   },
   
   {
     path: "/user/homepage",
     element: <ProtectedRoute>
       <UserHomePage /> 
-      </ProtectedRoute> 
+    </ProtectedRoute> 
   },
 
   {
-    path: "/admin/homepage",
-    element: <AdminHomePage />
+    path: "/admin/*",
+    element: <AdminProtectedRoute />,
+    children: [
+      {
+        path: "homepage",
+        element: <AdminHomePage />
+      }
+    ]
   },
-
-  
 
   {
     path: "/user/login",
@@ -100,8 +103,7 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundPage />
-  },
-
+  }
 ]);
 
 export default router;
