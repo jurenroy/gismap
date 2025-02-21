@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('gis', '0002_proponent_type_areaassessment'),
+        ('mgb_gis', '0002_proponent_type_areaassessment'),
     ]
 
     operations = [

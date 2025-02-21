@@ -1,12 +1,15 @@
+// ShpUploadButton Component
+// Provides a button for uploading SHP files.
+
 import React from 'react';
 import { IoCloudUpload } from 'react-icons/io5';
 
 const ShpUploadButton = () => {
+  // Handle the SHP file upload event
   const handleShpUpload = (event) => {
     const file = event.target.files[0];
     if (file) {
-      // Here you would implement the SHP file processing
-      // This is a placeholder for the actual implementation
+      // Placeholder for SHP file processing
       console.log('SHP file selected:', file.name);
     }
   };

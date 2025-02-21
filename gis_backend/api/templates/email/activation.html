@@ -1,0 +1,31 @@
+{% load i18n %}
+
+{% block subject %}
+{% blocktrans %}Account activation on DENR-MGB GIS{% endblocktrans %}
+{% endblock subject %}
+
+{% block text_body %}
+{% blocktrans %}You're receiving this email because you need to finish your account activation process.{% endblocktrans %}
+
+{% trans "Please go to the following page to activate account:" %}
+http://localhost:5173/{{ url|safe }}
+
+{% trans "Thanks for using our site!" %}
+
+{% blocktrans %}The DENR-MGB GIS team{% endblocktrans %}
+{% endblock text_body %}
+
+{% block html_body %}
+<p>{% blocktrans %}You're receiving this email because you need to finish your account activation process.{% endblocktrans %}</p>
+
+<p>{% trans "Please go to the following page to activate account:" %}</p>
+<p style="text-align: start;">
+    <a href="http://localhost:5173/{{ url|safe }}" style="display: inline-block; padding: 12px 24px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; margin: 16px 0;">
+        {% trans "Activate Account" %}
+    </a>
+</p>
+
+<p>{% trans "Thanks for using our site!" %}</p>
+
+<p>{% blocktrans %}The DENR-MGB GIS team{% endblocktrans %}</p>
+{% endblock html_body %}

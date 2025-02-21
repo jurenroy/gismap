@@ -1,42 +1,64 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import UserHomePage from "./pages/Home/UserHomePage.jsx";
-import AdminHomePage from "./pages/Home/AdminHomePage.jsx";
+import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
 import PreLoginPage from "./pages/Authentication/PreLoginPage.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
-import RegistrationPage from "./pages/Registration/RegistrationPage";
+import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import ActivationPending from "./waitingPages/ActivationPending.jsx";
+import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
+import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
+import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
-  localStorage.clear()
-  return <Navigate to="/login" />
+  try {
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('userData');
+  } catch (error) {
+    console.error('Error during logout:', error);
+  }
+  return <Navigate to="/user/login" />
 }
 
 function RegisterAndLogout() {
-    localStorage.clear()
-    return <RegistrationPage />
+  try {
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('userData');
+  } catch (error) {
+    console.error('Error during register logout:', error);
+  }
+  return <RegisterPage />
 }
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <PreLoginPage />
+    element: <Navigate to="/user/login" replace />
   },
   
   {
     path: "/user/homepage",
     element: <ProtectedRoute>
       <UserHomePage /> 
-      </ProtectedRoute> 
+    </ProtectedRoute> 
   },
 
   {
-    path: "/admin/homepage/",
-    element: <AdminHomePage />
+    path: "/admin/*",
+    element: <AdminProtectedRoute />,
+    children: [
+      {
+        path: "homepage",
+        element: <AdminHomePage />
+      }
+    ]
   },
-
-  
 
   {
     path: "/user/login",
@@ -59,10 +81,29 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "*",
-    element: <NotFoundPage />
+    path: "user/activate/:uid/:token",
+    element: <ActivateAccountPage />
   },
 
+  {
+    path: "/activation-pending",
+    element: <ActivationPending />
+  },
+
+  {
+    path: "/reset-password",
+    element: <ResetPassword />
+  },
+
+  {
+    path: "/reset-password/confirm",
+    element: <ResetPasswordConfirm />
+  },
+
+  {
+    path: "*",
+    element: <NotFoundPage />
+  }
 ]);
 
 export default router;

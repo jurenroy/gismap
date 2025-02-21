@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('gis', '0001_initial'),
+        ('mgb_gis', '0001_initial'),
     ]
 
     operations = [
@@ -41,8 +41,8 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('assessedBy', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL)),
-                ('proponent', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='gis.proponent')),
-                ('type', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='gis.type')),
+                ('proponent', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='mgb_gis.proponent')),
+                ('type', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='mgb_gis.type')),
             ],
         ),
     ]

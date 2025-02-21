@@ -10,3 +10,10 @@ psycopg2-binary
 python-dotenv
 djoser
 django-environ
+django-extensions
+python-decouple
+django-leaflet
+django-geojson
+djangorestframework-gis
+# gdal==3.10.2
+shapely

@@ -22,11 +22,18 @@ const DrawingContext = createContext();
  * @returns {Object} Drawing context value
  * @throws {Error} If used outside of DrawingProvider
  */
+// Custom hook to use the drawing context
 export const useDrawing = () => {
+  // Get the context value from the DrawingContext
   const context = useContext(DrawingContext);
+  
+  // Check if the context is available
   if (!context) {
+    // Throw an error if the context is not available
     throw new Error('useDrawing must be used within a DrawingProvider');
   }
+  
+  // Return the context value
   return context;
 };
 
@@ -38,21 +45,28 @@ export const useDrawing = () => {
  * @param {React.ReactNode} props.children - Child components
  * @returns {JSX.Element} Provider component
  */
+// DrawingProvider Component
+// Wraps the application with drawing context
 export const DrawingProvider = ({ children }) => {
   // State for current drawing mode (null when no tool is selected)
   const [drawingMode, setDrawingMode] = useState(null);
   
   // State for storing drawn items
   const [drawnItems, setDrawnItems] = useState([]);
-
+  
   // Context value object
   const value = {
+    // Current drawing mode
     drawingMode,
+    // Function to set the drawing mode
     setDrawingMode,
+    // Drawn items
     drawnItems,
+    // Function to set the drawn items
     setDrawnItems
   };
 
+  // Return the DrawingContext Provider with the context value
   return (
     <DrawingContext.Provider value={value}>
       {children}
@@ -60,4 +74,5 @@ export const DrawingProvider = ({ children }) => {
   );
 };
 
+// Export the DrawingContext as the default export
 export default DrawingContext;
