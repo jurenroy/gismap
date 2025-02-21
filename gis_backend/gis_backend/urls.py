@@ -29,12 +29,12 @@ urlpatterns = [
     # API routes
     path('api/', include('api.urls')),
 
+    # Djoser authentication routes (place these first)
+    path('auth/', include('djoser.urls')),
+    path('auth/', include('djoser.urls.jwt')),  # Include JWT endpoints for Djoser
+
     # Custom user registration/login routes
     path('auth/', include(router.urls)),
     path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-
-    # Djoser authentication routes
-    path('auth/', include('djoser.urls')),
-    path('auth/', include('djoser.urls.jwt')),  # Include JWT endpoints for Djoser
 ]
