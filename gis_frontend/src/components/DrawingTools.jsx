@@ -22,6 +22,8 @@ import L from 'leaflet';
 import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import { useDrawing } from '../context/DrawingContext';
+import { IoLocationSharp, IoSquareOutline, IoEllipseOutline, IoTrashOutline,IoSaveOutline } from 'react-icons/io5';
+import { TbLine, TbPolygon } from 'react-icons/tb';
 
 /**
  * DrawingTools component
@@ -162,28 +164,15 @@ const DrawingTools = () => {
             layer = L.marker([item.lat, item.lng]);
             if (item.locationName) {
               layer.locationName = item.locationName;
-              const popup = L.popup({
-                closeButton: false,
-                offset: L.point(0, -20)
-              });
-
-              layer.on('mouseover', function(e) {
-                const content = `
-                  <div style="text-align: center; min-width: 200px; color: #213555;">
-                    <strong style="font-size: 14px;">${item.locationName}</strong><br>
-                    <div style="font-size: 13px; margin-top: 4px;">
-                      Lat: ${item.lat.toFixed(6)}<br>
-                      Lng: ${item.lng.toFixed(6)}
-                    </div>
-                  </div>
-                `;
-                popup.setContent(content);
-                popup.setLatLng(e.latlng);
-                popup.openOn(map);
-              });
-
-              layer.on('mouseout', function() {
-                map.closePopup(popup);
+              layer.on('click', function(e) {
+                const popup = L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(createPointPopup(item.locationName, item.lat, item.lng));
+                
+                layer.bindPopup(popup);
+                layer.openPopup();
+                
+                setupPopupButtons(layer);
               });
             }
             break;
@@ -197,6 +186,7 @@ const DrawingTools = () => {
             // Calculate distances for each segment
             let totalDistance = 0;
             const segmentDistances = [];
+            
             for (let i = 0; i < item.latlngs.length - 1; i++) {
               const distance = map.distance(item.latlngs[i], item.latlngs[i + 1]);
               segmentDistances.push(distance);
@@ -210,8 +200,8 @@ const DrawingTools = () => {
               const updatePopup = () => {
                 const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
                 layer.setPopupContent(content);
+                setupPopupButtons(layer);
                 
-                // Add event listener to unit selector after popup is updated
                 setTimeout(() => {
                   const selector = document.getElementById('unitSelector');
                   if (selector) {
@@ -230,7 +220,8 @@ const DrawingTools = () => {
               layer.bindPopup(popup);
               layer.openPopup();
               
-              // Add event listener to unit selector after popup is opened
+              setupPopupButtons(layer);
+              
               setTimeout(() => {
                 const selector = document.getElementById('unitSelector');
                 if (selector) {
@@ -251,18 +242,45 @@ const DrawingTools = () => {
             });
             
             // Add area calculation
-            const area = L.GeometryUtil.geodesicArea(
-              item.latlngs[0]
-            );
+            const area = L.GeometryUtil.geodesicArea(item.latlngs[0]);
 
             layer.on('click', function(e) {
               let selectedUnit = 'sqm';
+              
+              const updatePopup = () => {
+                const content = createAreaPopup(area, selectedUnit);
+                layer.setPopupContent(content);
+                setupPopupButtons(layer);
+                
+                setTimeout(() => {
+                  const selector = document.getElementById('areaUnitSelector');
+                  if (selector) {
+                    selector.addEventListener('change', (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
+              };
+
               const popup = L.popup()
                 .setLatLng(e.latlng)
                 .setContent(createAreaPopup(area, selectedUnit));
               
               layer.bindPopup(popup);
               layer.openPopup();
+              
+              setupPopupButtons(layer);
+              
+              setTimeout(() => {
+                const selector = document.getElementById('areaUnitSelector');
+                if (selector) {
+                  selector.addEventListener('change', (event) => {
+                    selectedUnit = event.target.value;
+                    updatePopup();
+                  });
+                }
+              }, 0);
             });
             break;
           case 'rectangle':
@@ -283,17 +301,47 @@ const DrawingTools = () => {
 
             layer.on('click', function(e) {
               let selectedUnit = 'sqm';
+              
+              const updatePopup = () => {
+                const content = createAreaPopup(rectangleArea, selectedUnit);
+                layer.setPopupContent(content);
+                setupPopupButtons(layer);
+                
+                setTimeout(() => {
+                  const selector = document.getElementById('areaUnitSelector');
+                  if (selector) {
+                    selector.addEventListener('change', (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
+              };
+
               const popup = L.popup()
                 .setLatLng(e.latlng)
                 .setContent(createAreaPopup(rectangleArea, selectedUnit));
               
               layer.bindPopup(popup);
               layer.openPopup();
+              
+              setupPopupButtons(layer);
+              
+              setTimeout(() => {
+                const selector = document.getElementById('areaUnitSelector');
+                if (selector) {
+                  selector.addEventListener('change', (event) => {
+                    selectedUnit = event.target.value;
+                    updatePopup();
+                  });
+                }
+              }, 0);
             });
             break;
           case 'circle':
             layer = L.circle(item.center, {
               radius: item.radius,
+              ...item.options,
               color: item.options?.color || '#FFEB00',
               fillColor: item.options?.fillColor || '#FFEB00',
               fillOpacity: item.options?.fillOpacity || 0.5
@@ -309,6 +357,7 @@ const DrawingTools = () => {
               const updatePopup = () => {
                 const content = createCirclePopup(item.radius, circleArea, selectedUnit, selectedRadiusUnit);
                 layer.setPopupContent(content);
+                setupPopupButtons(layer);
                 
                 setTimeout(() => {
                   // Area unit selector
@@ -337,6 +386,8 @@ const DrawingTools = () => {
               
               layer.bindPopup(popup);
               layer.openPopup();
+              
+              setupPopupButtons(layer);
               
               setTimeout(() => {
                 // Area unit selector
@@ -690,28 +741,15 @@ const DrawingTools = () => {
         const locationName = await getLocationName(latlng.lat, latlng.lng);
         layer.locationName = locationName;
 
-        const popup = L.popup({
-          closeButton: false,
-          offset: L.point(0, -20)
-        });
-
-        layer.on('mouseover', function(e) {
-          const content = `
-            <div style="text-align: center; min-width: 200px; color: #213555;">
-              <strong style="font-size: 14px;">${locationName}</strong><br>
-              <div style="font-size: 13px; margin-top: 4px;">
-                Lat: ${latlng.lat.toFixed(6)}<br>
-                Lng: ${latlng.lng.toFixed(6)}
-              </div>
-            </div>
-          `;
-          popup.setContent(content);
-          popup.setLatLng(e.latlng);
-          popup.openOn(map);
-        });
-
-        layer.on('mouseout', function() {
-          map.closePopup(popup);
+        layer.on('click', function(e) {
+          const popup = L.popup()
+            .setLatLng(e.latlng)
+            .setContent(createPointPopup(locationName, latlng.lat, latlng.lng));
+          
+          layer.bindPopup(popup);
+          layer.openPopup();
+          
+          setupPopupButtons(layer);
         });
       } else if (event.layerType === 'polyline') {
         const latlngs = layer.getLatLngs();
@@ -730,6 +768,7 @@ const DrawingTools = () => {
           const updatePopup = () => {
             const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
             layer.setPopupContent(content);
+            setupPopupButtons(layer);
             
             setTimeout(() => {
               const selector = document.getElementById('unitSelector');
@@ -749,6 +788,8 @@ const DrawingTools = () => {
           layer.bindPopup(popup);
           layer.openPopup();
           
+          setupPopupButtons(layer);
+          
           setTimeout(() => {
             const selector = document.getElementById('unitSelector');
             if (selector) {
@@ -762,13 +803,14 @@ const DrawingTools = () => {
       } else if (event.layerType === 'polygon' || event.layerType === 'rectangle') {
         // Calculate area for polygons and rectangles
         const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
-        
+
         layer.on('click', function(e) {
           let selectedUnit = 'sqm';
           
           const updatePopup = () => {
             const content = createAreaPopup(area, selectedUnit);
             layer.setPopupContent(content);
+            setupPopupButtons(layer);
             
             setTimeout(() => {
               const selector = document.getElementById('areaUnitSelector');
@@ -787,6 +829,8 @@ const DrawingTools = () => {
           
           layer.bindPopup(popup);
           layer.openPopup();
+          
+          setupPopupButtons(layer);
           
           setTimeout(() => {
             const selector = document.getElementById('areaUnitSelector');
@@ -810,6 +854,7 @@ const DrawingTools = () => {
           const updatePopup = () => {
             const content = createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit);
             layer.setPopupContent(content);
+            setupPopupButtons(layer);
             
             setTimeout(() => {
               // Area unit selector
@@ -838,6 +883,8 @@ const DrawingTools = () => {
           
           layer.bindPopup(popup);
           layer.openPopup();
+          
+          setupPopupButtons(layer);
           
           setTimeout(() => {
             // Area unit selector
@@ -901,34 +948,23 @@ const DrawingTools = () => {
                 
                 layer.bindPopup(popup);
                 layer.openPopup();
+                
+                setupPopupButtons(layer);
               });
               break;
             case 'point':
               layer = L.marker([item.lat, item.lng]);
               if (item.locationName) {
                 layer.locationName = item.locationName;
-                const popup = L.popup({
-                  closeButton: false,
-                  offset: L.point(0, -20)
-                });
-
-                layer.on('mouseover', function(e) {
-                  const content = `
-                    <div style="text-align: center; min-width: 200px; color: #213555;">
-                      <strong style="font-size: 14px;">${item.locationName}</strong><br>
-                      <div style="font-size: 13px; margin-top: 4px;">
-                        Lat: ${item.lat.toFixed(6)}<br>
-                        Lng: ${item.lng.toFixed(6)}
-                      </div>
-                    </div>
-                  `;
-                  popup.setContent(content);
-                  popup.setLatLng(e.latlng);
-                  popup.openOn(map);
-                });
-
-                layer.on('mouseout', function() {
-                  map.closePopup(popup);
+                layer.on('click', function(e) {
+                  const popup = L.popup()
+                    .setLatLng(e.latlng)
+                    .setContent(createPointPopup(item.locationName, item.lat, item.lng));
+                  
+                  layer.bindPopup(popup);
+                  layer.openPopup();
+                  
+                  setupPopupButtons(layer);
                 });
               }
               break;
@@ -952,6 +988,8 @@ const DrawingTools = () => {
                 
                 layer.bindPopup(popup);
                 layer.openPopup();
+                
+                setupPopupButtons(layer);
               });
               break;
             case 'rectangle':
@@ -977,6 +1015,8 @@ const DrawingTools = () => {
                 
                 layer.bindPopup(popup);
                 layer.openPopup();
+                
+                setupPopupButtons(layer);
               });
               break;
             case 'circle':
@@ -1067,6 +1107,42 @@ const DrawingTools = () => {
     };
   }, [map]);
 
+  // Helper function to create delete button HTML
+  const createDeleteButton = (layer) => {
+    return `
+      <div style="text-align: center; margin-top: 8px;">
+        <button 
+          id="deleteShape" 
+          style="
+            background-color: #ff4444;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+          "
+        >
+          Delete Shape
+        </button>
+      </div>
+    `;
+  };
+
+  // Helper function to setup delete button event listener
+  const setupDeleteButton = (layer) => {
+    setTimeout(() => {
+      const deleteBtn = document.getElementById('deleteShape');
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', () => {
+          drawnItemsRef.current.removeLayer(layer);
+          saveDrawnItems(drawnItemsRef.current);
+          map.closePopup();
+        });
+      }
+    }, 0);
+  };
+
   // Function to convert distance to selected unit
   const convertDistance = (meters, unit) => {
     switch (unit) {
@@ -1111,49 +1187,81 @@ const DrawingTools = () => {
       <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
         <strong>Total Distance:</strong> ${convertDistance(totalDistance, selectedUnit)}
       </div>
-    </div>`;
-
+    </div>
+    `;
+    content += `
+      <div class="popup-buttons mt-3 flex gap-2">
+        <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+          </svg>
+          Save
+        </button>
+        <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+          </svg>
+          Delete
+        </button>
+      </div>
+    `;
     return content;
   };
 
   // Function to create area popup content
   const createAreaPopup = (area, selectedUnit = 'sqm') => {
     const sqMeters = area;
-    const sqKilometers = sqMeters / 1000000;
-    const hectares = sqMeters / 10000;
+    const hectares = area / 10000;
+    const sqKilometers = area / 1000000;
 
     return `
-      <div style="min-width: 200px; padding: 10px; color: #213555;">
-        <div style="font-weight: bold; margin-bottom: 8px; text-align: center;">Area Measurement</div>
-        <div style="margin-bottom: 10px;">
-          <select id="areaUnitSelector" class="unit-selector" style="width: 100%; padding: 4px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;">
-            <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
-            <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
-            <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
-          </select>
+      <div class="popup-content">
+        <h3 class="text-lg font-semibold mb-2">Area Measurement</h3>
+        <div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
+              <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
+              <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+            </select>
+            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
+              ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
+                selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
+                sqKilometers.toFixed(4) + ' km²'}
+            </div>
+          </div>
         </div>
-        <div class="measurement-value" style="text-align: center; font-size: 14px;">
-          ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
-            selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
-            sqKilometers.toFixed(4) + ' km²'}
+        <div class="popup-buttons mt-3 flex gap-2">
+          <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+            </svg>
+            Save
+          </button>
+          <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+            Delete
+          </button>
         </div>
       </div>
     `;
   };
 
   // Function to create circle popup content with both radius and area
-  const createCirclePopup = (radius, area, selectedUnit = 'sqm', selectedRadiusUnit = 'm') => {
+  const createCirclePopup = (radius, area, selectedAreaUnit, selectedRadiusUnit) => {
     const sqMeters = area;
-    const sqKilometers = sqMeters / 1000000;
-    const hectares = sqMeters / 10000;
+    const hectares = area / 10000;
+    const sqKilometers = area / 1000000;
 
     // Radius conversions
     const meters = radius;
     const kilometers = meters / 1000;
 
     return `
-      <div style="min-width: 240px; padding: 10px; color: #213555;">
-        <div style="font-weight: bold; margin-bottom: 8px; text-align: center;">Circle Measurements</div>
+      <div class="popup-content">
+        <h3 class="text-lg font-semibold mb-2">Circle Measurements</h3>
         
         <!-- Radius Section -->
         <div style="margin-bottom: 16px;">
@@ -1174,149 +1282,157 @@ const DrawingTools = () => {
           <div style="font-weight: 600; margin-bottom: 4px;">Area:</div>
           <div style="display: flex; gap: 8px; align-items: center;">
             <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
-              <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
-              <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+              <option value="sqm" ${selectedAreaUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
+              <option value="ha" ${selectedAreaUnit === 'ha' ? 'selected' : ''}>Hectares</option>
+              <option value="sqkm" ${selectedAreaUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
             </select>
             <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
-                selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
+              ${selectedAreaUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
+                selectedAreaUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
                 sqKilometers.toFixed(4) + ' km²'}
             </div>
           </div>
+        </div>
+        <div class="popup-buttons mt-3 flex gap-2">
+          <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+            </svg>
+            Save
+          </button>
+          <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+            Delete
+          </button>
         </div>
       </div>
     `;
   };
 
-  // Dropdown Menu Component
-  const ClearDropdown = () => {
-    if (!showDropdown) return null;
-
-    const dropdownStyle = {
-      position: 'absolute',
-      top: '50px',  // Position below the toolbar
-      right: '10px',
-      backgroundColor: 'white',
-      borderRadius: '8px',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-      zIndex: 1000,
-      minWidth: '200px',
-      padding: '8px 0',
-    };
-
-    const buttonStyle = {
-      display: 'flex',
-      alignItems: 'center',
-      width: '100%',
-      padding: '8px 16px',
-      border: 'none',
-      backgroundColor: 'transparent',
-      cursor: 'pointer',
-      color: '#213555',
-      fontSize: '14px',
-      textAlign: 'left',
-    };
-
-    const iconStyle = {
-      marginRight: '8px',
-      width: '20px',
-      display: 'inline-flex',
-      alignItems: 'center',
-    };
-
-    const dividerStyle = {
-      height: '1px',
-      backgroundColor: '#e0e0e0',
-      margin: '4px 0',
-    };
-
-    return (
-      <div style={dropdownStyle} className="clear-dropdown">
-        <button 
-          style={buttonStyle}
-          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('point');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>📍</span>
-          Clear Markers
-        </button>
-        <button 
-          style={buttonStyle}
-          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('line');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>↗️</span>
-          Clear Lines
-        </button>
-        <button 
-          style={buttonStyle}
-          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('polygon');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>🔷</span>
-          Clear Polygons
-        </button>
-        <button 
-          style={buttonStyle}
-          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('rectangle');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>⬜</span>
-          Clear Rectangles
-        </button>
-        <button 
-          style={buttonStyle}
-          onMouseOver={e => e.target.style.backgroundColor = '#f8f9fa'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('circle');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>⭕</span>
-          Clear Circles
-        </button>
-        <div style={dividerStyle} />
-        <button 
-          style={{
-            ...buttonStyle,
-            color: '#dc3545',
-          }}
-          onMouseOver={e => e.target.style.backgroundColor = '#fff5f5'}
-          onMouseOut={e => e.target.style.backgroundColor = 'transparent'}
-          onClick={() => {
-            clearDrawingType('all');
-            toggleDropdown();
-          }}
-        >
-          <span style={iconStyle}>🗑️</span>
-          Clear All
-        </button>
+  // Function to create point popup content
+  const createPointPopup = (locationName, lat, lng) => {
+    return `
+      <div class="popup-content">
+        <h3>${locationName}</h3>
+        <p>Latitude: ${lat.toFixed(6)}</p>
+        <p>Longitude: ${lng.toFixed(6)}</p>
+        <div class="popup-buttons">
+          <button class="save-button" style="background-color: #4CAF50; color: white; margin-right: 8px; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
+            Save
+          </button>
+          <button class="delete-button" style="background-color: #f44336; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
+            Delete
+          </button>
+        </div>
       </div>
-    );
+    `;
+  };
+
+  // Function to add event handlers for the popup buttons
+  const setupPopupButtons = (layer) => {
+    setTimeout(() => {
+      const popup = layer.getPopup();
+      if (!popup) return;
+
+      const container = popup.getElement();
+      if (!container) return;
+
+      const saveButton = container.querySelector('.save-button');
+      const deleteButton = container.querySelector('.delete-button');
+
+      if (saveButton) {
+        saveButton.addEventListener('click', () => {
+          // Save the current layer to localStorage
+          const featureGroup = drawnItemsRef.current;
+          if (featureGroup) {
+            saveDrawnItems(featureGroup);
+          }
+          layer.closePopup();
+        });
+      }
+
+      if (deleteButton) {
+        deleteButton.addEventListener('click', () => {
+          const featureGroup = drawnItemsRef.current;
+          if (featureGroup) {
+            featureGroup.removeLayer(layer);
+            saveDrawnItems(featureGroup);
+          }
+          layer.closePopup();
+        });
+      }
+    }, 100);
+  };
+
+  const handleToolClick = (mode) => {
+    setDrawingMode(mode);
   };
 
   return (
-    <>
-      <ClearDropdown />
-    </>
+    <div className="drawing-tools-container p-2 mx-3">
+      <div className="flex flex-row gap-1">
+        <button
+          onClick={() => handleToolClick('point')}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'point' ? 'bg-gray-200' : ''}`}
+          title="Draw Point"
+        >
+          <IoLocationSharp />
+        </button>
+        <button
+          onClick={() => handleToolClick('line')}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'line' ? 'bg-gray-200' : ''}`}
+          title="Draw Line"
+        >
+          <TbLine />
+        </button>
+        <button
+          onClick={() => handleToolClick('polygon')}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'polygon' ? 'bg-gray-200' : ''}`}
+          title="Draw Polygon"
+        >
+          <TbPolygon />
+        </button>
+        <button
+          onClick={() => handleToolClick('rectangle')}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'rectangle' ? 'bg-gray-200' : ''}`}
+          title="Draw Rectangle"
+        >
+          <IoSquareOutline />
+        </button>
+        <button
+          onClick={() => handleToolClick('circle')}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'circle' ? 'bg-gray-200' : ''}`}
+          title="Draw Circle"
+        >
+          <IoEllipseOutline />
+        </button>
+        <button
+          onClick={() => {
+            if (drawnItemsRef.current) {
+              saveDrawnItems(drawnItemsRef.current);
+            }
+          }}
+          className="p-2 rounded-lg bg-green-500 hover:bg-green-600 text-white text-sm"
+          title="Save All Drawings"
+        >
+          <IoSaveOutline />
+        </button>
+        <button
+          onClick={() => {
+            if (drawnItemsRef.current) {
+              drawnItemsRef.current.clearLayers();
+              saveDrawnItems(drawnItemsRef.current);
+            }
+          }}
+          className="p-2 rounded-lg bg-red-500 hover:bg-red-600 text-white"
+          title="Delete All Drawings"
+        >
+          <IoTrashOutline />
+        </button>
+      </div>
+    </div>
   );
 };
 

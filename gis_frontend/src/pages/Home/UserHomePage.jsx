@@ -46,7 +46,7 @@ const UserHomePage = () => {
     <DrawingProvider>
       {/* Main container with full viewport height and width */}
       {/* This div element serves as the main container for the map and its controls */}
-      <div style={{ height: "100vh", width: "100%", position: "relative" }}>
+      <div style={{ height: "100vh", width: "100%" }}>
         {/* MapContainer component
         This component renders the map and its controls */}
         <MapContainer
@@ -62,21 +62,11 @@ const UserHomePage = () => {
           zoomControl={false} 
         >
           {/* Map Controls */}
-          {/* // CustomZoomControl component
-          // This component provides custom zoom in/out buttons */}
-          <CustomZoomControl /> 
-          {/* // MapSearch component
-          // This component provides search functionality */}
-          <MapSearch /> 
-          {/* // CustomLayerControl component
-          // This component provides layer switching control (Hybrid is default) */}
-          <CustomLayerControl /> 
-          {/* // ShpUploadButton component
-          // This component provides shape file upload functionality */}
-          <ShpUploadButton /> 
-          {/* // DrawingTools component
-          // This component provides drawing tools for shapes */}
-          <DrawingTools /> 
+          <CustomZoomControl />
+          <DrawingTools />
+          <MapSearch />
+          <CustomLayerControl />
+          <ShpUploadButton />
         </MapContainer>
         {/* // HamburgerMenu component
         // This component provides a hamburger menu for tool selection */}
