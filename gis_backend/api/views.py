@@ -214,3 +214,39 @@ class SavePolygonView(APIView):
             polygon_id=f"{barangay}-{location}"  
         )
         return Response({"message": "Polygon saved", "id": polygon.id})
+
+class GeoServerWFSView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        try:
+            # GeoServer WFS parameters
+            wfs_params = {
+                'service': 'WFS',
+                'version': '2.0.0',
+                'request': 'GetFeature',
+                'typeName': request.GET.get('layer', ''),  # Layer name from query parameter
+                'outputFormat': 'application/json',
+                'srsName': 'EPSG:4326'  # Coordinate system
+            }
+
+            # Get GeoServer URL from query parameter or use default
+            geoserver_url = request.GET.get('url', 'http://localhost:8080/geoserver/wfs')
+            
+            # Make request to GeoServer
+            response = requests.get(geoserver_url, params=wfs_params)
+            
+            if response.status_code == 200:
+                return Response(response.json())
+            else:
+                return Response({
+                    'error': 'Failed to fetch data from GeoServer',
+                    'status': response.status_code,
+                    'detail': response.text
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        except Exception as e:
+            return Response({
+                'error': 'Failed to process WFS request',
+                'detail': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
