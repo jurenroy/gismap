@@ -34,6 +34,12 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
 
+from django.contrib.gis.geos import GEOSGeometry
+from gis.models import PolygonModel
+from .serializers import PolygonSerializer
+
+from rest_framework import viewsets
+
 User = get_user_model()
 
 
@@ -177,3 +183,34 @@ def validate_superuser(request):
     except Exception as e:
         return Response({'error': str(e)}, 
                        status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class PolygonViewSet(viewsets.ModelViewSet):
+    queryset = PolygonModel.objects.all()
+    serializer_class = PolygonSerializer
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+
+    def list(self, request):
+        queryset = self.get_queryset()
+        serializer = self.get_serializer(queryset, many=True)
+        return Response({
+            'type': 'FeatureCollection',
+            'features': serializer.data
+        })
+
+class SavePolygonView(APIView):
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+    
+    def post(self, request):
+        geom = GEOSGeometry(str(request.data["geom"]))
+        barangay = request.data["barangay"]
+        location = request.data["location"]
+        shape_area = request.data["shape_area"]
+
+        polygon = PolygonModel.objects.create(
+            geometry=geom,  
+            barangay=barangay,
+            location=location,
+            shape_area=shape_area,
+            polygon_id=f"{barangay}-{location}"  
+        )
+        return Response({"message": "Polygon saved", "id": polygon.id})

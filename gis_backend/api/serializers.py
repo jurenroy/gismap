@@ -1,3 +1,4 @@
+from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers
 from gis.models import User
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -6,6 +7,8 @@ from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer,
 from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 import logging
+
+from gis.models import PolygonModel
 
 logger = logging.getLogger(__name__)
 
@@ -175,3 +178,18 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         logger.info(f"Token obtained for user: {user.username}")
         return data
+
+
+class PolygonSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PolygonModel
+        fields = ("id", "polygon_id", "barangay", "location", "shape_area", "geometry")
+
+    def to_representation(self, instance):
+        """Convert model instance to GeoJSON feature format"""
+        data = super().to_representation(instance)
+        return {
+            'type': 'Feature',
+            'geometry': data.pop('geometry'),
+            'properties': data
+        }

@@ -109,3 +109,15 @@ class LandParcel(models.Model):
 
     def __str__(self):
         return f"{self.municipal}, {self.province} - {self.index_code}"
+
+
+class PolygonModel(models.Model):
+    polygon_id = models.CharField(max_length=100, unique=True)
+    barangay = models.CharField(max_length=255)
+    location = models.CharField(max_length=255)
+    shape_area = models.FloatField()
+    geometry = models.PolygonField()  # This must match `geo_field` in your serializer
+
+
+    def __str__(self):
+        return f"{self.barangay} - {self.location}"

@@ -17,11 +17,18 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenRefreshView
-from api.views import CustomTokenObtainPairView, CustomUserViewSet, AdminHomePageView
+from api.views import (
+    CustomTokenObtainPairView, 
+    CustomUserViewSet, 
+    AdminHomePageView,
+    SavePolygonView,
+    PolygonViewSet
+)
 from rest_framework.routers import DefaultRouter
 
 router = DefaultRouter()
 router.register("users", CustomUserViewSet, basename="users")
+router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -37,4 +44,7 @@ urlpatterns = [
     path('auth/', include(router.urls)),
     path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+
+    # This saves polygons from React Leaflet into PostGIS using Django REST API.
+    path("save_polygon/", SavePolygonView.as_view(), name="save_polygon"),
 ]
