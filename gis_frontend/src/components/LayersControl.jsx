@@ -1,27 +1,65 @@
-import React, { useState } from "react";
-import { IoChevronDownOutline, IoChevronUpOutline } from "react-icons/io5";
+import React, { useState, useEffect } from "react";
+import { IoChevronDownOutline, IoChevronUpOutline, IoTrashOutline, IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
 import ReactDOM from "react-dom/client";
 
 const LayersControl = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [layers, setLayers] = useState({
-    "Base Map": true,
-    "Layer 1": false,
-  });
-
+  const [drawings, setDrawings] = useState([]);
+  
   // Get the map instance
   const map = useMap();
+
+  // Effect to listen for new drawings
+  useEffect(() => {
+    const handleDrawCreated = (e) => {
+      const layer = e.layer;
+      const type = e.layerType;
+      const id = Math.random().toString(36).substr(2, 9);
+      
+      setDrawings(prev => [...prev, {
+        id,
+        type,
+        layer,
+        visible: true,
+        name: `${type.charAt(0).toUpperCase() + type.slice(1)} ${prev.length + 1}`
+      }]);
+    };
+
+    // Listen for draw:created events
+    map.on('draw:created', handleDrawCreated);
+
+    return () => {
+      map.off('draw:created', handleDrawCreated);
+    };
+  }, [map]);
 
   const toggleDropdown = () => {
     setIsOpen(!isOpen);
   };
 
-  const toggleLayer = (layerName) => {
-    setLayers({
-      ...layers,
-      [layerName]: !layers[layerName],
+  const toggleVisibility = (id) => {
+    setDrawings(prev => prev.map(drawing => {
+      if (drawing.id === id) {
+        if (drawing.visible) {
+          map.removeLayer(drawing.layer);
+        } else {
+          map.addLayer(drawing.layer);
+        }
+        return { ...drawing, visible: !drawing.visible };
+      }
+      return drawing;
+    }));
+  };
+
+  const deleteDrawing = (id) => {
+    setDrawings(prev => {
+      const drawing = prev.find(d => d.id === id);
+      if (drawing && drawing.visible) {
+        map.removeLayer(drawing.layer);
+      }
+      return prev.filter(d => d.id !== id);
     });
   };
 
@@ -75,22 +113,38 @@ const LayersControl = () => {
 
             {isOpen && (
               <div className="absolute right-0 w-[285px] bg-white rounded-b-lg border-t border-gray-100">
-                {Object.entries(layers).map(([layerName, isChecked]) => (
-                  <div
-                    key={layerName}
-                    className="flex items-center px-4 py-2 hover:bg-gray-50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleLayer(layerName)}
-                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <label className="ml-2 text-sm text-gray-700">
-                      {layerName}
-                    </label>
+                {drawings.length === 0 ? (
+                  <div className="px-4 py-2 text-sm text-gray-500 italic">
+                    No drawings yet
                   </div>
-                ))}
+                ) : (
+                  drawings.map((drawing) => (
+                    <div
+                      key={drawing.id}
+                      className="flex items-center justify-between px-4 py-2 hover:bg-gray-50"
+                    >
+                      <span className="text-sm text-gray-700">{drawing.name}</span>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => toggleVisibility(drawing.id)}
+                          className="p-1 text-gray-500 hover:text-[#213555] transition-colors"
+                        >
+                          {drawing.visible ? (
+                            <IoEyeOutline className="w-5 h-5" />
+                          ) : (
+                            <IoEyeOffOutline className="w-5 h-5" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => deleteDrawing(drawing.id)}
+                          className="p-1 text-gray-500 hover:text-red-500 transition-colors"
+                        >
+                          <IoTrashOutline className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>
@@ -106,7 +160,7 @@ const LayersControl = () => {
     return () => {
       map.removeControl(control);
     };
-  }, [map, isOpen, layers]);
+  }, [map, isOpen, drawings]);
 
   // Return null since we're rendering through the Leaflet Control
   return null;
