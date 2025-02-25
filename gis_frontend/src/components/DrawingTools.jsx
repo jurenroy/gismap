@@ -1371,7 +1371,7 @@ const DrawingTools = () => {
   };
 
   return (
-    <div className="drawing-tools-container p-2 mx-3">
+    <div className="drawing-tools-container p-1 mx-3">
       <div className="flex flex-row gap-1">
         <button
           onClick={() => handleToolClick('point')}
