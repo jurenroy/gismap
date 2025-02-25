@@ -127,9 +127,15 @@ const DrawingTools = () => {
           },
         };
       } else if (layer instanceof L.Rectangle) {
+        const bounds = layer.getBounds();
         item = {
           type: "rectangle",
-          bounds: layer.getBounds(),
+          bounds: {
+            north: bounds.getNorth(),
+            south: bounds.getSouth(),
+            east: bounds.getEast(),
+            west: bounds.getWest(),
+          },
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
@@ -308,7 +314,11 @@ const DrawingTools = () => {
             });
             break;
           case "rectangle":
-            layer = L.rectangle(item.bounds, {
+            const bounds = L.latLngBounds(
+              L.latLng(item.bounds.north, item.bounds.west),
+              L.latLng(item.bounds.south, item.bounds.east)
+            );
+            layer = L.rectangle(bounds, {
               ...item.options,
               color: item.options?.color || "#06D001",
               fillColor: item.options?.fillColor || "#06D001",
@@ -317,11 +327,12 @@ const DrawingTools = () => {
 
             // Add area calculation
             const rectangleArea = L.GeometryUtil.geodesicArea([
-              item.bounds._northEast,
-              [item.bounds._northEast.lat, item.bounds._southWest.lng],
-              item.bounds._southWest,
-              [item.bounds._southWest.lat, item.bounds._northEast.lng],
-            ]);
+              [bounds.getNorth(), bounds.getEast()],
+              [bounds.getNorth(), bounds.getWest()],
+              [bounds.getSouth(), bounds.getWest()],
+              [bounds.getSouth(), bounds.getEast()],
+              [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
+            ].map((coords) => ({ lat: coords[0], lng: coords[1] })));
 
             layer.on("click", function (e) {
               let selectedUnit = "sqm";
@@ -532,9 +543,15 @@ const DrawingTools = () => {
           },
         };
       } else if (layer instanceof L.Rectangle) {
+        const bounds = layer.getBounds();
         item = {
           type: "rectangle",
-          bounds: layer.getBounds(),
+          bounds: {
+            north: bounds.getNorth(),
+            south: bounds.getSouth(),
+            east: bounds.getEast(),
+            west: bounds.getWest(),
+          },
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
@@ -655,9 +672,15 @@ const DrawingTools = () => {
             },
           };
         } else if (layer instanceof L.Rectangle) {
+          const bounds = layer.getBounds();
           item = {
             type: "rectangle",
-            bounds: layer.getBounds(),
+            bounds: {
+              north: bounds.getNorth(),
+              south: bounds.getSouth(),
+              east: bounds.getEast(),
+              west: bounds.getWest(),
+            },
             options: {
               color: layer.options.color,
               fillColor: layer.options.fillColor,
@@ -992,7 +1015,7 @@ const DrawingTools = () => {
       try {
         const items = JSON.parse(savedItems);
         items.forEach((item) => {
-          let layer = null;
+          let layer;
           switch (item.type) {
             case "line":
               layer = L.polyline(item.latlngs, {
@@ -1070,7 +1093,11 @@ const DrawingTools = () => {
               });
               break;
             case "rectangle":
-              layer = L.rectangle(item.bounds, {
+              const bounds = L.latLngBounds(
+                L.latLng(item.bounds.north, item.bounds.west),
+                L.latLng(item.bounds.south, item.bounds.east)
+              );
+              layer = L.rectangle(bounds, {
                 color: item.options?.color || "#06D001",
                 fillColor: item.options?.fillColor || "#06D001",
                 fillOpacity: item.options?.fillOpacity || 0.5,
@@ -1078,11 +1105,12 @@ const DrawingTools = () => {
 
               // Add area calculation
               const rectangleArea = L.GeometryUtil.geodesicArea([
-                item.bounds._northEast,
-                [item.bounds._northEast.lat, item.bounds._southWest.lng],
-                item.bounds._southWest,
-                [item.bounds._southWest.lat, item.bounds._northEast.lng],
-              ]);
+                [bounds.getNorth(), bounds.getEast()],
+                [bounds.getNorth(), bounds.getWest()],
+                [bounds.getSouth(), bounds.getWest()],
+                [bounds.getSouth(), bounds.getEast()],
+                [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
+              ].map((coords) => ({ lat: coords[0], lng: coords[1] })));
 
               layer.on("click", function (e) {
                 let selectedUnit = "sqm";
