@@ -245,7 +245,7 @@ const DrawingTools = () => {
               setupPopupButtons(layer);
 
               // Set up initial event listener after popup is opened
-              layer.on('popupopen', function() {
+              layer.on("popupopen", function () {
                 const selector = document.getElementById("unitSelector");
                 if (selector) {
                   // Remove existing listeners to prevent duplicates
@@ -298,7 +298,7 @@ const DrawingTools = () => {
               setupPopupButtons(layer);
 
               // Set up initial event listener after popup is opened
-              layer.on('popupopen', function() {
+              layer.on("popupopen", function () {
                 const selector = document.getElementById("areaUnitSelector");
                 if (selector) {
                   // Remove existing listeners to prevent duplicates
@@ -324,13 +324,15 @@ const DrawingTools = () => {
             });
 
             // Add area calculation
-            const rectangleArea = L.GeometryUtil.geodesicArea([
-              [bounds.getNorth(), bounds.getEast()],
-              [bounds.getNorth(), bounds.getWest()],
-              [bounds.getSouth(), bounds.getWest()],
-              [bounds.getSouth(), bounds.getEast()],
-              [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
-            ].map((coords) => ({ lat: coords[0], lng: coords[1] })));
+            const rectangleArea = L.GeometryUtil.geodesicArea(
+              [
+                [bounds.getNorth(), bounds.getEast()],
+                [bounds.getNorth(), bounds.getWest()],
+                [bounds.getSouth(), bounds.getWest()],
+                [bounds.getSouth(), bounds.getEast()],
+                [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
+              ].map((coords) => ({ lat: coords[0], lng: coords[1] }))
+            );
 
             layer.on("click", function (e) {
               let selectedUnit = "sqm";
@@ -361,7 +363,7 @@ const DrawingTools = () => {
               setupPopupButtons(layer);
 
               // Set up initial event listener after popup is opened
-              layer.on('popupopen', function() {
+              layer.on("popupopen", function () {
                 const selector = document.getElementById("areaUnitSelector");
                 if (selector) {
                   // Remove existing listeners to prevent duplicates
@@ -400,22 +402,30 @@ const DrawingTools = () => {
                 layer.setPopupContent(content);
                 setupPopupButtons(layer);
 
-                const areaSelector = document.getElementById("areaUnitSelector");
+                const areaSelector =
+                  document.getElementById("areaUnitSelector");
                 if (areaSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newAreaSelector = areaSelector.cloneNode(true);
-                  areaSelector.parentNode.replaceChild(newAreaSelector, areaSelector);
+                  areaSelector.parentNode.replaceChild(
+                    newAreaSelector,
+                    areaSelector
+                  );
                   newAreaSelector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
                 }
 
-                const radiusSelector = document.getElementById("radiusUnitSelector");
+                const radiusSelector =
+                  document.getElementById("radiusUnitSelector");
                 if (radiusSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newRadiusSelector = radiusSelector.cloneNode(true);
-                  radiusSelector.parentNode.replaceChild(newRadiusSelector, radiusSelector);
+                  radiusSelector.parentNode.replaceChild(
+                    newRadiusSelector,
+                    radiusSelector
+                  );
                   newRadiusSelector.addEventListener("change", (event) => {
                     selectedRadiusUnit = event.target.value;
                     updatePopup();
@@ -439,23 +449,31 @@ const DrawingTools = () => {
               setupPopupButtons(layer);
 
               // Set up initial event listener after popup is opened
-              layer.on('popupopen', function() {
-                const areaSelector = document.getElementById("areaUnitSelector");
+              layer.on("popupopen", function () {
+                const areaSelector =
+                  document.getElementById("areaUnitSelector");
                 if (areaSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newAreaSelector = areaSelector.cloneNode(true);
-                  areaSelector.parentNode.replaceChild(newAreaSelector, areaSelector);
+                  areaSelector.parentNode.replaceChild(
+                    newAreaSelector,
+                    areaSelector
+                  );
                   newAreaSelector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
                 }
 
-                const radiusSelector = document.getElementById("radiusUnitSelector");
+                const radiusSelector =
+                  document.getElementById("radiusUnitSelector");
                 if (radiusSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newRadiusSelector = radiusSelector.cloneNode(true);
-                  radiusSelector.parentNode.replaceChild(newRadiusSelector, radiusSelector);
+                  radiusSelector.parentNode.replaceChild(
+                    newRadiusSelector,
+                    radiusSelector
+                  );
                   newRadiusSelector.addEventListener("change", (event) => {
                     selectedRadiusUnit = event.target.value;
                     updatePopup();
@@ -817,21 +835,48 @@ const DrawingTools = () => {
 
       if (event.layerType === "marker") {
         const latlng = layer.getLatLng();
-        const locationName = await getLocationName(latlng.lat, latlng.lng);
-        layer.locationName = locationName;
+        let locationName = "Loading location...";
 
-        layer.on("click", function (e) {
+        // Make the marker draggable
+        layer.options.draggable = true;
+
+        // Initial popup setup
+        const createAndBindPopup = async (latlng) => {
+          try {
+            locationName = await getLocationName(latlng.lat, latlng.lng);
+          } catch (error) {
+            locationName = "Location name unavailable";
+          }
+          
           const popup = L.popup()
-            .setLatLng(e.latlng)
-            .setContent(
-              createPointPopup(locationName, latlng.lat, latlng.lng)
-            );
+            .setLatLng(latlng)
+            .setContent(createPointPopup(locationName, latlng.lat, latlng.lng));
 
           layer.bindPopup(popup);
           layer.openPopup();
-
           setupPopupButtons(layer);
+        };
+
+        // Set up initial popup
+        await createAndBindPopup(latlng);
+
+        // Update popup when marker is dragged
+        layer.on('dragend', async function(e) {
+          const newLatLng = e.target.getLatLng();
+          await createAndBindPopup(newLatLng);
+          
+          // Save the updated state
+          const featureGroup = drawnItemsRef.current;
+          if (featureGroup) {
+            saveDrawnItems(featureGroup);
+          }
         });
+
+        // Save initial state
+        const featureGroup = drawnItemsRef.current;
+        if (featureGroup) {
+          saveDrawnItems(featureGroup);
+        }
       } else if (event.layerType === "polyline") {
         const latlngs = layer.getLatLngs();
         let totalDistance = 0;
@@ -845,28 +890,6 @@ const DrawingTools = () => {
 
         layer.on("click", function (e) {
           let selectedUnit = "km";
-
-          const updatePopup = () => {
-            const content = createDistancePopup(
-              segmentDistances,
-              totalDistance,
-              selectedUnit
-            );
-            layer.setPopupContent(content);
-            setupPopupButtons(layer);
-
-            const selector = document.getElementById("unitSelector");
-            if (selector) {
-              // Remove existing listeners to prevent duplicates
-              const newSelector = selector.cloneNode(true);
-              selector.parentNode.replaceChild(newSelector, selector);
-              newSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
-          };
-
           const popup = L.popup()
             .setLatLng(e.latlng)
             .setContent(
@@ -875,21 +898,8 @@ const DrawingTools = () => {
 
           layer.bindPopup(popup);
           layer.openPopup();
-          setupPopupButtons(layer);
 
-          // Set up initial event listener after popup is opened
-          layer.on('popupopen', function() {
-            const selector = document.getElementById("unitSelector");
-            if (selector) {
-              // Remove existing listeners to prevent duplicates
-              const newSelector = selector.cloneNode(true);
-              selector.parentNode.replaceChild(newSelector, selector);
-              newSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
-          });
+          setupPopupButtons(layer);
         });
       } else if (
         event.layerType === "polygon" ||
@@ -900,45 +910,14 @@ const DrawingTools = () => {
 
         layer.on("click", function (e) {
           let selectedUnit = "sqm";
-
-          const updatePopup = () => {
-            const content = createAreaPopup(area, selectedUnit);
-            layer.setPopupContent(content);
-            setupPopupButtons(layer);
-
-            const selector = document.getElementById("areaUnitSelector");
-            if (selector) {
-              // Remove existing listeners to prevent duplicates
-              const newSelector = selector.cloneNode(true);
-              selector.parentNode.replaceChild(newSelector, selector);
-              newSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
-          };
-
           const popup = L.popup()
             .setLatLng(e.latlng)
             .setContent(createAreaPopup(area, selectedUnit));
 
           layer.bindPopup(popup);
           layer.openPopup();
-          setupPopupButtons(layer);
 
-          // Set up initial event listener after popup is opened
-          layer.on('popupopen', function() {
-            const selector = document.getElementById("areaUnitSelector");
-            if (selector) {
-              // Remove existing listeners to prevent duplicates
-              const newSelector = selector.cloneNode(true);
-              selector.parentNode.replaceChild(newSelector, selector);
-              newSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
-          });
+          setupPopupButtons(layer);
         });
       } else if (event.layerType === "circle") {
         // Calculate area for circles (πr²)
@@ -957,29 +936,26 @@ const DrawingTools = () => {
               selectedRadiusUnit
             );
             layer.setPopupContent(content);
-            setupPopupButtons(layer);
 
-            const areaSelector = document.getElementById("areaUnitSelector");
-            if (areaSelector) {
-              // Remove existing listeners to prevent duplicates
-              const newAreaSelector = areaSelector.cloneNode(true);
-              areaSelector.parentNode.replaceChild(newAreaSelector, areaSelector);
-              newAreaSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
+            setTimeout(() => {
+              // Area unit selector
+              const areaSelector = document.getElementById("areaUnitSelector");
+              if (areaSelector) {
+                areaSelector.addEventListener("change", (event) => {
+                  selectedUnit = event.target.value;
+                  updatePopup();
+                });
+              }
 
-            const radiusSelector = document.getElementById("radiusUnitSelector");
-            if (radiusSelector) {
-              // Remove existing listeners to prevent duplicates
-              const newRadiusSelector = radiusSelector.cloneNode(true);
-              radiusSelector.parentNode.replaceChild(newRadiusSelector, radiusSelector);
-              newRadiusSelector.addEventListener("change", (event) => {
-                selectedRadiusUnit = event.target.value;
-                updatePopup();
-              });
-            }
+              // Radius unit selector
+              const radiusSelector = document.getElementById("radiusUnitSelector");
+              if (radiusSelector) {
+                radiusSelector.addEventListener("change", (event) => {
+                  selectedRadiusUnit = event.target.value;
+                  updatePopup();
+                });
+              }
+            }, 0);
           };
 
           const popup = L.popup()
@@ -990,32 +966,26 @@ const DrawingTools = () => {
 
           layer.bindPopup(popup);
           layer.openPopup();
-          setupPopupButtons(layer);
 
-          // Set up initial event listener after popup is opened
-          layer.on('popupopen', function() {
+          setTimeout(() => {
+            // Area unit selector
             const areaSelector = document.getElementById("areaUnitSelector");
             if (areaSelector) {
-              // Remove existing listeners to prevent duplicates
-              const newAreaSelector = areaSelector.cloneNode(true);
-              areaSelector.parentNode.replaceChild(newAreaSelector, areaSelector);
-              newAreaSelector.addEventListener("change", (event) => {
+              areaSelector.addEventListener("change", (event) => {
                 selectedUnit = event.target.value;
                 updatePopup();
               });
             }
 
+            // Radius unit selector
             const radiusSelector = document.getElementById("radiusUnitSelector");
             if (radiusSelector) {
-              // Remove existing listeners to prevent duplicates
-              const newRadiusSelector = radiusSelector.cloneNode(true);
-              radiusSelector.parentNode.replaceChild(newRadiusSelector, radiusSelector);
-              newRadiusSelector.addEventListener("change", (event) => {
+              radiusSelector.addEventListener("change", (event) => {
                 selectedRadiusUnit = event.target.value;
                 updatePopup();
               });
             }
-          });
+          }, 0);
         });
       }
 
@@ -1056,11 +1026,7 @@ const DrawingTools = () => {
                 const popup = L.popup()
                   .setLatLng(e.latlng)
                   .setContent(
-                    createDistancePopup(
-                      segmentDistances,
-                      totalDistance,
-                      selectedUnit
-                    )
+                    createDistancePopup(segmentDistances, totalDistance, selectedUnit)
                   );
 
                 layer.bindPopup(popup);
@@ -1121,13 +1087,15 @@ const DrawingTools = () => {
               });
 
               // Add area calculation
-              const rectangleArea = L.GeometryUtil.geodesicArea([
-                [bounds.getNorth(), bounds.getEast()],
-                [bounds.getNorth(), bounds.getWest()],
-                [bounds.getSouth(), bounds.getWest()],
-                [bounds.getSouth(), bounds.getEast()],
-                [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
-              ].map((coords) => ({ lat: coords[0], lng: coords[1] })));
+              const rectangleArea = L.GeometryUtil.geodesicArea(
+                [
+                  [bounds.getNorth(), bounds.getEast()],
+                  [bounds.getNorth(), bounds.getWest()],
+                  [bounds.getSouth(), bounds.getWest()],
+                  [bounds.getSouth(), bounds.getEast()],
+                  [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
+                ].map((coords) => ({ lat: coords[0], lng: coords[1] }))
+              );
 
               layer.on("click", function (e) {
                 let selectedUnit = "sqm";
@@ -1190,12 +1158,7 @@ const DrawingTools = () => {
                 const popup = L.popup()
                   .setLatLng(e.latlng)
                   .setContent(
-                    createCirclePopup(
-                      radius,
-                      circleArea,
-                      selectedUnit,
-                      selectedRadiusUnit
-                    )
+                    createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit)
                   );
 
                 layer.bindPopup(popup);
@@ -1527,7 +1490,10 @@ const DrawingTools = () => {
       }
       if (oldDeleteButton) {
         const newDeleteButton = oldDeleteButton.cloneNode(true);
-        oldDeleteButton.parentNode.replaceChild(newDeleteButton, oldDeleteButton);
+        oldDeleteButton.parentNode.replaceChild(
+          newDeleteButton,
+          oldDeleteButton
+        );
       }
 
       // Get fresh references to the buttons
@@ -1566,18 +1532,27 @@ const DrawingTools = () => {
         newAreaSelector.addEventListener("change", (event) => {
           const selectedUnit = event.target.value;
           let area;
-          
+
           if (layer instanceof L.Circle) {
             area = Math.PI * layer.getRadius() * layer.getRadius();
-          } else if (layer instanceof L.Polygon || layer instanceof L.Rectangle) {
+          } else if (
+            layer instanceof L.Polygon ||
+            layer instanceof L.Rectangle
+          ) {
             area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
           }
-          
+
           if (area) {
-            const content = layer instanceof L.Circle 
-              ? createCirclePopup(layer.getRadius(), area, selectedUnit, radiusSelector?.value || "m")
-              : createAreaPopup(area, selectedUnit);
-            
+            const content =
+              layer instanceof L.Circle
+                ? createCirclePopup(
+                    layer.getRadius(),
+                    area,
+                    selectedUnit,
+                    radiusSelector?.value || "m"
+                  )
+                : createAreaPopup(area, selectedUnit);
+
             layer.setPopupContent(content);
             setupPopupButtons(layer);
           }
@@ -1586,7 +1561,10 @@ const DrawingTools = () => {
 
       if (radiusSelector) {
         const newRadiusSelector = radiusSelector.cloneNode(true);
-        radiusSelector.parentNode.replaceChild(newRadiusSelector, radiusSelector);
+        radiusSelector.parentNode.replaceChild(
+          newRadiusSelector,
+          radiusSelector
+        );
         newRadiusSelector.addEventListener("change", (event) => {
           if (layer instanceof L.Circle) {
             const radius = layer.getRadius();
@@ -1605,7 +1583,10 @@ const DrawingTools = () => {
 
       if (distanceSelector) {
         const newDistanceSelector = distanceSelector.cloneNode(true);
-        distanceSelector.parentNode.replaceChild(newDistanceSelector, distanceSelector);
+        distanceSelector.parentNode.replaceChild(
+          newDistanceSelector,
+          distanceSelector
+        );
         newDistanceSelector.addEventListener("change", (event) => {
           if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
             const latlngs = layer.getLatLngs();
