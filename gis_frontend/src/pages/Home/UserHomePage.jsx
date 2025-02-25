@@ -21,6 +21,7 @@ import HamburgerMenu from "../../components/HamburgerMenu";
 import CustomLayerControl from "../../components/CustomLayerControl";
 import ShpUploadButton from "../../components/ShpUploadButton";
 import DrawingTools from "../../components/DrawingTools";
+import LayersControl from "../../components/LayersControl";
 import { DrawingProvider } from "../../context/DrawingContext";
 import {
   MapContainer
@@ -63,14 +64,13 @@ const UserHomePage = () => {
         >
           {/* Map Controls */}
           <CustomZoomControl />
-          <DrawingTools />
           <MapSearch />
+          <HamburgerMenu />
           <CustomLayerControl />
           <ShpUploadButton />
+          <DrawingTools />
+          <LayersControl />
         </MapContainer>
-        {/* // HamburgerMenu component
-        // This component provides a hamburger menu for tool selection */}
-        <HamburgerMenu />
       </div>
     </DrawingProvider>
   );
