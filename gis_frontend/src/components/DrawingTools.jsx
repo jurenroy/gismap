@@ -400,37 +400,38 @@ const DrawingTools = () => {
                   selectedRadiusUnit
                 );
                 layer.setPopupContent(content);
-                setupPopupButtons(layer);
 
-                const areaSelector =
-                  document.getElementById("areaUnitSelector");
-                if (areaSelector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newAreaSelector = areaSelector.cloneNode(true);
-                  areaSelector.parentNode.replaceChild(
-                    newAreaSelector,
-                    areaSelector
-                  );
-                  newAreaSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
+                setTimeout(() => {
+                  // Area unit selector
+                  const areaSelector = document.getElementById("areaUnitSelector");
+                  if (areaSelector) {
+                    // Remove existing listeners to prevent duplicates
+                    const newAreaSelector = areaSelector.cloneNode(true);
+                    areaSelector.parentNode.replaceChild(
+                      newAreaSelector,
+                      areaSelector
+                    );
+                    newAreaSelector.addEventListener("change", (event) => {
+                      selectedUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
 
-                const radiusSelector =
-                  document.getElementById("radiusUnitSelector");
-                if (radiusSelector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newRadiusSelector = radiusSelector.cloneNode(true);
-                  radiusSelector.parentNode.replaceChild(
-                    newRadiusSelector,
-                    radiusSelector
-                  );
-                  newRadiusSelector.addEventListener("change", (event) => {
-                    selectedRadiusUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
+                  // Radius unit selector
+                  const radiusSelector = document.getElementById("radiusUnitSelector");
+                  if (radiusSelector) {
+                    // Remove existing listeners to prevent duplicates
+                    const newRadiusSelector = radiusSelector.cloneNode(true);
+                    radiusSelector.parentNode.replaceChild(
+                      newRadiusSelector,
+                      radiusSelector
+                    );
+                    newRadiusSelector.addEventListener("change", (event) => {
+                      selectedRadiusUnit = event.target.value;
+                      updatePopup();
+                    });
+                  }
+                }, 0);
               };
 
               const popup = L.popup()
@@ -446,12 +447,11 @@ const DrawingTools = () => {
 
               layer.bindPopup(popup);
               layer.openPopup();
-              setupPopupButtons(layer);
+              setupPopupButtons(layer); // Add this line to set up the delete button
 
               // Set up initial event listener after popup is opened
               layer.on("popupopen", function () {
-                const areaSelector =
-                  document.getElementById("areaUnitSelector");
+                const areaSelector = document.getElementById("areaUnitSelector");
                 if (areaSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newAreaSelector = areaSelector.cloneNode(true);
@@ -465,8 +465,7 @@ const DrawingTools = () => {
                   });
                 }
 
-                const radiusSelector =
-                  document.getElementById("radiusUnitSelector");
+                const radiusSelector = document.getElementById("radiusUnitSelector");
                 if (radiusSelector) {
                   // Remove existing listeners to prevent duplicates
                   const newRadiusSelector = radiusSelector.cloneNode(true);
@@ -966,6 +965,7 @@ const DrawingTools = () => {
 
           layer.bindPopup(popup);
           layer.openPopup();
+          setupPopupButtons(layer); // Add this line to set up the delete button
 
           setTimeout(() => {
             // Area unit selector
@@ -1163,6 +1163,7 @@ const DrawingTools = () => {
 
                 layer.bindPopup(popup);
                 layer.openPopup();
+                setupPopupButtons(layer); // Add this line to set up the delete button
 
                 setTimeout(() => {
                   // Area unit selector
@@ -1438,7 +1439,7 @@ const DrawingTools = () => {
             <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
               Save
             </button>
-            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
+            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition" id="deleteShape">
               Delete
             </button>
           </div>
