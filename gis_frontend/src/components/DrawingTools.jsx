@@ -1,6 +1,6 @@
 /**
  * DrawingTools Component
- * 
+ *
  * Provides drawing functionality on the map using Leaflet.Draw.
  * Allows users to draw various shapes:
  * - Points (markers)
@@ -8,7 +8,7 @@
  * - Polygons
  * - Rectangles
  * - Circles
- * 
+ *
  * Features:
  * - Shape drawing with consistent styling
  * - Clear all drawings functionality
@@ -16,42 +16,48 @@
  * - Proper cleanup of drawing tools
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet-draw';
-import 'leaflet-draw/dist/leaflet.draw.css';
-import { useDrawing } from '../context/DrawingContext';
-import { IoLocationSharp, IoSquareOutline, IoEllipseOutline, IoTrashOutline,IoSaveOutline } from 'react-icons/io5';
-import { TbLine, TbPolygon } from 'react-icons/tb';
+import { useEffect, useRef, useState } from "react";
+import { useMap } from "react-leaflet";
+import L from "leaflet";
+import "leaflet-draw";
+import "leaflet-draw/dist/leaflet.draw.css";
+import { useDrawing } from "../context/DrawingContext";
+import {
+  IoLocationSharp,
+  IoSquareOutline,
+  IoEllipseOutline,
+  IoTrashOutline,
+  IoSaveOutline,
+} from "react-icons/io5";
+import { TbLine, TbPolygon } from "react-icons/tb";
 
 /**
  * DrawingTools component
- * 
+ *
  * Handles drawing functionality and map interactions
  */
 const DrawingTools = () => {
   // Get the map instance from react-leaflet
   const map = useMap();
-  
+
   // Drawing mode and its setter from DrawingContext
   const { drawingMode, setDrawingMode } = useDrawing();
-  
+
   // Refs to store drawing layers and tools
   const drawnItemsRef = useRef(null);
   const drawingLayerRef = useRef(null);
-  
+
   // State to store location information
   const [locationInfo, setLocationInfo] = useState({});
-  
+
   // State to control the visibility of the dropdown
   const [showDropdown, setShowDropdown] = useState(false);
 
   /**
    * Function to get location name from coordinates
-   * 
+   *
    * Uses reverse geocoding to fetch location name
-   * 
+   *
    * @param {number} lat Latitude
    * @param {number} lng Longitude
    * @returns {string} Location name or error message
@@ -63,27 +69,27 @@ const DrawingTools = () => {
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
         {
           headers: {
-            'Accept-Language': 'en-US,en;q=0.9',
-            'User-Agent': 'GIS-Application'
-          }
+            "Accept-Language": "en-US,en;q=0.9",
+            "User-Agent": "GIS-Application",
+          },
         }
       );
       const data = await response.json();
       // Return location name or error message if not found
-      return data.display_name || 'Location name not found';
+      return data.display_name || "Location name not found";
     } catch (error) {
       // Log error if fetching location name fails
-      console.error('Error fetching location name:', error);
+      console.error("Error fetching location name:", error);
       // Return error message if location name not found
-      return 'Location name not found';
+      return "Location name not found";
     }
   };
 
   /**
    * Save drawn items to localStorage
-   * 
+   *
    * Serializes drawn items and saves them to localStorage
-   * 
+   *
    * @param {L.FeatureGroup} featureGroup Feature group containing drawn items
    */
   const saveDrawnItems = (featureGroup) => {
@@ -93,66 +99,69 @@ const DrawingTools = () => {
       if (layer instanceof L.Marker) {
         const latlng = layer.getLatLng();
         item = {
-          type: 'point',
+          type: "point",
           lat: latlng.lat,
           lng: latlng.lng,
-          locationName: layer.locationName
+          locationName: layer.locationName,
         };
       } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
         item = {
-          type: 'line',
+          type: "line",
           latlngs: layer.getLatLngs(),
           options: {
             color: layer.options.color,
-            weight: layer.options.weight
-          }
+            weight: layer.options.weight,
+          },
         };
-      } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+      } else if (
+        layer instanceof L.Polygon &&
+        !(layer instanceof L.Rectangle)
+      ) {
         item = {
-          type: 'polygon',
+          type: "polygon",
           latlngs: layer.getLatLngs(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       } else if (layer instanceof L.Rectangle) {
         item = {
-          type: 'rectangle',
+          type: "rectangle",
           bounds: layer.getBounds(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       } else if (layer instanceof L.Circle) {
         item = {
-          type: 'circle',
+          type: "circle",
           center: layer.getLatLng(),
           radius: layer.getRadius(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       }
       if (item) {
         items.push(item);
       }
     });
-    localStorage.setItem('drawnItems', JSON.stringify(items));
+    localStorage.setItem("drawnItems", JSON.stringify(items));
   };
 
   /**
    * Restore drawn items from localStorage
-   * 
+   *
    * Deserializes drawn items from localStorage and adds them to the map
    */
   const restoreDrawnItems = () => {
-    const savedItems = localStorage.getItem('drawnItems');
+    const savedItems = localStorage.getItem("drawnItems");
     if (!savedItems || !drawnItemsRef.current) return;
 
     try {
@@ -160,52 +169,61 @@ const DrawingTools = () => {
       items.forEach(async (item) => {
         let layer;
         switch (item.type) {
-          case 'point':
+          case "point":
             layer = L.marker([item.lat, item.lng]);
             if (item.locationName) {
               layer.locationName = item.locationName;
-              layer.on('click', function(e) {
+              layer.on("click", function (e) {
                 const popup = L.popup()
                   .setLatLng(e.latlng)
-                  .setContent(createPointPopup(item.locationName, item.lat, item.lng));
-                
+                  .setContent(
+                    createPointPopup(item.locationName, item.lat, item.lng)
+                  );
+
                 layer.bindPopup(popup);
                 layer.openPopup();
-                
+
                 setupPopupButtons(layer);
               });
             }
             break;
-          case 'line':
+          case "line":
             layer = L.polyline(item.latlngs, {
               ...item.options,
-              color: item.options?.color || '#FF9100',
-              weight: item.options?.weight || 5
+              color: item.options?.color || "#FF9100",
+              weight: item.options?.weight || 5,
             });
-            
+
             // Calculate distances for each segment
             let totalDistance = 0;
             const segmentDistances = [];
-            
+
             for (let i = 0; i < item.latlngs.length - 1; i++) {
-              const distance = map.distance(item.latlngs[i], item.latlngs[i + 1]);
+              const distance = map.distance(
+                item.latlngs[i],
+                item.latlngs[i + 1]
+              );
               segmentDistances.push(distance);
               totalDistance += distance;
             }
 
             // Add click event to show popup with distances
-            layer.on('click', function(e) {
-              let selectedUnit = 'km';
-              
+            layer.on("click", function (e) {
+              let selectedUnit = "km";
+
               const updatePopup = () => {
-                const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
+                const content = createDistancePopup(
+                  segmentDistances,
+                  totalDistance,
+                  selectedUnit
+                );
                 layer.setPopupContent(content);
                 setupPopupButtons(layer);
-                
+
                 setTimeout(() => {
-                  const selector = document.getElementById('unitSelector');
+                  const selector = document.getElementById("unitSelector");
                   if (selector) {
-                    selector.addEventListener('change', (event) => {
+                    selector.addEventListener("change", (event) => {
                       selectedUnit = event.target.value;
                       updatePopup();
                     });
@@ -215,17 +233,23 @@ const DrawingTools = () => {
 
               const popup = L.popup()
                 .setLatLng(e.latlng)
-                .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
-              
+                .setContent(
+                  createDistancePopup(
+                    segmentDistances,
+                    totalDistance,
+                    selectedUnit
+                  )
+                );
+
               layer.bindPopup(popup);
               layer.openPopup();
-              
+
               setupPopupButtons(layer);
-              
+
               setTimeout(() => {
-                const selector = document.getElementById('unitSelector');
+                const selector = document.getElementById("unitSelector");
                 if (selector) {
-                  selector.addEventListener('change', (event) => {
+                  selector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
@@ -233,29 +257,29 @@ const DrawingTools = () => {
               }, 0);
             });
             break;
-          case 'polygon':
+          case "polygon":
             layer = L.polygon(item.latlngs, {
               ...item.options,
-              color: item.options?.color || '#E52020',
-              fillColor: item.options?.fillColor || '#FB4141',
-              fillOpacity: item.options?.fillOpacity || 0.5
+              color: item.options?.color || "#E52020",
+              fillColor: item.options?.fillColor || "#FB4141",
+              fillOpacity: item.options?.fillOpacity || 0.5,
             });
-            
+
             // Add area calculation
             const area = L.GeometryUtil.geodesicArea(item.latlngs[0]);
 
-            layer.on('click', function(e) {
-              let selectedUnit = 'sqm';
-              
+            layer.on("click", function (e) {
+              let selectedUnit = "sqm";
+
               const updatePopup = () => {
                 const content = createAreaPopup(area, selectedUnit);
                 layer.setPopupContent(content);
                 setupPopupButtons(layer);
-                
+
                 setTimeout(() => {
-                  const selector = document.getElementById('areaUnitSelector');
+                  const selector = document.getElementById("areaUnitSelector");
                   if (selector) {
-                    selector.addEventListener('change', (event) => {
+                    selector.addEventListener("change", (event) => {
                       selectedUnit = event.target.value;
                       updatePopup();
                     });
@@ -266,16 +290,16 @@ const DrawingTools = () => {
               const popup = L.popup()
                 .setLatLng(e.latlng)
                 .setContent(createAreaPopup(area, selectedUnit));
-              
+
               layer.bindPopup(popup);
               layer.openPopup();
-              
+
               setupPopupButtons(layer);
-              
+
               setTimeout(() => {
-                const selector = document.getElementById('areaUnitSelector');
+                const selector = document.getElementById("areaUnitSelector");
                 if (selector) {
-                  selector.addEventListener('change', (event) => {
+                  selector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
@@ -283,12 +307,12 @@ const DrawingTools = () => {
               }, 0);
             });
             break;
-          case 'rectangle':
+          case "rectangle":
             layer = L.rectangle(item.bounds, {
               ...item.options,
-              color: item.options?.color || '#06D001',
-              fillColor: item.options?.fillColor || '#06D001',
-              fillOpacity: item.options?.fillOpacity || 0.5
+              color: item.options?.color || "#06D001",
+              fillColor: item.options?.fillColor || "#06D001",
+              fillOpacity: item.options?.fillOpacity || 0.5,
             });
 
             // Add area calculation
@@ -296,21 +320,21 @@ const DrawingTools = () => {
               item.bounds._northEast,
               [item.bounds._northEast.lat, item.bounds._southWest.lng],
               item.bounds._southWest,
-              [item.bounds._southWest.lat, item.bounds._northEast.lng]
+              [item.bounds._southWest.lat, item.bounds._northEast.lng],
             ]);
 
-            layer.on('click', function(e) {
-              let selectedUnit = 'sqm';
-              
+            layer.on("click", function (e) {
+              let selectedUnit = "sqm";
+
               const updatePopup = () => {
                 const content = createAreaPopup(rectangleArea, selectedUnit);
                 layer.setPopupContent(content);
                 setupPopupButtons(layer);
-                
+
                 setTimeout(() => {
-                  const selector = document.getElementById('areaUnitSelector');
+                  const selector = document.getElementById("areaUnitSelector");
                   if (selector) {
-                    selector.addEventListener('change', (event) => {
+                    selector.addEventListener("change", (event) => {
                       selectedUnit = event.target.value;
                       updatePopup();
                     });
@@ -321,16 +345,16 @@ const DrawingTools = () => {
               const popup = L.popup()
                 .setLatLng(e.latlng)
                 .setContent(createAreaPopup(rectangleArea, selectedUnit));
-              
+
               layer.bindPopup(popup);
               layer.openPopup();
-              
+
               setupPopupButtons(layer);
-              
+
               setTimeout(() => {
-                const selector = document.getElementById('areaUnitSelector');
+                const selector = document.getElementById("areaUnitSelector");
                 if (selector) {
-                  selector.addEventListener('change', (event) => {
+                  selector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
@@ -338,41 +362,48 @@ const DrawingTools = () => {
               }, 0);
             });
             break;
-          case 'circle':
+          case "circle":
             layer = L.circle(item.center, {
               radius: item.radius,
               ...item.options,
-              color: item.options?.color || '#FFEB00',
-              fillColor: item.options?.fillColor || '#FFEB00',
-              fillOpacity: item.options?.fillOpacity || 0.5
+              color: item.options?.color || "#FFEB00",
+              fillColor: item.options?.fillColor || "#FFEB00",
+              fillOpacity: item.options?.fillOpacity || 0.5,
             });
 
             // Calculate area for circles (πr²)
             const circleArea = Math.PI * item.radius * item.radius;
 
-            layer.on('click', function(e) {
-              let selectedUnit = 'sqm';
-              let selectedRadiusUnit = 'm';
-              
+            layer.on("click", function (e) {
+              let selectedUnit = "sqm";
+              let selectedRadiusUnit = "m";
+
               const updatePopup = () => {
-                const content = createCirclePopup(item.radius, circleArea, selectedUnit, selectedRadiusUnit);
+                const content = createCirclePopup(
+                  item.radius,
+                  circleArea,
+                  selectedUnit,
+                  selectedRadiusUnit
+                );
                 layer.setPopupContent(content);
                 setupPopupButtons(layer);
-                
+
                 setTimeout(() => {
                   // Area unit selector
-                  const areaSelector = document.getElementById('areaUnitSelector');
+                  const areaSelector =
+                    document.getElementById("areaUnitSelector");
                   if (areaSelector) {
-                    areaSelector.addEventListener('change', (event) => {
+                    areaSelector.addEventListener("change", (event) => {
                       selectedUnit = event.target.value;
                       updatePopup();
                     });
                   }
 
                   // Radius unit selector
-                  const radiusSelector = document.getElementById('radiusUnitSelector');
+                  const radiusSelector =
+                    document.getElementById("radiusUnitSelector");
                   if (radiusSelector) {
-                    radiusSelector.addEventListener('change', (event) => {
+                    radiusSelector.addEventListener("change", (event) => {
                       selectedRadiusUnit = event.target.value;
                       updatePopup();
                     });
@@ -382,27 +413,36 @@ const DrawingTools = () => {
 
               const popup = L.popup()
                 .setLatLng(e.latlng)
-                .setContent(createCirclePopup(item.radius, circleArea, selectedUnit, selectedRadiusUnit));
-              
+                .setContent(
+                  createCirclePopup(
+                    item.radius,
+                    circleArea,
+                    selectedUnit,
+                    selectedRadiusUnit
+                  )
+                );
+
               layer.bindPopup(popup);
               layer.openPopup();
-              
+
               setupPopupButtons(layer);
-              
+
               setTimeout(() => {
                 // Area unit selector
-                const areaSelector = document.getElementById('areaUnitSelector');
+                const areaSelector =
+                  document.getElementById("areaUnitSelector");
                 if (areaSelector) {
-                  areaSelector.addEventListener('change', (event) => {
+                  areaSelector.addEventListener("change", (event) => {
                     selectedUnit = event.target.value;
                     updatePopup();
                   });
                 }
 
                 // Radius unit selector
-                const radiusSelector = document.getElementById('radiusUnitSelector');
+                const radiusSelector =
+                  document.getElementById("radiusUnitSelector");
                 if (radiusSelector) {
-                  radiusSelector.addEventListener('change', (event) => {
+                  radiusSelector.addEventListener("change", (event) => {
                     selectedRadiusUnit = event.target.value;
                     updatePopup();
                   });
@@ -411,47 +451,49 @@ const DrawingTools = () => {
             });
             break;
         }
-        
+
         if (layer) {
           drawnItemsRef.current.addLayer(layer);
         }
       });
     } catch (error) {
-      console.error('Error restoring drawn items:', error);
+      console.error("Error restoring drawn items:", error);
     }
   };
 
   /**
    * Function to clear specific drawing types
-   * 
+   *
    * Removes layers of the specified type from the map and updates localStorage
-   * 
+   *
    * @param {string} type Type of drawing to clear (e.g. 'point', 'line', 'polygon', etc.)
    */
   const clearDrawingType = (type) => {
     if (!drawnItemsRef.current) return;
 
-    if (type === 'all') {
+    if (type === "all") {
       drawnItemsRef.current.clearLayers();
-      localStorage.removeItem('drawnItems');
+      localStorage.removeItem("drawnItems");
       return;
     }
 
     const layersToRemove = [];
     drawnItemsRef.current.eachLayer((layer) => {
-      let layerType = '';
-      if (layer instanceof L.Marker) layerType = 'point';
-      else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) layerType = 'line';
-      else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) layerType = 'polygon';
-      else if (layer instanceof L.Rectangle) layerType = 'rectangle';
-      else if (layer instanceof L.Circle) layerType = 'circle';
+      let layerType = "";
+      if (layer instanceof L.Marker) layerType = "point";
+      else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon))
+        layerType = "line";
+      else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle))
+        layerType = "polygon";
+      else if (layer instanceof L.Rectangle) layerType = "rectangle";
+      else if (layer instanceof L.Circle) layerType = "circle";
 
       if (layerType === type) {
         layersToRemove.push(layer);
       }
     });
 
-    layersToRemove.forEach(layer => {
+    layersToRemove.forEach((layer) => {
       drawnItemsRef.current.removeLayer(layer);
     });
 
@@ -462,64 +504,67 @@ const DrawingTools = () => {
       if (layer instanceof L.Marker) {
         const latlng = layer.getLatLng();
         item = {
-          type: 'point',
+          type: "point",
           lat: latlng.lat,
           lng: latlng.lng,
-          locationName: layer.locationName
+          locationName: layer.locationName,
         };
       } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
         item = {
-          type: 'line',
+          type: "line",
           latlngs: layer.getLatLngs(),
           options: {
             color: layer.options.color,
-            weight: layer.options.weight
-          }
+            weight: layer.options.weight,
+          },
         };
-      } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+      } else if (
+        layer instanceof L.Polygon &&
+        !(layer instanceof L.Rectangle)
+      ) {
         item = {
-          type: 'polygon',
+          type: "polygon",
           latlngs: layer.getLatLngs(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       } else if (layer instanceof L.Rectangle) {
         item = {
-          type: 'rectangle',
+          type: "rectangle",
           bounds: layer.getBounds(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       } else if (layer instanceof L.Circle) {
         item = {
-          type: 'circle',
+          type: "circle",
           center: layer.getLatLng(),
           radius: layer.getRadius(),
           options: {
             color: layer.options.color,
             fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity
-          }
+            fillOpacity: layer.options.fillOpacity,
+          },
         };
       }
       if (item) {
         remainingItems.push(item);
       }
     });
-    localStorage.setItem('drawnItems', JSON.stringify(remainingItems));
+    localStorage.setItem("drawnItems", JSON.stringify(remainingItems));
     setShowDropdown(false);
     setDrawingMode(null);
   };
 
   /**
    * Function to handle dropdown visibility
-   * 
+   *
    * Toggles the visibility of the dropdown menu
    */
   const toggleDropdown = () => {
@@ -529,14 +574,14 @@ const DrawingTools = () => {
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (showDropdown && !event.target.closest('.clear-dropdown')) {
+      if (showDropdown && !event.target.closest(".clear-dropdown")) {
         setShowDropdown(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showDropdown]);
 
@@ -546,27 +591,29 @@ const DrawingTools = () => {
       const type = event.detail;
       if (!drawnItemsRef.current) return;
 
-      if (type === 'all') {
+      if (type === "all") {
         drawnItemsRef.current.clearLayers();
-        localStorage.removeItem('drawnItems');
+        localStorage.removeItem("drawnItems");
         return;
       }
 
       const layersToRemove = [];
       drawnItemsRef.current.eachLayer((layer) => {
-        let layerType = '';
-        if (layer instanceof L.Marker) layerType = 'point';
-        else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) layerType = 'line';
-        else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) layerType = 'polygon';
-        else if (layer instanceof L.Rectangle) layerType = 'rectangle';
-        else if (layer instanceof L.Circle) layerType = 'circle';
+        let layerType = "";
+        if (layer instanceof L.Marker) layerType = "point";
+        else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon))
+          layerType = "line";
+        else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle))
+          layerType = "polygon";
+        else if (layer instanceof L.Rectangle) layerType = "rectangle";
+        else if (layer instanceof L.Circle) layerType = "circle";
 
         if (layerType === type) {
           layersToRemove.push(layer);
         }
       });
 
-      layersToRemove.forEach(layer => {
+      layersToRemove.forEach((layer) => {
         drawnItemsRef.current.removeLayer(layer);
       });
 
@@ -577,67 +624,73 @@ const DrawingTools = () => {
         if (layer instanceof L.Marker) {
           const latlng = layer.getLatLng();
           item = {
-            type: 'point',
+            type: "point",
             lat: latlng.lat,
             lng: latlng.lng,
-            locationName: layer.locationName
+            locationName: layer.locationName,
           };
-        } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+        } else if (
+          layer instanceof L.Polyline &&
+          !(layer instanceof L.Polygon)
+        ) {
           item = {
-            type: 'line',
+            type: "line",
             latlngs: layer.getLatLngs(),
             options: {
               color: layer.options.color,
-              weight: layer.options.weight
-            }
+              weight: layer.options.weight,
+            },
           };
-        } else if (layer instanceof L.Polygon && !(layer instanceof L.Rectangle)) {
+        } else if (
+          layer instanceof L.Polygon &&
+          !(layer instanceof L.Rectangle)
+        ) {
           item = {
-            type: 'polygon',
+            type: "polygon",
             latlngs: layer.getLatLngs(),
             options: {
               color: layer.options.color,
               fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity
-            }
+              fillOpacity: layer.options.fillOpacity,
+            },
           };
         } else if (layer instanceof L.Rectangle) {
           item = {
-            type: 'rectangle',
+            type: "rectangle",
             bounds: layer.getBounds(),
             options: {
               color: layer.options.color,
               fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity
-            }
+              fillOpacity: layer.options.fillOpacity,
+            },
           };
         } else if (layer instanceof L.Circle) {
           item = {
-            type: 'circle',
+            type: "circle",
             center: layer.getLatLng(),
             radius: layer.getRadius(),
             options: {
               color: layer.options.color,
               fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity
-            }
+              fillOpacity: layer.options.fillOpacity,
+            },
           };
         }
         if (item) {
           remainingItems.push(item);
         }
       });
-      
+
       if (remainingItems.length > 0) {
-        localStorage.setItem('drawnItems', JSON.stringify(remainingItems));
+        localStorage.setItem("drawnItems", JSON.stringify(remainingItems));
       } else {
-        localStorage.removeItem('drawnItems');
+        localStorage.removeItem("drawnItems");
       }
     };
 
-    document.addEventListener('clearDrawingType', handleClearDrawingType);
+    document.addEventListener("clearDrawingType", handleClearDrawingType);
     return () => {
-      document.removeEventListener('clearDrawingType', handleClearDrawingType);
+      document.removeEventListener("clearDrawingType", handleClearDrawingType);
     };
   }, []);
 
@@ -650,7 +703,7 @@ const DrawingTools = () => {
     }
 
     // Handle clear all functionality
-    if (drawingMode === 'clear') {
+    if (drawingMode === "clear") {
       setDrawingMode(null);
       return;
     }
@@ -660,59 +713,59 @@ const DrawingTools = () => {
     // Initialize appropriate drawing tool based on mode
     let drawingTool;
     switch (drawingMode) {
-      case 'point':
+      case "point":
         drawingTool = new L.Draw.Marker(map, {
           showLength: false,
           showRadius: false,
-          showArea: false
+          showArea: false,
         });
         break;
-      case 'line':
+      case "line":
         drawingTool = new L.Draw.Polyline(map, {
           shapeOptions: {
-            color: '#FF9100',
-            weight: 5
-          },
-          showLength: false,
-          showRadius: false,
-          showArea: false
-        });
-        break;
-      case 'polygon':
-        drawingTool = new L.Draw.Polygon(map, {
-          shapeOptions: {
-            color: '#E52020',
-            fillColor: '#FB4141',
-            fillOpacity: 0.5
+            color: "#FF9100",
+            weight: 5,
           },
           showLength: false,
           showRadius: false,
           showArea: false,
-          allowIntersection: false
         });
         break;
-      case 'rectangle':
+      case "polygon":
+        drawingTool = new L.Draw.Polygon(map, {
+          shapeOptions: {
+            color: "#E52020",
+            fillColor: "#FB4141",
+            fillOpacity: 0.5,
+          },
+          showLength: false,
+          showRadius: false,
+          showArea: false,
+          allowIntersection: false,
+        });
+        break;
+      case "rectangle":
         drawingTool = new L.Draw.Rectangle(map, {
           shapeOptions: {
-            color: '#06D001',
-            fillColor: '#06D001',
-            fillOpacity: 0.5
+            color: "#06D001",
+            fillColor: "#06D001",
+            fillOpacity: 0.5,
           },
           showLength: false,
           showRadius: false,
-          showArea: false
+          showArea: false,
         });
         break;
-      case 'circle':
+      case "circle":
         drawingTool = new L.Draw.Circle(map, {
           shapeOptions: {
-            color: '#FFEB00',
-            fillColor: '#FFEB00',
-            fillOpacity: 0.5
+            color: "#FFEB00",
+            fillColor: "#FFEB00",
+            fillOpacity: 0.5,
           },
           showLength: false,
           showRadius: false,
-          showArea: false
+          showArea: false,
         });
         break;
       default:
@@ -735,45 +788,49 @@ const DrawingTools = () => {
     // Add event listener for created items
     const handleDrawCreated = async (event) => {
       const layer = event.layer;
-      
-      if (event.layerType === 'marker') {
+
+      if (event.layerType === "marker") {
         const latlng = layer.getLatLng();
         const locationName = await getLocationName(latlng.lat, latlng.lng);
         layer.locationName = locationName;
 
-        layer.on('click', function(e) {
+        layer.on("click", function (e) {
           const popup = L.popup()
             .setLatLng(e.latlng)
             .setContent(createPointPopup(locationName, latlng.lat, latlng.lng));
-          
+
           layer.bindPopup(popup);
           layer.openPopup();
-          
+
           setupPopupButtons(layer);
         });
-      } else if (event.layerType === 'polyline') {
+      } else if (event.layerType === "polyline") {
         const latlngs = layer.getLatLngs();
         let totalDistance = 0;
         const segmentDistances = [];
-        
+
         for (let i = 0; i < latlngs.length - 1; i++) {
           const distance = map.distance(latlngs[i], latlngs[i + 1]);
           segmentDistances.push(distance);
           totalDistance += distance;
         }
 
-        layer.on('click', function(e) {
-          let selectedUnit = 'km';
-          
+        layer.on("click", function (e) {
+          let selectedUnit = "km";
+
           const updatePopup = () => {
-            const content = createDistancePopup(segmentDistances, totalDistance, selectedUnit);
+            const content = createDistancePopup(
+              segmentDistances,
+              totalDistance,
+              selectedUnit
+            );
             layer.setPopupContent(content);
             setupPopupButtons(layer);
-            
+
             setTimeout(() => {
-              const selector = document.getElementById('unitSelector');
+              const selector = document.getElementById("unitSelector");
               if (selector) {
-                selector.addEventListener('change', (event) => {
+                selector.addEventListener("change", (event) => {
                   selectedUnit = event.target.value;
                   updatePopup();
                 });
@@ -783,39 +840,44 @@ const DrawingTools = () => {
 
           const popup = L.popup()
             .setLatLng(e.latlng)
-            .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
-          
+            .setContent(
+              createDistancePopup(segmentDistances, totalDistance, selectedUnit)
+            );
+
           layer.bindPopup(popup);
           layer.openPopup();
-          
+
           setupPopupButtons(layer);
-          
+
           setTimeout(() => {
-            const selector = document.getElementById('unitSelector');
+            const selector = document.getElementById("unitSelector");
             if (selector) {
-              selector.addEventListener('change', (event) => {
+              selector.addEventListener("change", (event) => {
                 selectedUnit = event.target.value;
                 updatePopup();
               });
             }
           }, 0);
         });
-      } else if (event.layerType === 'polygon' || event.layerType === 'rectangle') {
+      } else if (
+        event.layerType === "polygon" ||
+        event.layerType === "rectangle"
+      ) {
         // Calculate area for polygons and rectangles
         const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
 
-        layer.on('click', function(e) {
-          let selectedUnit = 'sqm';
-          
+        layer.on("click", function (e) {
+          let selectedUnit = "sqm";
+
           const updatePopup = () => {
             const content = createAreaPopup(area, selectedUnit);
             layer.setPopupContent(content);
             setupPopupButtons(layer);
-            
+
             setTimeout(() => {
-              const selector = document.getElementById('areaUnitSelector');
+              const selector = document.getElementById("areaUnitSelector");
               if (selector) {
-                selector.addEventListener('change', (event) => {
+                selector.addEventListener("change", (event) => {
                   selectedUnit = event.target.value;
                   updatePopup();
                 });
@@ -826,50 +888,56 @@ const DrawingTools = () => {
           const popup = L.popup()
             .setLatLng(e.latlng)
             .setContent(createAreaPopup(area, selectedUnit));
-          
+
           layer.bindPopup(popup);
           layer.openPopup();
-          
+
           setupPopupButtons(layer);
-          
+
           setTimeout(() => {
-            const selector = document.getElementById('areaUnitSelector');
+            const selector = document.getElementById("areaUnitSelector");
             if (selector) {
-              selector.addEventListener('change', (event) => {
+              selector.addEventListener("change", (event) => {
                 selectedUnit = event.target.value;
                 updatePopup();
               });
             }
           }, 0);
         });
-      } else if (event.layerType === 'circle') {
+      } else if (event.layerType === "circle") {
         // Calculate area for circles (πr²)
         const radius = layer.getRadius(); // radius in meters
         const area = Math.PI * radius * radius;
-        
-        layer.on('click', function(e) {
-          let selectedUnit = 'sqm';
-          let selectedRadiusUnit = 'm';
-          
+
+        layer.on("click", function (e) {
+          let selectedUnit = "sqm";
+          let selectedRadiusUnit = "m";
+
           const updatePopup = () => {
-            const content = createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit);
+            const content = createCirclePopup(
+              radius,
+              area,
+              selectedUnit,
+              selectedRadiusUnit
+            );
             layer.setPopupContent(content);
             setupPopupButtons(layer);
-            
+
             setTimeout(() => {
               // Area unit selector
-              const areaSelector = document.getElementById('areaUnitSelector');
+              const areaSelector = document.getElementById("areaUnitSelector");
               if (areaSelector) {
-                areaSelector.addEventListener('change', (event) => {
+                areaSelector.addEventListener("change", (event) => {
                   selectedUnit = event.target.value;
                   updatePopup();
                 });
               }
 
               // Radius unit selector
-              const radiusSelector = document.getElementById('radiusUnitSelector');
+              const radiusSelector =
+                document.getElementById("radiusUnitSelector");
               if (radiusSelector) {
-                radiusSelector.addEventListener('change', (event) => {
+                radiusSelector.addEventListener("change", (event) => {
                   selectedRadiusUnit = event.target.value;
                   updatePopup();
                 });
@@ -879,27 +947,30 @@ const DrawingTools = () => {
 
           const popup = L.popup()
             .setLatLng(e.latlng)
-            .setContent(createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit));
-          
+            .setContent(
+              createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit)
+            );
+
           layer.bindPopup(popup);
           layer.openPopup();
-          
+
           setupPopupButtons(layer);
-          
+
           setTimeout(() => {
             // Area unit selector
-            const areaSelector = document.getElementById('areaUnitSelector');
+            const areaSelector = document.getElementById("areaUnitSelector");
             if (areaSelector) {
-              areaSelector.addEventListener('change', (event) => {
+              areaSelector.addEventListener("change", (event) => {
                 selectedUnit = event.target.value;
                 updatePopup();
               });
             }
 
             // Radius unit selector
-            const radiusSelector = document.getElementById('radiusUnitSelector');
+            const radiusSelector =
+              document.getElementById("radiusUnitSelector");
             if (radiusSelector) {
-              radiusSelector.addEventListener('change', (event) => {
+              radiusSelector.addEventListener("change", (event) => {
                 selectedRadiusUnit = event.target.value;
                 updatePopup();
               });
@@ -916,87 +987,93 @@ const DrawingTools = () => {
     map.on(L.Draw.Event.CREATED, handleDrawCreated);
 
     // Restore previously drawn items
-    const savedItems = localStorage.getItem('drawnItems');
+    const savedItems = localStorage.getItem("drawnItems");
     if (savedItems) {
       try {
         const items = JSON.parse(savedItems);
-        items.forEach(item => {
+        items.forEach((item) => {
           let layer = null;
           switch (item.type) {
-            case 'line':
+            case "line":
               layer = L.polyline(item.latlngs, {
-                color: item.options?.color || '#FF9100',
-                weight: item.options?.weight || 5
+                color: item.options?.color || "#FF9100",
+                weight: item.options?.weight || 5,
               });
-              
+
               // Add distance calculation for lines
               const latlngs = layer.getLatLngs();
               let totalDistance = 0;
               const segmentDistances = [];
-              
+
               for (let i = 0; i < latlngs.length - 1; i++) {
                 const distance = map.distance(latlngs[i], latlngs[i + 1]);
                 segmentDistances.push(distance);
                 totalDistance += distance;
               }
 
-              layer.on('click', function(e) {
-                let selectedUnit = 'km';
+              layer.on("click", function (e) {
+                let selectedUnit = "km";
                 const popup = L.popup()
                   .setLatLng(e.latlng)
-                  .setContent(createDistancePopup(segmentDistances, totalDistance, selectedUnit));
-                
+                  .setContent(
+                    createDistancePopup(
+                      segmentDistances,
+                      totalDistance,
+                      selectedUnit
+                    )
+                  );
+
                 layer.bindPopup(popup);
                 layer.openPopup();
-                
+
                 setupPopupButtons(layer);
               });
               break;
-            case 'point':
+            case "point":
               layer = L.marker([item.lat, item.lng]);
               if (item.locationName) {
                 layer.locationName = item.locationName;
-                layer.on('click', function(e) {
+                layer.on("click", function (e) {
                   const popup = L.popup()
                     .setLatLng(e.latlng)
-                    .setContent(createPointPopup(item.locationName, item.lat, item.lng));
-                  
+                    .setContent(
+                      createPointPopup(item.locationName, item.lat, item.lng)
+                    );
+
                   layer.bindPopup(popup);
                   layer.openPopup();
-                  
+
                   setupPopupButtons(layer);
                 });
               }
               break;
-            case 'polygon':
+            case "polygon":
               layer = L.polygon(item.latlngs, {
-                color: item.options?.color || '#E52020',
-                fillColor: item.options?.fillColor || '#FB4141',
-                fillOpacity: item.options?.fillOpacity || 0.5
+                color: item.options?.color || "#E52020",
+                fillColor: item.options?.fillColor || "#FB4141",
+                fillOpacity: item.options?.fillOpacity || 0.5,
               });
-              
-              // Add area calculation
-              const area = L.GeometryUtil.geodesicArea(
-                item.latlngs[0]
-              );
 
-              layer.on('click', function(e) {
-                let selectedUnit = 'sqm';
+              // Add area calculation
+              const area = L.GeometryUtil.geodesicArea(item.latlngs[0]);
+
+              layer.on("click", function (e) {
+                let selectedUnit = "sqm";
                 const popup = L.popup()
                   .setLatLng(e.latlng)
                   .setContent(createAreaPopup(area, selectedUnit));
-                
+
                 layer.bindPopup(popup);
                 layer.openPopup();
-                
+
                 setupPopupButtons(layer);
               });
               break;
-            case 'rectangle':
+            case "rectangle":
               layer = L.rectangle(item.bounds, {
-                color: item.options?.color || '#06D001',
-                fillColor: item.options?.fillColor || '#06D001',
-                fillOpacity: item.options?.fillOpacity || 0.5
+                color: item.options?.color || "#06D001",
+                fillColor: item.options?.fillColor || "#06D001",
+                fillOpacity: item.options?.fillOpacity || 0.5,
               });
 
               // Add area calculation
@@ -1004,55 +1081,62 @@ const DrawingTools = () => {
                 item.bounds._northEast,
                 [item.bounds._northEast.lat, item.bounds._southWest.lng],
                 item.bounds._southWest,
-                [item.bounds._southWest.lat, item.bounds._northEast.lng]
+                [item.bounds._southWest.lat, item.bounds._northEast.lng],
               ]);
 
-              layer.on('click', function(e) {
-                let selectedUnit = 'sqm';
+              layer.on("click", function (e) {
+                let selectedUnit = "sqm";
                 const popup = L.popup()
                   .setLatLng(e.latlng)
                   .setContent(createAreaPopup(rectangleArea, selectedUnit));
-                
+
                 layer.bindPopup(popup);
                 layer.openPopup();
-                
+
                 setupPopupButtons(layer);
               });
               break;
-            case 'circle':
+            case "circle":
               layer = L.circle(item.center, {
                 radius: item.radius,
-                color: item.options?.color || '#FFEB00',
-                fillColor: item.options?.fillColor || '#FFEB00',
-                fillOpacity: item.options?.fillOpacity || 0.5
+                color: item.options?.color || "#FFEB00",
+                fillColor: item.options?.fillColor || "#FFEB00",
+                fillOpacity: item.options?.fillOpacity || 0.5,
               });
 
               // Calculate area for circles (πr²)
               const circleArea = Math.PI * item.radius * item.radius;
               const radius = item.radius;
 
-              layer.on('click', function(e) {
-                let selectedUnit = 'sqm';
-                let selectedRadiusUnit = 'm';
-                
+              layer.on("click", function (e) {
+                let selectedUnit = "sqm";
+                let selectedRadiusUnit = "m";
+
                 const updatePopup = () => {
-                  const content = createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit);
+                  const content = createCirclePopup(
+                    radius,
+                    circleArea,
+                    selectedUnit,
+                    selectedRadiusUnit
+                  );
                   layer.setPopupContent(content);
-                  
+
                   setTimeout(() => {
                     // Area unit selector
-                    const areaSelector = document.getElementById('areaUnitSelector');
+                    const areaSelector =
+                      document.getElementById("areaUnitSelector");
                     if (areaSelector) {
-                      areaSelector.addEventListener('change', (event) => {
+                      areaSelector.addEventListener("change", (event) => {
                         selectedUnit = event.target.value;
                         updatePopup();
                       });
                     }
 
                     // Radius unit selector
-                    const radiusSelector = document.getElementById('radiusUnitSelector');
+                    const radiusSelector =
+                      document.getElementById("radiusUnitSelector");
                     if (radiusSelector) {
-                      radiusSelector.addEventListener('change', (event) => {
+                      radiusSelector.addEventListener("change", (event) => {
                         selectedRadiusUnit = event.target.value;
                         updatePopup();
                       });
@@ -1062,25 +1146,34 @@ const DrawingTools = () => {
 
                 const popup = L.popup()
                   .setLatLng(e.latlng)
-                  .setContent(createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit));
-                
+                  .setContent(
+                    createCirclePopup(
+                      radius,
+                      circleArea,
+                      selectedUnit,
+                      selectedRadiusUnit
+                    )
+                  );
+
                 layer.bindPopup(popup);
                 layer.openPopup();
-                
+
                 setTimeout(() => {
                   // Area unit selector
-                  const areaSelector = document.getElementById('areaUnitSelector');
+                  const areaSelector =
+                    document.getElementById("areaUnitSelector");
                   if (areaSelector) {
-                    areaSelector.addEventListener('change', (event) => {
+                    areaSelector.addEventListener("change", (event) => {
                       selectedUnit = event.target.value;
                       updatePopup();
                     });
                   }
 
                   // Radius unit selector
-                  const radiusSelector = document.getElementById('radiusUnitSelector');
+                  const radiusSelector =
+                    document.getElementById("radiusUnitSelector");
                   if (radiusSelector) {
-                    radiusSelector.addEventListener('change', (event) => {
+                    radiusSelector.addEventListener("change", (event) => {
                       selectedRadiusUnit = event.target.value;
                       updatePopup();
                     });
@@ -1089,13 +1182,13 @@ const DrawingTools = () => {
               });
               break;
           }
-          
+
           if (layer) {
             drawnItemsRef.current.addLayer(layer);
           }
         });
       } catch (error) {
-        console.error('Error restoring drawn items:', error);
+        console.error("Error restoring drawn items:", error);
       }
     }
 
@@ -1132,9 +1225,9 @@ const DrawingTools = () => {
   // Helper function to setup delete button event listener
   const setupDeleteButton = (layer) => {
     setTimeout(() => {
-      const deleteBtn = document.getElementById('deleteShape');
+      const deleteBtn = document.getElementById("deleteShape");
       if (deleteBtn) {
-        deleteBtn.addEventListener('click', () => {
+        deleteBtn.addEventListener("click", () => {
           drawnItemsRef.current.removeLayer(layer);
           saveDrawnItems(drawnItemsRef.current);
           map.closePopup();
@@ -1146,38 +1239,53 @@ const DrawingTools = () => {
   // Function to convert distance to selected unit
   const convertDistance = (meters, unit) => {
     switch (unit) {
-      case 'km':
-        return (meters / 1000).toFixed(2) + ' km';
-      case 'm':
-        return Math.round(meters) + ' m';
-      case 'mi':
-        return (meters / 1609.344).toFixed(2) + ' mi';
+      case "km":
+        return (meters / 1000).toFixed(2) + " km";
+      case "m":
+        return Math.round(meters) + " m";
+      case "mi":
+        return (meters / 1609.344).toFixed(2) + " mi";
       default:
-        return (meters / 1000).toFixed(2) + ' km';
+        return (meters / 1000).toFixed(2) + " km";
     }
   };
 
   // Function to create popup content with unit selector
-  const createDistancePopup = (segmentDistances, totalDistance, selectedUnit) => {
-    let content = '<div style="text-align: left; min-width: 200px; color: #213555;">';
-    content += '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
-    
+  const createDistancePopup = (
+    segmentDistances,
+    totalDistance,
+    selectedUnit
+  ) => {
+    let content =
+      '<div style="text-align: left; min-width: 200px; color: #213555;">';
+    content +=
+      '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
+
     // Add unit selector
     content += `
-      <div style="text-align: center; margin-bottom: 8px;">
+      <div style="text-align: center; margin-bottom: 15px;">
         <select id="unitSelector" style="padding: 2px; border: 1px solid #ccc; border-radius: 4px;">
-          <option value="km" ${selectedUnit === 'km' ? 'selected' : ''}>Kilometers</option>
-          <option value="m" ${selectedUnit === 'm' ? 'selected' : ''}>Meters</option>
-          <option value="mi" ${selectedUnit === 'mi' ? 'selected' : ''}>Miles</option>
+          <option value="km" ${
+            selectedUnit === "km" ? "selected" : ""
+          }>Kilometers</option>
+          <option value="m" ${
+            selectedUnit === "m" ? "selected" : ""
+          }>Meters</option>
+          <option value="mi" ${
+            selectedUnit === "mi" ? "selected" : ""
+          }>Miles</option>
         </select>
       </div>
     `;
-    
+
     // Add each segment's distance
     segmentDistances.forEach((distance, index) => {
       content += `
-        <div style="margin: 4px 0;">
-          <strong>Segment ${index + 1}:</strong> ${convertDistance(distance, selectedUnit)}
+        <div class="flex justify-center mb-1">
+          <strong>Segment ${index + 1}:</strong> ${convertDistance(
+        distance,
+        selectedUnit
+      )}
         </div>
       `;
     });
@@ -1185,72 +1293,82 @@ const DrawingTools = () => {
     // Add total distance at the bottom
     content += `
       <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; text-align: center;">
-        <strong>Total Distance:</strong> ${convertDistance(totalDistance, selectedUnit)}
+        <strong>Total Distance:</strong> ${convertDistance(
+          totalDistance,
+          selectedUnit
+        )}
       </div>
     </div>
     `;
     content += `
-      <div class="popup-buttons mt-3 flex gap-2">
-        <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
-          </svg>
-          Save
-        </button>
-        <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-          </svg>
-          Delete
-        </button>
+      <div class="popup-buttons mt-3 gap-2">
+        <div class="flex justify-center mt-2 gap-10">
+          <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
+            Save
+          </button>
+          <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
+            Delete
+          </button>
+        </div>
       </div>
     `;
     return content;
   };
 
   // Function to create area popup content
-  const createAreaPopup = (area, selectedUnit = 'sqm') => {
+  const createAreaPopup = (area, selectedUnit = "sqm") => {
     const sqMeters = area;
     const hectares = area / 10000;
     const sqKilometers = area / 1000000;
 
     return `
       <div class="popup-content">
-        <h3 class="text-lg font-semibold mb-2">Area Measurement</h3>
+        <h3 class="text-center text-lg font-semibold mb-4">Area Measurement</h3>
         <div>
           <div style="display: flex; gap: 8px; align-items: center;">
             <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="sqm" ${selectedUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
-              <option value="ha" ${selectedUnit === 'ha' ? 'selected' : ''}>Hectares</option>
-              <option value="sqkm" ${selectedUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+              <option value="sqm" ${
+                selectedUnit === "sqm" ? "selected" : ""
+              }>Square Meters</option>
+              <option value="ha" ${
+                selectedUnit === "ha" ? "selected" : ""
+              }>Hectares</option>
+              <option value="sqkm" ${
+                selectedUnit === "sqkm" ? "selected" : ""
+              }>Square Kilometers</option>
             </select>
             <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${selectedUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
-                selectedUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
-                sqKilometers.toFixed(4) + ' km²'}
+              ${
+                selectedUnit === "sqm"
+                  ? sqMeters.toFixed(2) + " m²"
+                  : selectedUnit === "ha"
+                  ? hectares.toFixed(2) + " ha"
+                  : sqKilometers.toFixed(4) + " km²"
+              }
             </div>
           </div>
         </div>
-        <div class="popup-buttons mt-3 flex gap-2">
-          <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
-            </svg>
-            Save
-          </button>
-          <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-            </svg>
-            Delete
-          </button>
+        <div class="popup-buttons mt-4 gap-2">
+          <div class="flex justify-center mt-2 gap-10">
+            <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
+              Save
+            </button>
+            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
+              Delete
+            </button>
+          </div>
         </div>
       </div>
     `;
   };
 
   // Function to create circle popup content with both radius and area
-  const createCirclePopup = (radius, area, selectedAreaUnit, selectedRadiusUnit) => {
+  const createCirclePopup = (
+    radius,
+    area,
+    selectedAreaUnit,
+    selectedRadiusUnit
+  ) => {
     const sqMeters = area;
     const hectares = area / 10000;
     const sqKilometers = area / 1000000;
@@ -1261,18 +1379,26 @@ const DrawingTools = () => {
 
     return `
       <div class="popup-content">
-        <h3 class="text-lg font-semibold mb-2">Circle Measurements</h3>
+        <h3 class="text-center text-lg font-semibold mb-4">Circle Measurements</h3>
         
         <!-- Radius Section -->
         <div style="margin-bottom: 16px;">
           <div style="font-weight: 600; margin-bottom: 4px;">Radius:</div>
           <div style="display: flex; gap: 8px; align-items: center;">
             <select id="radiusUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="m" ${selectedRadiusUnit === 'm' ? 'selected' : ''}>Meters</option>
-              <option value="km" ${selectedRadiusUnit === 'km' ? 'selected' : ''}>Kilometers</option>
+              <option value="m" ${
+                selectedRadiusUnit === "m" ? "selected" : ""
+              }>Meters</option>
+              <option value="km" ${
+                selectedRadiusUnit === "km" ? "selected" : ""
+              }>Kilometers</option>
             </select>
             <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${selectedRadiusUnit === 'm' ? meters.toFixed(2) + ' m' : kilometers.toFixed(4) + ' km'}
+              ${
+                selectedRadiusUnit === "m"
+                  ? meters.toFixed(2) + " m"
+                  : kilometers.toFixed(4) + " km"
+              }
             </div>
           </div>
         </div>
@@ -1282,30 +1408,36 @@ const DrawingTools = () => {
           <div style="font-weight: 600; margin-bottom: 4px;">Area:</div>
           <div style="display: flex; gap: 8px; align-items: center;">
             <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="sqm" ${selectedAreaUnit === 'sqm' ? 'selected' : ''}>Square Meters</option>
-              <option value="ha" ${selectedAreaUnit === 'ha' ? 'selected' : ''}>Hectares</option>
-              <option value="sqkm" ${selectedAreaUnit === 'sqkm' ? 'selected' : ''}>Square Kilometers</option>
+              <option value="sqm" ${
+                selectedAreaUnit === "sqm" ? "selected" : ""
+              }>Square Meters</option>
+              <option value="ha" ${
+                selectedAreaUnit === "ha" ? "selected" : ""
+              }>Hectares</option>
+              <option value="sqkm" ${
+                selectedAreaUnit === "sqkm" ? "selected" : ""
+              }>Square Kilometers</option>
             </select>
             <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${selectedAreaUnit === 'sqm' ? sqMeters.toFixed(2) + ' m²' : 
-                selectedAreaUnit === 'ha' ? hectares.toFixed(2) + ' ha' : 
-                sqKilometers.toFixed(4) + ' km²'}
+              ${
+                selectedAreaUnit === "sqm"
+                  ? sqMeters.toFixed(2) + " m²"
+                  : selectedAreaUnit === "ha"
+                  ? hectares.toFixed(2) + " ha"
+                  : sqKilometers.toFixed(4) + " km²"
+              }
             </div>
           </div>
         </div>
-        <div class="popup-buttons mt-3 flex gap-2">
-          <button class="save-button flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
-            </svg>
-            Save
-          </button>
-          <button class="delete-button flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-            </svg>
-            Delete
-          </button>
+        <div class="popup-buttons mt-6 gap-10">
+          <div class="flex justify-center gap-10">
+            <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
+              Save
+            </button>
+            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
+              Delete
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -1315,14 +1447,20 @@ const DrawingTools = () => {
   const createPointPopup = (locationName, lat, lng) => {
     return `
       <div class="popup-content">
-        <h3>${locationName}</h3>
-        <p>Latitude: ${lat.toFixed(6)}</p>
-        <p>Longitude: ${lng.toFixed(6)}</p>
-        <div class="popup-buttons">
-          <button class="save-button" style="background-color: #4CAF50; color: white; margin-right: 8px; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
+        <h3 class="text-[15px] text-justify text-[#1a2a44] font-bold">${locationName}</h3>
+        <div class="flex justify-center gap-4">
+          <p class="text-sm italic text-[#213555]"><span class="font-semibold">Latitude:</span> ${lat.toFixed(
+            6
+          )}</p>
+          <p class="text-sm italic text-[#213555]"><span class="font-semibold">Longitude:</span> ${lng.toFixed(
+            6
+          )}</p>
+        </div>
+        <div class="flex justify-center gap-10">
+          <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
             Save
           </button>
-          <button class="delete-button" style="background-color: #f44336; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
+          <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
             Delete
           </button>
         </div>
@@ -1339,11 +1477,11 @@ const DrawingTools = () => {
       const container = popup.getElement();
       if (!container) return;
 
-      const saveButton = container.querySelector('.save-button');
-      const deleteButton = container.querySelector('.delete-button');
+      const saveButton = container.querySelector(".save-button");
+      const deleteButton = container.querySelector(".delete-button");
 
       if (saveButton) {
-        saveButton.addEventListener('click', () => {
+        saveButton.addEventListener("click", () => {
           // Save the current layer to localStorage
           const featureGroup = drawnItemsRef.current;
           if (featureGroup) {
@@ -1354,7 +1492,7 @@ const DrawingTools = () => {
       }
 
       if (deleteButton) {
-        deleteButton.addEventListener('click', () => {
+        deleteButton.addEventListener("click", () => {
           const featureGroup = drawnItemsRef.current;
           if (featureGroup) {
             featureGroup.removeLayer(layer);
@@ -1374,36 +1512,46 @@ const DrawingTools = () => {
     <div className="drawing-tools-container p-1 mx-3">
       <div className="flex flex-row gap-1">
         <button
-          onClick={() => handleToolClick('point')}
-          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'point' ? 'bg-gray-200' : ''}`}
+          onClick={() => handleToolClick("point")}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${
+            drawingMode === "point" ? "bg-gray-200" : ""
+          }`}
           title="Draw Point"
         >
           <IoLocationSharp />
         </button>
         <button
-          onClick={() => handleToolClick('line')}
-          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'line' ? 'bg-gray-200' : ''}`}
+          onClick={() => handleToolClick("line")}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${
+            drawingMode === "line" ? "bg-gray-200" : ""
+          }`}
           title="Draw Line"
         >
           <TbLine />
         </button>
         <button
-          onClick={() => handleToolClick('polygon')}
-          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'polygon' ? 'bg-gray-200' : ''}`}
+          onClick={() => handleToolClick("polygon")}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${
+            drawingMode === "polygon" ? "bg-gray-200" : ""
+          }`}
           title="Draw Polygon"
         >
           <TbPolygon />
         </button>
         <button
-          onClick={() => handleToolClick('rectangle')}
-          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'rectangle' ? 'bg-gray-200' : ''}`}
+          onClick={() => handleToolClick("rectangle")}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${
+            drawingMode === "rectangle" ? "bg-gray-200" : ""
+          }`}
           title="Draw Rectangle"
         >
           <IoSquareOutline />
         </button>
         <button
-          onClick={() => handleToolClick('circle')}
-          className={`p-2 rounded-lg hover:bg-gray-100 ${drawingMode === 'circle' ? 'bg-gray-200' : ''}`}
+          onClick={() => handleToolClick("circle")}
+          className={`p-2 rounded-lg hover:bg-gray-100 ${
+            drawingMode === "circle" ? "bg-gray-200" : ""
+          }`}
           title="Draw Circle"
         >
           <IoEllipseOutline />
