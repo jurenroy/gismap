@@ -50,6 +50,18 @@ const HamburgerMenu = () => {
   // Hook to navigate programmatically
   const navigate = useNavigate();
 
+  // Add click outside listener to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!event.target.closest('.clear-dropdown-container')) {
+        setShowClearDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // Effect to load user data from localStorage on mount
   useEffect(() => {
     // Try to get user data from localStorage first
@@ -140,6 +152,8 @@ const HamburgerMenu = () => {
     // Dispatch the clearDrawingType event
     const event = new CustomEvent('clearDrawingType', { detail: type });
     document.dispatchEvent(event);
+    // Close the dropdown after selection
+    setShowClearDropdown(false);
   };
 
   /**
@@ -191,7 +205,7 @@ const HamburgerMenu = () => {
           </div>
         </div>
 
-    {/* Tools section */}
+        {/* Tools section */}
         <div className="mb-8">
           {/* Tools header */}
           <div className="text-base font-semibold text-[#213555] mb-4 uppercase">Tools</div>
@@ -247,11 +261,11 @@ const HamburgerMenu = () => {
               <IoEllipseOutline className="text-xl" />
               Draw Circular Polygon
             </button>
-            <div className="relative">
+            <div className="relative clear-dropdown-container">
               {/* Clear drawings button */}
               <button 
+                className={`flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left ${showClearDropdown ? 'active' : ''}`}
                 onClick={toggleClearDropdown}
-                className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left"
               >
                 <IoTrashOutline className="text-xl" />
                 Clear All Drawings
@@ -259,7 +273,7 @@ const HamburgerMenu = () => {
               </button>
               {/* Clear drawings dropdown */}
               {showClearDropdown && (
-                <div className="absolute left-0 w-full bg-white rounded-lg shadow-lg mt-1 py-1 z-50">
+                <div className="absolute left-0 w-full bg-white rounded-lg shadow-lg mt-1 py-1 z-50 clear-dropdown">
                   {/* Clear points button */}
                   <button
                     onClick={() => handleClearDrawing('point')}

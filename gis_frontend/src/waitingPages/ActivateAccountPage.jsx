@@ -6,52 +6,78 @@ import { useNavigate, useParams } from "react-router-dom";
 import api from "../api";
 
 export default function ActivateAccountPage() {
-  // Extract uid and token from the URL parameters
   const { uid, token } = useParams();
-  // Hook for navigation
   const navigate = useNavigate();
-  // State to store any activation error messages
+  const [status, setStatus] = useState('loading'); // 'loading', 'success', 'error'
   const [error, setError] = useState(null);
-  // State to track loading status
-  const [loading, setLoading] = useState(true);
-  // State to track if activation was successful
-  const [success, setSuccess] = useState(false);
 
-  // Effect to activate the account when component mounts
   useEffect(() => {
+    let isSubscribed = true; // For cleanup
+
     const activateAccount = async () => {
+      if (!uid || !token) {
+        setStatus('error');
+        setError('Invalid activation link');
+        return;
+      }
+
       try {
-        // Send activation request to the server
-        await api.post("/auth/users/activation/", {
-          uid,
-          token,
-        });
-        console.log("Account activated successfully");
-        setSuccess(true);
-        setLoading(false);
-        // Redirect to login page after successful activation
-        setTimeout(() => {
-          navigate("/user/login");
-        }, 2000);
+        // First attempt
+        try {
+          await api.post("/auth/users/activation/", { uid, token });
+          if (isSubscribed) {
+            setStatus('success');
+            setTimeout(() => navigate("/user/login"), 2000);
+          }
+          return;
+        } catch (firstError) {
+          // If first attempt fails with 403, try one more time
+          if (firstError.response?.status === 403) {
+            // Small delay before second attempt
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            try {
+              await api.post("/auth/users/activation/", { uid, token });
+              if (isSubscribed) {
+                setStatus('success');
+                setTimeout(() => navigate("/user/login"), 2000);
+              }
+              return;
+            } catch (secondError) {
+              // If both attempts fail, throw the second error
+              throw secondError;
+            }
+          } else {
+            // If error is not 403, throw the first error
+            throw firstError;
+          }
+        }
       } catch (error) {
-        console.error("Activation failed:", error.response?.data);
-        setError(error.response?.data?.detail || "Activation failed. Please try again.");
-        setLoading(false);
-        // If token is stale, redirect to activation pending page
+        if (!isSubscribed) return;
+        
+        console.error("Activation failed:", error);
+        setStatus('error');
+        setError(
+          error.response?.data?.detail || 
+          error.response?.data?.message || 
+          "Account activation failed. Please try again or contact support."
+        );
+
         if (error.response?.data?.detail?.includes("Stale token")) {
-          setTimeout(() => {
-            navigate("/activation-pending");
-          }, 3000);
+          setTimeout(() => navigate("/activation-pending"), 3000);
         }
       }
     };
 
-    if (uid && token) {
-      activateAccount();
-    }
+    activateAccount();
+
+    // Cleanup function to prevent state updates after unmount
+    return () => {
+      isSubscribed = false;
+    };
   }, [uid, token, navigate]);
 
-  if (loading) {
+  if (status === 'loading') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
@@ -62,7 +88,7 @@ export default function ActivateAccountPage() {
     );
   }
 
-  if (success) {
+  if (status === 'success') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
@@ -73,13 +99,13 @@ export default function ActivateAccountPage() {
     );
   }
 
-  if (error) {
+  if (status === 'error') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
           <h2 className="text-lg font-semibold text-red-600 mb-4">Activation Failed</h2>
           <p className="text-gray-600 mb-4">{error}</p>
-          {error.includes("Stale token") && (
+          {error?.includes("Stale token") && (
             <p className="text-gray-600">
               Redirecting you to request a new activation email...
             </p>
