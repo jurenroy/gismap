@@ -17,3 +17,4 @@ django-geojson
 djangorestframework-gis
 # gdal==3.10.2
 shapely
+requests==2.31.0
