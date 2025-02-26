@@ -35,11 +35,8 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",  # Keep this as default for security
+        "rest_framework.permissions.AllowAny",  # Changed to AllowAny as default
     ],
-    'DEFAULT_AUTHENTICATION_POLICIES': {
-        'ACTIVATION_NO_AUTH': True
-    }
 }
 
 SIMPLE_JWT = {
@@ -126,6 +123,19 @@ DJOSER = {
     'HIDE_USERS': False,
 }
 
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corsheaders.middleware.CorsMiddleware'
+]
+
+ROOT_URLCONF = 'gis_backend.urls'
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -143,22 +153,6 @@ TEMPLATES = [
 ]
 
 AUTH_USER_MODEL = 'mgb_gis.User'
-
-MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'corsheaders.middleware.CorsMiddleware'
-]
-
-ROOT_URLCONF = 'gis_backend.urls'
-
-WSGI_APPLICATION = 'gis_backend.wsgi.application'
-
 
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
@@ -192,6 +186,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# CORS settings
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.1/topics/i18n/
@@ -204,7 +201,6 @@ USE_I18N = True
 
 USE_TZ = True
 
-
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
@@ -215,14 +211,11 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CORS_ALLOW_ALL_ORIGINS=True
-CORS_ALLOWS_CREDENTIALS=True
-
 # Email settings
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com',
-EMAIL_PORT = '587',
-EMAIL_USE_TLS = True,
-EMAIL_HOST_USER = 'gabbylacar7@gmail.com',
-EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx',
-DEFAULT_FROM_EMAIL = 'Gis Backend <gabbylacar7@gmail.com>'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'gabbylacar7@gmail.com'
+EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'
+DEFAULT_FROM_EMAIL = 'DENR - MGB X 10 <gabbylacar7@gmail.com>'
