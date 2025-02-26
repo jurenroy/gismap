@@ -91,9 +91,9 @@ class Document(models.Model):
     document = models.FileField(upload_to='documents/')
     area_assessment = models.ForeignKey(AreaAssessment, on_delete=models.CASCADE)
 
-class LandParcel(models.Model):
-    fid = models.AutoField(primary_key=True)
-    shape = models.PolygonField()  # Stores polygon geometry
+class PolygonModel(models.Model):
+    fid = models.AutoField(primary_key=True, unique=True)
+    geometry = models.PolygonField()  # Stores polygon geometry
     shape_length = models.FloatField()
     shape_area = models.FloatField()
     sitio = models.CharField(max_length=255, blank=True, null=True)
@@ -111,13 +111,13 @@ class LandParcel(models.Model):
         return f"{self.municipal}, {self.province} - {self.index_code}"
 
 
-class PolygonModel(models.Model):
-    polygon_id = models.CharField(max_length=100, unique=True)
-    barangay = models.CharField(max_length=255)
-    location = models.CharField(max_length=255)
-    shape_area = models.FloatField()
-    geometry = models.PolygonField()  # This must match `geo_field` in your serializer
+# class PolygonModel(models.Model):
+#     polygon_id = models.CharField(max_length=100, unique=True)
+#     barangay = models.CharField(max_length=255)
+#     location = models.CharField(max_length=255)
+#     shape_area = models.FloatField()
+#     geometry = models.PolygonField()  # This must match `geo_field` in your serializer
 
 
-    def __str__(self):
-        return f"{self.barangay} - {self.location}"
+#     def __str__(self):
+#         return f"{self.barangay} - {self.location}"

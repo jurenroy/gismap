@@ -24,8 +24,8 @@ class UserAdmin(DefaultUserAdmin):
     )
 
 class PolygonModelAdmin(GISModelAdmin):
-    list_display = ('polygon_id', 'barangay', 'location', 'shape_area')
-    search_fields = ('polygon_id', 'barangay', 'location')
+    list_display = ('fid', 'index_code', 'municipal', 'province', 'type', 'shape_area')
+    search_fields = ('index_code', 'municipal', 'province', 'type')
 
 admin.site.register(User, UserAdmin)
 admin.site.register(Proponent)
