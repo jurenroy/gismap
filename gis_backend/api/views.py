@@ -21,13 +21,11 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
-from decouple import config
 import requests
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework import generics
 from djoser.serializers import UserCreateSerializer
 from .serializers import CustomTokenObtainPairSerializer
-from decouple import config
 from djoser.views import UserViewSet
 
 from rest_framework.views import APIView
@@ -35,8 +33,8 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
 
 from django.contrib.gis.geos import GEOSGeometry
-from gis.models import PolygonModel
-from .serializers import PolygonSerializer
+from gis.models import Polygons
+from .serializers import PolygonsSerializer
 
 from rest_framework import viewsets
 
@@ -102,22 +100,13 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 return Response({'detail': 'Access denied. Superuser privileges required.'}, 
                               status=status.HTTP_403_FORBIDDEN)
 
-            # For regular user login, ensure it's not a superuser trying to use regular login
-            if not is_admin_login and user.is_superuser:
-                return Response({'detail': 'Please use the admin login page'}, 
-                              status=status.HTTP_403_FORBIDDEN)
-
-            # Proceed with token creation
+            # If all checks pass, proceed with token generation
             response = super().post(request, *args, **kwargs)
-            
-            # Add user role information to the response
-            response.data['is_superuser'] = user.is_superuser
-            response.data['is_staff'] = user.is_staff
-            
             return response
 
         except Exception as e:
-            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': str(e)}, 
+                          status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # CreateUserView using Djoser's UserCreateSerializer
@@ -185,8 +174,8 @@ def validate_superuser(request):
                        status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class PolygonViewSet(viewsets.ModelViewSet):
-    queryset = PolygonModel.objects.all()
-    serializer_class = PolygonSerializer
+    queryset = Polygons.objects.all()
+    serializer_class = PolygonsSerializer
     permission_classes = [AllowAny]  # Allow unauthenticated access
 
     def list(self, request):
@@ -206,7 +195,7 @@ class SavePolygonView(APIView):
         location = request.data["location"]
         shape_area = request.data["shape_area"]
 
-        polygon = PolygonModel.objects.create(
+        polygon = Polygons.objects.create(
             geometry=geom,  
             barangay=barangay,
             location=location,

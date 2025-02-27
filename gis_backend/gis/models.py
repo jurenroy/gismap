@@ -3,6 +3,8 @@ from django.contrib.gis.db import models
 from django.contrib.auth.models import AbstractUser
 import uuid
 import logging
+from django.core.validators import MinValueValidator, MaxValueValidator
+import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +93,7 @@ class Document(models.Model):
     document = models.FileField(upload_to='documents/')
     area_assessment = models.ForeignKey(AreaAssessment, on_delete=models.CASCADE)
 
-class PolygonModel(models.Model):
+class Polygons(models.Model):
     fid = models.AutoField(primary_key=True, unique=True)
     geometry = models.PolygonField()  # Stores polygon geometry
     shape_length = models.FloatField()
@@ -100,15 +102,23 @@ class PolygonModel(models.Model):
     barangay = models.CharField(max_length=255)
     municipal = models.CharField(max_length=255)
     assessed_by = models.CharField(max_length=255, blank=True, null=True)
-    index_code = models.CharField(max_length=50, unique=True)
+    index_code = models.CharField(max_length=50, default='DEFAULT_CODE')
     proponent = models.CharField(max_length=255, blank=True, null=True)
     province = models.CharField(max_length=255)
     type = models.CharField(max_length=100)
-    month = models.IntegerField()
-    year = models.IntegerField()
+
+    # Ensure month is between 1-12
+    month = models.IntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(12)]
+    )
+    
+    # Ensure year is reasonable (e.g., 1900 - Current Year)
+    year = models.IntegerField(
+        validators=[MinValueValidator(1900), MaxValueValidator(datetime.datetime.now().year)]
+    )
 
     def __str__(self):
-        return f"{self.municipal}, {self.province} - {self.index_code}"
+        return f"{self.municipal}, {self.province} - {self.index_code} ({self.month}/{self.year})"
 
 
 # class PolygonModel(models.Model):

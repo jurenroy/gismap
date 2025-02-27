@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import User, Proponent, Type, AreaAssessment, PolygonModel
+from .models import User, Proponent, Type, AreaAssessment, Polygons
 from django.contrib.auth.admin import UserAdmin as DefaultUserAdmin
 from django.contrib.gis.admin import GISModelAdmin
 
@@ -31,4 +31,4 @@ admin.site.register(User, UserAdmin)
 admin.site.register(Proponent)
 admin.site.register(Type)
 admin.site.register(AreaAssessment)
-admin.site.register(PolygonModel, PolygonModelAdmin)
+admin.site.register(Polygons, PolygonModelAdmin)

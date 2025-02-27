@@ -1,150 +1,114 @@
-import { Navigate, useLocation, Outlet } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import api from "../api";
 import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
 import { useState, useEffect } from "react";
 
-function AdminRoute() {
-  const [isAdmin, setIsAdmin] = useState(null);
+function AdminProtectedRoute({ children }) {
+  const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const location = useLocation();
 
-  useEffect(() => {
-    console.log("AdminRoute: Starting auth check...");
-    checkAuth();
-  }, [location.pathname]); // Re-check when route changes
-
-  const clearAuthData = () => {
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
-    localStorage.removeItem('userData');
-    localStorage.removeItem('admin_name');
-    localStorage.removeItem('adminData');
-  };
-
+  // Function to refresh the access token using the refresh token
   const refreshToken = async () => {
-    console.log("AdminRoute: Attempting token refresh...");
-    const refreshToken = localStorage.getItem(REFRESH_TOKEN);
-    if (!refreshToken) {
-      console.log("AdminRoute: No refresh token found");
-      clearAuthData();
-      setIsAdmin(false);
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      console.log("AdminRoute: Calling refresh token endpoint...");
-      const response = await api.post("/auth/jwt/refresh/", { refresh: refreshToken });
-      if (response.status === 200) {
-        console.log("AdminRoute: Token refresh successful");
-        localStorage.setItem(ACCESS_TOKEN, response.data.access);
-        await verifyAdminStatus(response.data.access);
-      } else {
-        console.log("AdminRoute: Token refresh failed with status:", response.status);
-        clearAuthData();
-        setIsAdmin(false);
-      }
-    } catch (error) {
-      console.error("AdminRoute: Token refresh failed:", error);
-      console.error("AdminRoute: Error response:", error.response?.data);
-      clearAuthData();
-      setIsAdmin(false);
-    }
-    setIsLoading(false);
-  };
+      const refreshToken = localStorage.getItem(REFRESH_TOKEN);
+      if (!refreshToken) throw new Error("No refresh token");
 
-  const verifyAdminStatus = async (token) => {
-    console.log("AdminRoute: Verifying admin status...");
-    try {
-      // First check the token claims
-      const decoded = jwtDecode(token);
-      console.log("AdminRoute: Token claims:", decoded);
-
-      if (!decoded?.is_superuser) {
-        console.log("AdminRoute: Token claims show user is not admin");
-        clearAuthData();
-        setIsAdmin(false);
-        return;
-      }
-
-      // Double check with backend
-      const userResponse = await api.post("/api/validate-superuser/", 
-        { username: decoded.username },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      console.log("AdminRoute: Superuser validation response:", userResponse.data);
-
-      if (!userResponse.data.is_superuser) {
-        console.log("AdminRoute: User is not a superuser");
-        clearAuthData();
-        setIsAdmin(false);
-        return;
-      }
-
-      console.log("AdminRoute: User verified as admin");
-      setIsAdmin(true);
-    } catch (error) {
-      console.error("AdminRoute: Admin verification failed:", error);
-      console.error("AdminRoute: Error response:", error.response?.data);
-      clearAuthData();
-      setIsAdmin(false);
-    }
-  };
-
-  const checkAuth = async () => {
-    console.log("AdminRoute: Checking auth...");
-    const token = localStorage.getItem(ACCESS_TOKEN);
-    if (!token) {
-      console.log("AdminRoute: No access token found");
-      clearAuthData();
-      setIsAdmin(false);
-      setIsLoading(false);
-      return;
-    }
-  
-    try {
-      const decoded = jwtDecode(token);
-      const tokenExpiration = decoded.exp;
-      const now = Date.now() / 1000;
-  
-      console.log("AdminRoute: Token expiration check:", {
-        expiration: new Date(tokenExpiration * 1000).toISOString(),
-        now: new Date(now * 1000).toISOString(),
-        isExpired: tokenExpiration < now
+      const response = await api.post("/auth/jwt/refresh/", {
+        refresh: refreshToken,
       });
 
-      if (tokenExpiration < now) {
-        console.log("AdminRoute: Token expired, refreshing...");
-        await refreshToken();
-        return;
+      if (response.status === 200 && response.data.access) {
+        console.log("🔄 Token refreshed successfully!");
+        localStorage.setItem(ACCESS_TOKEN, response.data.access);
+        return true;
       }
-  
-      await verifyAdminStatus(token);
+
+      throw new Error("Failed to refresh token");
     } catch (error) {
-      console.error("AdminRoute: Auth check failed:", error);
-      console.error("AdminRoute: Error response:", error.response?.data);
-      clearAuthData();
-      setIsAdmin(false);
+      console.error("❌ Token refresh failed:", error);
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem("userData");
+      return false;
     }
-    setIsLoading(false);
   };
 
+  // Function to check if user is a superuser
+  const checkSuperuserStatus = async () => {
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      if (!token) throw new Error("No access token");
+
+      const response = await api.get("/auth/users/me/", {
+        headers: { Authorization: `JWT ${token}` },
+      });
+
+      console.log("✅ Superuser API Response:", response.data);
+
+      if (response.data.is_superuser) {
+        return true;
+      } else {
+        console.warn("⛔ User is not a superuser!");
+        return false;
+      }
+    } catch (error) {
+      console.error("❌ Superuser check failed:", error);
+      return false;
+    }
+  };
+
+  // Function to check authentication
+  const checkAuth = async () => {
+    try {
+      const token = localStorage.getItem("accessToken");
+      if (!token) {
+        throw new Error("No access token found");
+      }
+  
+      const response = await fetch("http://localhost:8000/auth/users/me/", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Token ${token}`,
+        },
+      });
+  
+      if (!response.ok) {
+        throw new Error("Failed to fetch user data");
+      }
+  
+      const userData = await response.json();
+  
+      if (userData.role !== "admin") {
+        throw new Error("User is not an admin");
+      }
+  
+      return userData;
+    } catch (error) {
+      console.error("❌ Auth error:", error);
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    checkAuth();
+  }, [location.pathname]); // Re-run when route changes
+
   if (isLoading) {
-    console.log("AdminRoute: Still loading...");
-    return <div>Loading...</div>;
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
   }
 
-  if (!isAdmin) {
-    console.log("AdminRoute: Not admin, redirecting to login...");
-    // Use window.location.href for a hard redirect
-    window.location.href = '/admin/login';
-    return null;
+  if (!isAuthorized) {
+    return <Navigate to="/admin/login" state={{ from: location }} replace />;
   }
 
-  console.log("AdminRoute: Admin verified, rendering children...");
-  return <Outlet />;
+  return children;
 }
 
-export default AdminRoute;
+export default AdminProtectedRoute;

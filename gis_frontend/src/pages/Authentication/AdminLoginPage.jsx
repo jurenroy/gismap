@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
 import api from "../../api"; // Import the api module to handle HTTP requests
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
@@ -23,103 +23,42 @@ export default function AdminLoginPage() {
   const [touched, setTouched] = useState({ username: false, password: false });
   // Hook for navigation
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Handle form input change
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // Handle form submission for admin login
+  // Handle form input change
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError("");
-
-    console.log("Starting admin login process...");
-
+  
     try {
-      // First validate if the user is a superuser
-      console.log("Validating superuser status...");
-      const validateResponse = await api.post("/api/validate-superuser/", formData);
-      console.log("Validation response:", validateResponse.data);
-      
-      if (!validateResponse.data.is_superuser) {
-        console.log("User is not a superuser");
-        setError("Access denied. Only superusers can access the admin panel.");
-        setLoading(false);
-        return;
-      }
-
-      if (!validateResponse.data.is_active) {
-        console.log("Account is not active");
-        setError("Account is not activated.");
-        setLoading(false);
-        return;
-      }
-
-      // If validation passes, proceed with login
-      console.log("Proceeding with login...");
-      const loginData = {
-        ...formData,
-        is_admin_login: true // Add flag to indicate this is an admin login attempt
-      };
-
-      console.log("Attempting login with data:", { ...loginData, password: '[REDACTED]' });
+      const loginData = { ...formData, is_admin_login: true };
       const response = await api.post("/auth/jwt/create/", loginData);
-      console.log("Login successful, received tokens");
-
+  
       // Store tokens
       localStorage.setItem(ACCESS_TOKEN, response.data.access);
       localStorage.setItem(REFRESH_TOKEN, response.data.refresh);
-
-      // Debug token contents
-      try {
-        const decoded = jwtDecode(response.data.access);
-        console.log("Token contents:", decoded);
-      } catch (error) {
-        console.error("Error decoding token:", error);
-      }
-
-      // Get user data
-      try {
-        console.log("Fetching user data...");
-        const userResponse = await api.get("/auth/users/me/", {
-          headers: {
-            'Authorization': `Bearer ${response.data.access}`  
-          }
-        });
-        
-        console.log("User data received:", { ...userResponse.data, password: '[REDACTED]' });
-        
-        // Store user data
-        const userData = userResponse.data;
-        localStorage.setItem('userData', JSON.stringify(userData));
-        localStorage.setItem('admin_name', `${userData.first_name} ${userData.last_name}`);
-
-        console.log("Navigating to admin homepage...");
-        navigate("/admin/homepage", { replace: true });
-        console.log("Navigation completed");
-      } catch (userError) {
-        console.error('Error fetching user data:', userError);
-        console.error('Response:', userError.response?.data);
-        setError("Error fetching user data. Please try again.");
-        setLoading(false);
-        return;
-      }
+  
+      // Fetch user data
+      const userResponse = await api.get("/auth/users/me/");
+      const userData = userResponse.data;
+      console.log("User Data:", userData); // Debugging
+  
+      // Remove the superuser check since we already verified admin status in the backend
+      navigate("/admin/homepage/"); // Simplified navigation path
     } catch (error) {
       console.error("Login error:", error);
-      console.error("Error response:", error.response?.data);
-      if (error.response?.status === 403) {
-        setError("Access denied. Only superusers can access the admin panel.");
-      } else if (error.response?.status === 404) {
-        setError("User not found.");
-      } else {
-        setError(error.response?.data?.detail || "Invalid username or password");
-      }
-    } finally {
-      setLoading(false);
+      setError(error.response?.data?.detail || "Login failed.");
     }
+  
+    setLoading(false);
   };
+  
 
   return (
     <div className="flex h-screen">
