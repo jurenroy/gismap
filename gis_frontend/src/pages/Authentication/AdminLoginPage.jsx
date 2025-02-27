@@ -35,30 +35,35 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
-  
+
     try {
       const loginData = { ...formData, is_admin_login: true };
       const response = await api.post("/auth/jwt/create/", loginData);
-  
+
       // Store tokens
       localStorage.setItem(ACCESS_TOKEN, response.data.access);
       localStorage.setItem(REFRESH_TOKEN, response.data.refresh);
-  
+
       // Fetch user data
       const userResponse = await api.get("/auth/users/me/");
       const userData = userResponse.data;
-      console.log("User Data:", userData); // Debugging
-  
-      // Remove the superuser check since we already verified admin status in the backend
-      navigate("/admin/homepage/"); // Simplified navigation path
+
+      if (userData.is_superuser) {
+        console.log("User is a superuser, navigating to admin homepage");
+        navigate("/admin/homepage");
+      } else {
+        console.log("User is NOT a superuser, denying access");
+        setError("Access Denied: You are not an admin.");
+        localStorage.removeItem(ACCESS_TOKEN);
+        localStorage.removeItem(REFRESH_TOKEN);
+      }
     } catch (error) {
       console.error("Login error:", error);
       setError(error.response?.data?.detail || "Login failed.");
     }
-  
+
     setLoading(false);
   };
-  
 
   return (
     <div className="flex h-screen">
@@ -78,12 +83,16 @@ export default function AdminLoginPage() {
             <div>
               <div
                 className={`flex items-center w-full border ${
-                  touched.username && !formData.username ? "border-red-500" : "border-gray-300"
+                  touched.username && !formData.username
+                    ? "border-red-500"
+                    : "border-gray-300"
                 } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <div
                   className={`px-4 py-3 ${
-                    touched.username && !formData.username ? "text-red-500" : "text-gray-500"
+                    touched.username && !formData.username
+                      ? "text-red-500"
+                      : "text-gray-500"
                   } border-r border-gray-300`}
                 >
                   <FaUser className="text-lg" />
@@ -201,7 +210,7 @@ export default function AdminLoginPage() {
 
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
-      <iframe
+        <iframe
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125782.66351101962!2d124.58497920736772!3d8.45423621854137!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff8bf9f49051cf%3A0x70f92a2cf9b08a27!2sCagayan%20de%20Oro%2C%20Misamis%20Oriental!5e0!3m2!1sen!2sph!4v1707550250032!5m2!1sen!2sph"
           width="100%"
           height="100%"

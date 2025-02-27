@@ -52,8 +52,9 @@ const router = createBrowserRouter([
   {
     path: "/admin/homepage",
     element: 
+      <AdminProtectedRoute>
         <AdminHomePage />
-    
+    </AdminProtectedRoute>
   },
 
   {
