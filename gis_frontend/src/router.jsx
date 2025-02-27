@@ -45,7 +45,8 @@ const router = createBrowserRouter([
   
   {
     path: "/user/homepage",
-    element: <ProtectedRoute>
+    element: 
+    <ProtectedRoute>
       <UserHomePage /> 
     </ProtectedRoute> 
   },
