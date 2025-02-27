@@ -145,7 +145,7 @@ const HamburgerMenu = () => {
             </h3>
             <button
               className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#1a2a44] transition-colors duration-200 text-sm font-medium"
-              onClick={() => navigate("/profile/edit")}
+              onClick={() => navigate("/user/edit-profile")}
             >
               Edit Profile
             </button>
