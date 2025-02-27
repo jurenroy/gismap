@@ -7,7 +7,7 @@ const api = axios.create({
 
 // List of endpoints that don't require authentication
 const publicEndpoints = [
-    '/auth/users/',
+    '/auth/users/create/',
     '/auth/users/activation/',
     '/auth/users/resend_activation/',
     '/auth/jwt/create/',
@@ -21,7 +21,7 @@ api.interceptors.request.use(
     (config) => {
         // Check if the endpoint requires authentication
         const isPublicEndpoint = publicEndpoints.some(endpoint => 
-            config.url.includes(endpoint)
+            config.url === endpoint
         );
 
         // Always add Authorization header if token exists, unless it's a public endpoint

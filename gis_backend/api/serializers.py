@@ -8,7 +8,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 import logging
 
-from gis.models import PolygonModel
+from gis.models import Polygons
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +113,8 @@ class CustomUserCreateSerializer(UserCreateSerializer):
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
         model = User  
-        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated')
-        read_only_fields = ('id', 'is_active', 'is_deactivated')
+        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated', 'is_superuser')
+        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_superuser')
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
@@ -180,9 +180,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-class PolygonSerializer(serializers.ModelSerializer):
+class PolygonsSerializer(serializers.ModelSerializer):
     class Meta:
-        model = PolygonModel
+        model = Polygons
         fields = ("id", "polygon_id", "barangay", "location", "shape_area", "geometry")
 
     def to_representation(self, instance):

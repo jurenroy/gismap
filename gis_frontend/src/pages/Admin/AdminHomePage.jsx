@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   FaUsers, 
   FaBox, 
@@ -8,7 +9,8 @@ import {
   FaBell, 
   FaChevronDown
 } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { ACCESS_TOKEN, REFRESH_TOKEN } from '../../constants';
+import { jwtDecode } from 'jwt-decode';
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -23,7 +25,6 @@ const NavBar = () => {
   const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
-    // Get the admin name from localStorage
     const name = localStorage.getItem('admin_name') || 'Admin';
     setAdminName(name);
   }, []);
@@ -31,16 +32,10 @@ const NavBar = () => {
   const unreadCount = notifications.filter(n => n.unread).length;
 
   const handleLogout = () => {
-    // Clear all authentication-related data
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem('userData');
     localStorage.removeItem('admin_name');
-    
-    // Clear any other admin-specific data
-    localStorage.removeItem('adminData');
-    
-    // Force a page reload to clear any in-memory state
     window.location.href = '/admin/login';
   };
 
@@ -123,6 +118,8 @@ const NavBar = () => {
 
 const AdminHomePage = () => {
   const navigate = useNavigate();
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState('October');
   const [stats, setStats] = useState({
     totalUsers: 40689,
@@ -131,17 +128,50 @@ const AdminHomePage = () => {
     finishedOrders: 2040,
   });
 
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const token = localStorage.getItem(ACCESS_TOKEN);
+        if (!token) {
+          navigate('/admin/login');
+          return;
+        }
+
+        const decoded = jwtDecode(token);
+        if (!decoded.is_superuser) {
+          navigate('/admin/login');
+          return;
+        }
+
+        setIsAuthorized(true);
+      } catch (error) {
+        console.error('Auth error:', error);
+        navigate('/admin/login');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, [navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return null; // The useEffect will handle navigation
+  }
+
   const handleLogout = () => {
-    // Clear all authentication-related data
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem('userData');
     localStorage.removeItem('admin_name');
-    
-    // Clear any other admin-specific data
-    localStorage.removeItem('adminData');
-    
-    // Force a page reload to clear any in-memory state
     window.location.href = '/admin/login';
   };
 
@@ -241,7 +271,7 @@ const AdminHomePage = () => {
 
 // Stat Card Component
 const StatCard = ({ title, value, icon, change, color, textColor }) => (
-  <div className={`${color} p-6 rounded-lg shadow`}>
+  <div className={`${color} p-6 rounded-lg shadow-lg`}>
     <div className="flex justify-between items-start mb-4">
       <div>
         <h3 className={`text-lg font-semibold ${textColor}`}>{title}</h3>
