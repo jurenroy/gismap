@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
 import { IoArrowBack, IoCamera } from "react-icons/io5";
+import profileImagePlaceholder from "../assets/pedro-racoon.gif"; // Update the path accordingly
+import backgroundImage from "../assets/mining.gif"; // Update the path accordingly
 
 const EditProfile = () => {
   const navigate = useNavigate();
@@ -58,71 +60,96 @@ const EditProfile = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
-      <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md flex flex-col items-center border border-gray-300">
-        <button
-          className="self-start flex items-center text-gray-700 mb-6 hover:text-gray-900 transition duration-200"
-          onClick={() => navigate(-1)}
-        >
-          <IoArrowBack className="mr-2 text-lg" /> Return
-        </button>
-
-        <div className="relative w-32 h-32 mb-6 rounded-full overflow-hidden border-4 border-gray-300">
-          {profileImage ? (
-            <img src={URL.createObjectURL(profileImage)} alt="Profile" className="w-full h-full object-cover" />
-          ) : (
-            <img src={userData.profile_image || "https://via.placeholder.com/150"} alt="Profile" className="w-full h-full object-cover" />
-          )}
-          <label className="absolute bottom-2 right-2 bg-gray-800 p-2 rounded-full cursor-pointer hover:bg-gray-900 transition">
-            <IoCamera className="text-white text-xl" />
-            <input type="file" onChange={handleImageChange} className="hidden" />
-          </label>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4 w-full">
-          <div className="flex flex-col">
-            <label className="text-gray-700 font-medium">First Name</label>
-            <input
-              type="text"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className="border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-gray-700 font-medium">Middle Name</label>
-            <input
-              type="text"
-              value={middleName}
-              onChange={(e) => setMiddleName(e.target.value)}
-              className="border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-gray-700 font-medium">Last Name</label>
-            <input
-              type="text"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-gray-700 font-medium">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+    <div
+      className="min-h-screen flex items-center justify-center"
+      style={{
+        backgroundColor: "#F5EFE7", // Set the background color
+      }}
+    >
+      <div className="min-h-[500px] w-[45%] flex items-center justify-center">
+        <div className="bg-white p-6 rounded-2xl shadow-lg w-full max-w-full flex flex-col items-center border border-gray-300">
           <button
-            type="submit"
-            className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-all"
+            className="self-start flex items-center text-[#213555] text-m font-bold mb-6 hover:text-gray-900 transition duration-200"
+            onClick={() => navigate(-1)}
           >
-            Save Changes
+            <IoArrowBack className="mr-2 text-lg" /> Return
           </button>
-        </form>
+
+          <div className="relative mb-6">
+            {/* Profile Image */}
+            <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-[#213555]">
+              {profileImage ? (
+                <img
+                  src={URL.createObjectURL(profileImage)}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img
+                  src={profileImagePlaceholder}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
+              )}
+            </div>
+
+            {/* Camera Icon - Positioned Outside */}
+            <label className="absolute -bottom-1 -right-1 bg-[#213555] p-2 rounded-full cursor-pointer hover:bg-gray-900 transition z-10 shadow-lg">
+              <IoCamera className="text-white text-xl" />
+              <input
+                type="file"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4 w-[65%] mt-4">
+            <div className="flex flex-col">
+              <label className="text-[#213555] font-medium">First Name</label>
+              <input
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="border border-[#213555] rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+              />
+            </div>
+            <div className="flex flex-col">
+              <label className="text-[#213555] font-medium">Middle Name</label>
+              <input
+                type="text"
+                value={middleName}
+                onChange={(e) => setMiddleName(e.target.value)}
+                className="border border-[#213555] rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+              />
+            </div>
+            <div className="flex flex-col">
+              <label className="text-[#213555] font-medium">Last Name</label>
+              <input
+                type="text"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="border border-[#213555] rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+              />
+            </div>
+            <div className="flex flex-col">
+              <label className="text-[#213555] font-medium">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="border border-[#213555] rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+              />
+            </div>
+            <button
+              type="submit"
+              style={{ marginTop: "35px", marginBottom: "20px" }} // Inline style for margin
+              className="w-full bg-[#213355] text-white py-3 rounded-lg hover:bg-[#1a2a35] transition-all shadow-md hover:shadow-lg"
+            >
+              Save Changes
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
