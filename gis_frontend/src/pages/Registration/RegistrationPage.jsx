@@ -91,6 +91,11 @@ export default function RegisterPage() {
       };
 
       const response = await api.post("/auth/users/", dataToSend);
+      
+      // Store username and password for auto-login after activation
+      localStorage.setItem('pendingActivationUsername', username.trim());
+      localStorage.setItem('pendingActivationPassword', password);
+      
       setMessage("Registration successful! Please check your email for verification.");
       navigate("/activation-pending");
     } catch (error) {
