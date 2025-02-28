@@ -22,12 +22,15 @@ import L from "leaflet";
 import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
 import { useDrawing } from "../context/DrawingContext";
-import {
+import { 
   IoLocationSharp,
   IoSquareOutline,
   IoEllipseOutline,
-  IoTrashOutline,
+  IoTriangleOutline,
   IoSaveOutline,
+  IoCloudDownloadOutline,
+  IoCloudUploadOutline,
+  IoTrashOutline
 } from "react-icons/io5";
 import { TbLine, TbPolygon } from "react-icons/tb";
 
@@ -45,43 +48,254 @@ const DrawingTools = () => {
 
   // Refs to store drawing layers and tools
   const drawnItemsRef = useRef(null);
-  const drawingLayerRef = useRef(null);
+  const drawingLayerRef = useRef(null); // For active drawing tool
+  const geoServerLayersRef = useRef(null); // For GeoServer layers
 
   // State to store location information
   const [locationInfo, setLocationInfo] = useState({});
 
   // State to control the visibility of the dropdown
   const [showDropdown, setShowDropdown] = useState(false);
+  
+  // State to track loading and saving status
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  
+  // State for polygon form popup
+  const [showPolygonForm, setShowPolygonForm] = useState(false);
+  const [currentPolygon, setCurrentPolygon] = useState(null);
+  const [polygonFormData, setPolygonFormData] = useState({
+    sitio: "",
+    barangay: "",
+    municipal: "",
+    province: "",
+    proponent: "",
+    type: "User Submitted",
+    assessed_by: "",
+    index_code: ""
+  });
+
+  // State for storing all drawn items with their data
+  const [drawnItemsData, setDrawnItemsData] = useState([]);
 
   /**
-   * Function to get location name from coordinates
-   *
-   * Uses reverse geocoding to fetch location name
-   *
-   * @param {number} lat Latitude
-   * @param {number} lng Longitude
-   * @returns {string} Location name or error message
+   * Fetch polygons from GeoServer via backend proxy
+   * 
+   * @returns {Object} GeoJSON data
    */
-  const getLocationName = async (lat, lng) => {
-    // Fetch location name using reverse geocoding
+  const fetchPolygonsFromGeoServer = async () => {
+    // Use the backend proxy endpoint to avoid CORS issues
+    const proxyUrl = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/geoserver-wfs/`;
+
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-        {
-          headers: {
-            "Accept-Language": "en-US,en;q=0.9",
-            "User-Agent": "GIS-Application",
-          },
+        setStatusMessage("Loading data from GeoServer...");
+        const response = await fetch(proxyUrl);
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error("Error response:", errorText);
+            throw new Error(`Failed to fetch polygons from GeoServer: ${response.statusText}`);
         }
-      );
-      const data = await response.json();
-      // Return location name or error message if not found
-      return data.display_name || "Location name not found";
+        const data = await response.json();
+        console.log("Fetched GeoJSON data:", data);
+        setStatusMessage("Data loaded successfully");
+        
+        // Clear status message after 5 seconds
+        setTimeout(() => {
+            setStatusMessage("");
+        }, 5000);
+        
+        return data;
     } catch (error) {
-      // Log error if fetching location name fails
-      console.error("Error fetching location name:", error);
-      // Return error message if location name not found
-      return "Location name not found";
+        console.error("Error fetching polygons:", error);
+        setStatusMessage(`Error: ${error.message}`);
+        
+        // Clear error message after 5 seconds
+        setTimeout(() => {
+            setStatusMessage("");
+        }, 5000);
+        
+        throw error;
+    }
+  };
+
+  /**
+   * Function to save a polygon to PostGIS
+   * 
+   * Converts polygon to WKT format and sends to backend
+   * 
+   * @param {L.Polygon} layer Polygon layer to save
+   * @returns {Object} Response from server
+   */
+  const savePolygonToPostGIS = async (layer) => {
+    try {
+      // Get polygon coordinates
+      const latlngs = layer.getLatLngs()[0];
+      
+      // Convert to WKT format
+      let wkt = "POLYGON((";
+      latlngs.forEach((latlng, index) => {
+        wkt += `${latlng.lng} ${latlng.lat}`;
+        if (index < latlngs.length - 1) {
+          wkt += ",";
+        }
+      });
+      
+      // Close the polygon by repeating the first point
+      if (latlngs.length > 0) {
+        wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
+      }
+      
+      wkt += "))";
+      
+      // Calculate area
+      const area = L.GeometryUtil.geodesicArea(latlngs);
+      let readableArea;
+      if (area >= 1000000) {
+        readableArea = (area / 1000000).toFixed(2) + " km²";
+      } else {
+        readableArea = area.toFixed(2) + " m²";
+      }
+      
+      // Get current date for month and year
+      const now = new Date();
+      
+      // Prepare data for backend
+      const polygonData = {
+        geom: wkt,
+        sitio: "Sample Sitio", // You can get this from a form or user input
+        barangay: "Sample Barangay", // You can get this from a form or user input
+        municipal: "Sample Municipal", // You can get this from a form or user input
+        province: "Sample Province", // You can get this from a form or user input
+        proponent: "Sample Proponent", // You can get this from a form or user input
+        type: "User Submitted", // You can get this from a form or user input
+        shape_area: readableArea,
+        month: now.getMonth() + 1, // JavaScript months are 0-indexed
+        year: now.getFullYear()
+      };
+      
+      console.log("Saving polygon data:", polygonData);
+      
+      // Send data to backend
+      setStatusMessage("Saving polygon to database...");
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/save-polygon/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(polygonData)
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Error response:", errorText);
+        throw new Error(`Failed to save polygon: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
+      console.log("Polygon saved successfully:", result);
+      setStatusMessage("Polygon saved successfully");
+      
+      // Clear status message after 5 seconds
+      setTimeout(() => {
+        setStatusMessage("");
+      }, 5000);
+      
+      return result;
+    } catch (error) {
+      console.error("Error saving polygon:", error);
+      setStatusMessage(`Error: ${error.message}`);
+      
+      // Clear error message after 5 seconds
+      setTimeout(() => {
+        setStatusMessage("");
+      }, 5000);
+      
+      throw error;
+    }
+  };
+  
+  /**
+   * Calculate perimeter of a polygon
+   * 
+   * @param {L.Polygon} polygon - Polygon to calculate perimeter for
+   * @returns {String} Formatted perimeter
+   */
+  const calculatePerimeter = (polygon) => {
+    try {
+      const latlngs = polygon.getLatLngs()[0];
+      let perimeter = 0;
+      
+      for (let i = 0; i < latlngs.length; i++) {
+        const j = (i + 1) % latlngs.length;
+        perimeter += map.distance(latlngs[i], latlngs[j]);
+      }
+      
+      if (perimeter >= 1000) {
+        return (perimeter / 1000).toFixed(2) + " km";
+      } else {
+        return perimeter.toFixed(2) + " m";
+      }
+    } catch (error) {
+      console.error("Error calculating perimeter:", error);
+      return "N/A";
+    }
+  };
+  
+  /**
+   * Load GeoJSON data onto the map
+   * 
+   * @param {Object} geojson - GeoJSON data to load
+   */
+  const loadGeoJSONOnMap = (geojson) => {
+    if (!geojson || !geojson.features || !map) return;
+    
+    try {
+      // Clear existing GeoServer layers
+      if (geoServerLayersRef.current) {
+        geoServerLayersRef.current.clearLayers();
+      }
+      
+      // Create GeoJSON layer with styling
+      const geoJsonLayer = L.geoJSON(geojson, {
+        style: {
+          color: "#E52020",
+          fillColor: "#FB4141",
+          fillOpacity: 0.5,
+          weight: 3
+        },
+        onEachFeature: (feature, layer) => {
+          // Add popups with properties
+          if (feature.properties) {
+            let popupContent = '<div class="custom-popup">';
+            popupContent += '<h4>Polygon Information</h4>';
+            
+            // Add each property to the popup
+            for (const [key, value] of Object.entries(feature.properties)) {
+              popupContent += `<p><strong>${key}:</strong> ${value}</p>`;
+            }
+            
+            popupContent += '</div>';
+            layer.bindPopup(popupContent);
+          }
+        }
+      });
+      
+      // Add each feature to the GeoServer layer group
+      geoJsonLayer.eachLayer(layer => {
+        geoServerLayersRef.current.addLayer(layer);
+      });
+      
+      // Fit the map to the GeoJSON bounds if there are features
+      if (geojson.features.length > 0) {
+        map.fitBounds(geoServerLayersRef.current.getBounds());
+      }
+      
+      console.log(`Loaded ${geojson.features.length} features onto the map`);
+      setStatusMessage(`Successfully loaded ${geojson.features.length} features from GeoServer`);
+    } catch (error) {
+      console.error("Error loading GeoJSON on map:", error);
+      setStatusMessage(`Error loading data: ${error.message}`);
     }
   };
 
@@ -93,72 +307,9 @@ const DrawingTools = () => {
    * @param {L.FeatureGroup} featureGroup Feature group containing drawn items
    */
   const saveDrawnItems = (featureGroup) => {
-    const items = [];
-    featureGroup.eachLayer((layer) => {
-      let item = null;
-      if (layer instanceof L.Marker) {
-        const latlng = layer.getLatLng();
-        item = {
-          type: "point",
-          lat: latlng.lat,
-          lng: latlng.lng,
-          locationName: layer.locationName,
-        };
-      } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-        item = {
-          type: "line",
-          latlngs: layer.getLatLngs(),
-          options: {
-            color: layer.options.color,
-            weight: layer.options.weight,
-          },
-        };
-      } else if (
-        layer instanceof L.Polygon &&
-        !(layer instanceof L.Rectangle)
-      ) {
-        item = {
-          type: "polygon",
-          latlngs: layer.getLatLngs(),
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      } else if (layer instanceof L.Rectangle) {
-        const bounds = layer.getBounds();
-        item = {
-          type: "rectangle",
-          bounds: {
-            north: bounds.getNorth(),
-            south: bounds.getSouth(),
-            east: bounds.getEast(),
-            west: bounds.getWest(),
-          },
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      } else if (layer instanceof L.Circle) {
-        item = {
-          type: "circle",
-          center: layer.getLatLng(),
-          radius: layer.getRadius(),
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      }
-      if (item) {
-        items.push(item);
-      }
-    });
-    localStorage.setItem("drawnItems", JSON.stringify(items));
+    // This function is now deprecated as we're using GeoServer and PostGIS
+    // We'll keep it temporarily for backward compatibility
+    console.log("Using GeoServer and PostGIS instead of localStorage");
   };
 
   /**
@@ -167,329 +318,8 @@ const DrawingTools = () => {
    * Deserializes drawn items from localStorage and adds them to the map
    */
   const restoreDrawnItems = () => {
-    const savedItems = localStorage.getItem("drawnItems");
-    if (!savedItems || !drawnItemsRef.current) return;
-
-    try {
-      const items = JSON.parse(savedItems);
-      items.forEach((item) => {
-        let layer;
-        switch (item.type) {
-          case "point":
-            layer = L.marker([item.lat, item.lng]);
-            if (item.locationName) {
-              layer.locationName = item.locationName;
-              layer.on("click", function (e) {
-                const popup = L.popup()
-                  .setLatLng(e.latlng)
-                  .setContent(
-                    createPointPopup(item.locationName, item.lat, item.lng)
-                  );
-
-                layer.bindPopup(popup);
-                layer.openPopup();
-
-                setupPopupButtons(layer);
-              });
-            }
-            break;
-          case "line":
-            layer = L.polyline(item.latlngs, {
-              color: item.options?.color || "#FF9100",
-              weight: item.options?.weight || 5,
-            });
-
-            // Add distance calculation for lines
-            const latlngs = layer.getLatLngs();
-            let totalDistance = 0;
-            const segmentDistances = [];
-
-            for (let i = 0; i < latlngs.length - 1; i++) {
-              const distance = map.distance(latlngs[i], latlngs[i + 1]);
-              segmentDistances.push(distance);
-              totalDistance += distance;
-            }
-
-            layer.on("click", function (e) {
-              let selectedUnit = "km";
-
-              const updatePopup = () => {
-                const content = createDistancePopup(
-                  segmentDistances,
-                  totalDistance,
-                  selectedUnit
-                );
-                layer.setPopupContent(content);
-                setupPopupButtons(layer);
-
-                const selector = document.getElementById("unitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              };
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(
-                  createDistancePopup(segmentDistances, totalDistance, selectedUnit)
-                );
-
-              layer.bindPopup(popup);
-              layer.openPopup();
-              setupPopupButtons(layer);
-
-              // Set up initial event listener after popup is opened
-              layer.on("popupopen", function () {
-                const selector = document.getElementById("unitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              });
-            });
-            break;
-          case "polygon":
-            layer = L.polygon(item.latlngs, {
-              color: item.options?.color || "#E52020",
-              fillColor: item.options?.fillColor || "#FB4141",
-              fillOpacity: item.options?.fillOpacity || 0.5,
-            });
-
-            // Add area calculation
-            const area = L.GeometryUtil.geodesicArea(item.latlngs[0]);
-
-            layer.on("click", function (e) {
-              let selectedUnit = "sqm";
-
-              const updatePopup = () => {
-                const content = createAreaPopup(area, selectedUnit);
-                layer.setPopupContent(content);
-                setupPopupButtons(layer);
-
-                const selector = document.getElementById("areaUnitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              };
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(createAreaPopup(area, selectedUnit));
-
-              layer.bindPopup(popup);
-              layer.openPopup();
-              setupPopupButtons(layer);
-
-              // Set up initial event listener after popup is opened
-              layer.on("popupopen", function () {
-                const selector = document.getElementById("areaUnitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              });
-            });
-            break;
-          case "rectangle":
-            const bounds = L.latLngBounds(
-              L.latLng(item.bounds.north, item.bounds.west),
-              L.latLng(item.bounds.south, item.bounds.east)
-            );
-            layer = L.rectangle(bounds, {
-              color: item.options?.color || "#06D001",
-              fillColor: item.options?.fillColor || "#06D001",
-              fillOpacity: item.options?.fillOpacity || 0.5,
-            });
-
-            // Add area calculation
-            const rectangleArea = L.GeometryUtil.geodesicArea(
-              [
-                [bounds.getNorth(), bounds.getEast()],
-                [bounds.getNorth(), bounds.getWest()],
-                [bounds.getSouth(), bounds.getWest()],
-                [bounds.getSouth(), bounds.getEast()],
-                [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
-              ].map((coords) => ({ lat: coords[0], lng: coords[1] }))
-            );
-
-            layer.on("click", function (e) {
-              let selectedUnit = "sqm";
-
-              const updatePopup = () => {
-                const content = createAreaPopup(rectangleArea, selectedUnit);
-                layer.setPopupContent(content);
-                setupPopupButtons(layer);
-
-                const selector = document.getElementById("areaUnitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              };
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(createAreaPopup(rectangleArea, selectedUnit));
-
-              layer.bindPopup(popup);
-              layer.openPopup();
-              setupPopupButtons(layer);
-
-              // Set up initial event listener after popup is opened
-              layer.on("popupopen", function () {
-                const selector = document.getElementById("areaUnitSelector");
-                if (selector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newSelector = selector.cloneNode(true);
-                  selector.parentNode.replaceChild(newSelector, selector);
-                  newSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              });
-            });
-            break;
-          case "circle":
-            layer = L.circle(item.center, {
-              radius: item.radius,
-              color: item.options?.color || "#FFEB00",
-              fillColor: item.options?.fillColor || "#FFEB00",
-              fillOpacity: item.options?.fillOpacity || 0.5,
-            });
-
-            // Calculate area for circles (πr²)
-            const circleArea = Math.PI * item.radius * item.radius;
-
-            layer.on("click", function (e) {
-              let selectedUnit = "sqm";
-              let selectedRadiusUnit = "m";
-
-              const updatePopup = () => {
-                const content = createCirclePopup(
-                  item.radius,
-                  circleArea,
-                  selectedUnit,
-                  selectedRadiusUnit
-                );
-                layer.setPopupContent(content);
-
-                setTimeout(() => {
-                  // Area unit selector
-                  const areaSelector = document.getElementById("areaUnitSelector");
-                  if (areaSelector) {
-                    // Remove existing listeners to prevent duplicates
-                    const newAreaSelector = areaSelector.cloneNode(true);
-                    areaSelector.parentNode.replaceChild(
-                      newAreaSelector,
-                      areaSelector
-                    );
-                    newAreaSelector.addEventListener("change", (event) => {
-                      selectedUnit = event.target.value;
-                      updatePopup();
-                    });
-                  }
-
-                  // Radius unit selector
-                  const radiusSelector = document.getElementById("radiusUnitSelector");
-                  if (radiusSelector) {
-                    // Remove existing listeners to prevent duplicates
-                    const newRadiusSelector = radiusSelector.cloneNode(true);
-                    radiusSelector.parentNode.replaceChild(
-                      newRadiusSelector,
-                      radiusSelector
-                    );
-                    newRadiusSelector.addEventListener("change", (event) => {
-                      selectedRadiusUnit = event.target.value;
-                      updatePopup();
-                    });
-                  }
-                }, 0);
-              };
-
-              const popup = L.popup()
-                .setLatLng(e.latlng)
-                .setContent(
-                  createCirclePopup(
-                    item.radius,
-                    circleArea,
-                    selectedUnit,
-                    selectedRadiusUnit
-                  )
-                );
-
-              layer.bindPopup(popup);
-              layer.openPopup();
-              setupPopupButtons(layer); // Add this line to set up the delete button
-
-              // Set up initial event listener after popup is opened
-              layer.on("popupopen", function () {
-                const areaSelector = document.getElementById("areaUnitSelector");
-                if (areaSelector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newAreaSelector = areaSelector.cloneNode(true);
-                  areaSelector.parentNode.replaceChild(
-                    newAreaSelector,
-                    areaSelector
-                  );
-                  newAreaSelector.addEventListener("change", (event) => {
-                    selectedUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-
-                const radiusSelector = document.getElementById("radiusUnitSelector");
-                if (radiusSelector) {
-                  // Remove existing listeners to prevent duplicates
-                  const newRadiusSelector = radiusSelector.cloneNode(true);
-                  radiusSelector.parentNode.replaceChild(
-                    newRadiusSelector,
-                    radiusSelector
-                  );
-                  newRadiusSelector.addEventListener("change", (event) => {
-                    selectedRadiusUnit = event.target.value;
-                    updatePopup();
-                  });
-                }
-              });
-            });
-            break;
-        }
-
-        if (layer) {
-          drawnItemsRef.current.addLayer(layer);
-        }
-      });
-    } catch (error) {
-      console.error("Error restoring drawn items:", error);
-    }
+    // This function is now deprecated as we're using GeoServer and PostGIS
+    console.log("Using GeoServer and PostGIS instead of localStorage");
   };
 
   /**
@@ -504,7 +334,6 @@ const DrawingTools = () => {
 
     if (type === "all") {
       drawnItemsRef.current.clearLayers();
-      localStorage.removeItem("drawnItems");
       return;
     }
 
@@ -527,76 +356,6 @@ const DrawingTools = () => {
     layersToRemove.forEach((layer) => {
       drawnItemsRef.current.removeLayer(layer);
     });
-
-    // Update localStorage with remaining items
-    const remainingItems = [];
-    drawnItemsRef.current.eachLayer((layer) => {
-      let item = null;
-      if (layer instanceof L.Marker) {
-        const latlng = layer.getLatLng();
-        item = {
-          type: "point",
-          lat: latlng.lat,
-          lng: latlng.lng,
-          locationName: layer.locationName,
-        };
-      } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-        item = {
-          type: "line",
-          latlngs: layer.getLatLngs(),
-          options: {
-            color: layer.options.color,
-            weight: layer.options.weight,
-          },
-        };
-      } else if (
-        layer instanceof L.Polygon &&
-        !(layer instanceof L.Rectangle)
-      ) {
-        item = {
-          type: "polygon",
-          latlngs: layer.getLatLngs(),
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      } else if (layer instanceof L.Rectangle) {
-        const bounds = layer.getBounds();
-        item = {
-          type: "rectangle",
-          bounds: {
-            north: bounds.getNorth(),
-            south: bounds.getSouth(),
-            east: bounds.getEast(),
-            west: bounds.getWest(),
-          },
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      } else if (layer instanceof L.Circle) {
-        item = {
-          type: "circle",
-          center: layer.getLatLng(),
-          radius: layer.getRadius(),
-          options: {
-            color: layer.options.color,
-            fillColor: layer.options.fillColor,
-            fillOpacity: layer.options.fillOpacity,
-          },
-        };
-      }
-      if (item) {
-        remainingItems.push(item);
-      }
-    });
-    localStorage.setItem("drawnItems", JSON.stringify(remainingItems));
-    setShowDropdown(false);
-    setDrawingMode(null);
   };
 
   /**
@@ -630,7 +389,6 @@ const DrawingTools = () => {
 
       if (type === "all") {
         drawnItemsRef.current.clearLayers();
-        localStorage.removeItem("drawnItems");
         return;
       }
 
@@ -653,82 +411,6 @@ const DrawingTools = () => {
       layersToRemove.forEach((layer) => {
         drawnItemsRef.current.removeLayer(layer);
       });
-
-      // Update localStorage with remaining items
-      const remainingItems = [];
-      drawnItemsRef.current.eachLayer((layer) => {
-        let item = null;
-        if (layer instanceof L.Marker) {
-          const latlng = layer.getLatLng();
-          item = {
-            type: "point",
-            lat: latlng.lat,
-            lng: latlng.lng,
-            locationName: layer.locationName,
-          };
-        } else if (
-          layer instanceof L.Polyline &&
-          !(layer instanceof L.Polygon)
-        ) {
-          item = {
-            type: "line",
-            latlngs: layer.getLatLngs(),
-            options: {
-              color: layer.options.color,
-              weight: layer.options.weight,
-            },
-          };
-        } else if (
-          layer instanceof L.Polygon &&
-          !(layer instanceof L.Rectangle)
-        ) {
-          item = {
-            type: "polygon",
-            latlngs: layer.getLatLngs(),
-            options: {
-              color: layer.options.color,
-              fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity,
-            },
-          };
-        } else if (layer instanceof L.Rectangle) {
-          const bounds = layer.getBounds();
-          item = {
-            type: "rectangle",
-            bounds: {
-              north: bounds.getNorth(),
-              south: bounds.getSouth(),
-              east: bounds.getEast(),
-              west: bounds.getWest(),
-            },
-            options: {
-              color: layer.options.color,
-              fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity,
-            },
-          };
-        } else if (layer instanceof L.Circle) {
-          item = {
-            type: "circle",
-            center: layer.getLatLng(),
-            radius: layer.getRadius(),
-            options: {
-              color: layer.options.color,
-              fillColor: layer.options.fillColor,
-              fillOpacity: layer.options.fillOpacity,
-            },
-          };
-        }
-        if (item) {
-          remainingItems.push(item);
-        }
-      });
-
-      if (remainingItems.length > 0) {
-        localStorage.setItem("drawnItems", JSON.stringify(remainingItems));
-      } else {
-        localStorage.removeItem("drawnItems");
-      }
     };
 
     document.addEventListener("clearDrawingType", handleClearDrawingType);
@@ -741,6 +423,7 @@ const DrawingTools = () => {
   useEffect(() => {
     // Clear any active drawing
     if (drawingLayerRef.current) {
+      // This is a drawing handler, so we can call disable()
       drawingLayerRef.current.disable();
       drawingLayerRef.current = null;
     }
@@ -822,390 +505,500 @@ const DrawingTools = () => {
     }
   }, [drawingMode, map]);
 
-  // Initialize feature group for storing drawn items
   useEffect(() => {
+    // Initialize drawing controls
+    if (!map) return;
+
+    // Create a FeatureGroup to store editable layers
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
 
-    // Add event listener for created items
-    const handleDrawCreated = async (event) => {
-      const layer = event.layer;
-
-      if (event.layerType === "marker") {
-        const latlng = layer.getLatLng();
-        let locationName = "Loading location...";
-
-        // Make the marker draggable
-        layer.options.draggable = true;
-
-        // Initial popup setup
-        const createAndBindPopup = async (latlng) => {
-          try {
-            locationName = await getLocationName(latlng.lat, latlng.lng);
-          } catch (error) {
-            locationName = "Location name unavailable";
-          }
-          
-          const popup = L.popup()
-            .setLatLng(latlng)
-            .setContent(createPointPopup(locationName, latlng.lat, latlng.lng));
-
-          layer.bindPopup(popup);
-          layer.openPopup();
-          setupPopupButtons(layer);
-        };
-
-        // Set up initial popup
-        await createAndBindPopup(latlng);
-
-        // Update popup when marker is dragged
-        layer.on('dragend', async function(e) {
-          const newLatLng = e.target.getLatLng();
-          await createAndBindPopup(newLatLng);
-          
-          // Save the updated state
-          const featureGroup = drawnItemsRef.current;
-          if (featureGroup) {
-            saveDrawnItems(featureGroup);
-          }
-        });
-
-        // Save initial state
-        const featureGroup = drawnItemsRef.current;
-        if (featureGroup) {
-          saveDrawnItems(featureGroup);
-        }
-      } else if (event.layerType === "polyline") {
-        const latlngs = layer.getLatLngs();
-        let totalDistance = 0;
-        const segmentDistances = [];
-
-        for (let i = 0; i < latlngs.length - 1; i++) {
-          const distance = map.distance(latlngs[i], latlngs[i + 1]);
-          segmentDistances.push(distance);
-          totalDistance += distance;
-        }
-
-        layer.on("click", function (e) {
-          let selectedUnit = "km";
-          const popup = L.popup()
-            .setLatLng(e.latlng)
-            .setContent(
-              createDistancePopup(segmentDistances, totalDistance, selectedUnit)
-            );
-
-          layer.bindPopup(popup);
-          layer.openPopup();
-
-          setupPopupButtons(layer);
-        });
-      } else if (
-        event.layerType === "polygon" ||
-        event.layerType === "rectangle"
-      ) {
-        // Calculate area for polygons and rectangles
-        const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
-
-        layer.on("click", function (e) {
-          let selectedUnit = "sqm";
-          const popup = L.popup()
-            .setLatLng(e.latlng)
-            .setContent(createAreaPopup(area, selectedUnit));
-
-          layer.bindPopup(popup);
-          layer.openPopup();
-
-          setupPopupButtons(layer);
-        });
-      } else if (event.layerType === "circle") {
-        // Calculate area for circles (πr²)
-        const radius = layer.getRadius(); // radius in meters
-        const area = Math.PI * radius * radius;
-
-        layer.on("click", function (e) {
-          let selectedUnit = "sqm";
-          let selectedRadiusUnit = "m";
-
-          const updatePopup = () => {
-            const content = createCirclePopup(
-              radius,
-              area,
-              selectedUnit,
-              selectedRadiusUnit
-            );
-            layer.setPopupContent(content);
-
-            setTimeout(() => {
-              // Area unit selector
-              const areaSelector = document.getElementById("areaUnitSelector");
-              if (areaSelector) {
-                areaSelector.addEventListener("change", (event) => {
-                  selectedUnit = event.target.value;
-                  updatePopup();
-                });
-              }
-
-              // Radius unit selector
-              const radiusSelector = document.getElementById("radiusUnitSelector");
-              if (radiusSelector) {
-                radiusSelector.addEventListener("change", (event) => {
-                  selectedRadiusUnit = event.target.value;
-                  updatePopup();
-                });
-              }
-            }, 0);
-          };
-
-          const popup = L.popup()
-            .setLatLng(e.latlng)
-            .setContent(
-              createCirclePopup(radius, area, selectedUnit, selectedRadiusUnit)
-            );
-
-          layer.bindPopup(popup);
-          layer.openPopup();
-          setupPopupButtons(layer); // Add this line to set up the delete button
-
-          setTimeout(() => {
-            // Area unit selector
-            const areaSelector = document.getElementById("areaUnitSelector");
-            if (areaSelector) {
-              areaSelector.addEventListener("change", (event) => {
-                selectedUnit = event.target.value;
-                updatePopup();
-              });
-            }
-
-            // Radius unit selector
-            const radiusSelector = document.getElementById("radiusUnitSelector");
-            if (radiusSelector) {
-              radiusSelector.addEventListener("change", (event) => {
-                selectedRadiusUnit = event.target.value;
-                updatePopup();
-              });
-            }
-          }, 0);
-        });
-      }
-
-      drawnItemsRef.current.addLayer(layer);
-      saveDrawnItems(drawnItemsRef.current);
-      setDrawingMode(null);
-    };
-
+    // Create a separate layer group for GeoServer data
+    const geoServerLayers = new L.FeatureGroup();
+    geoServerLayersRef.current = geoServerLayers;
+    map.addLayer(geoServerLayers);
+    
+    console.log("Setting up draw:created event listener");
     map.on(L.Draw.Event.CREATED, handleDrawCreated);
-
-    // Restore previously drawn items
-    const savedItems = localStorage.getItem("drawnItems");
-    if (savedItems) {
+    
+    // Call the function to load GeoServer data
+    const loadGeoServerData = async () => {
       try {
-        const items = JSON.parse(savedItems);
-        items.forEach((item) => {
-          let layer;
-          switch (item.type) {
-            case "line":
-              layer = L.polyline(item.latlngs, {
-                color: item.options?.color || "#FF9100",
-                weight: item.options?.weight || 5,
-              });
-
-              // Add distance calculation for lines
-              const latlngs = layer.getLatLngs();
-              let totalDistance = 0;
-              const segmentDistances = [];
-
-              for (let i = 0; i < latlngs.length - 1; i++) {
-                const distance = map.distance(latlngs[i], latlngs[i + 1]);
-                segmentDistances.push(distance);
-                totalDistance += distance;
-              }
-
-              layer.on("click", function (e) {
-                let selectedUnit = "km";
-                const popup = L.popup()
-                  .setLatLng(e.latlng)
-                  .setContent(
-                    createDistancePopup(segmentDistances, totalDistance, selectedUnit)
-                  );
-
-                layer.bindPopup(popup);
-                layer.openPopup();
-
-                setupPopupButtons(layer);
-              });
-              break;
-            case "point":
-              layer = L.marker([item.lat, item.lng]);
-              if (item.locationName) {
-                layer.locationName = item.locationName;
-                layer.on("click", function (e) {
-                  const popup = L.popup()
-                    .setLatLng(e.latlng)
-                    .setContent(
-                      createPointPopup(item.locationName, item.lat, item.lng)
-                    );
-
-                  layer.bindPopup(popup);
-                  layer.openPopup();
-
-                  setupPopupButtons(layer);
-                });
-              }
-              break;
-            case "polygon":
-              layer = L.polygon(item.latlngs, {
-                color: item.options?.color || "#E52020",
-                fillColor: item.options?.fillColor || "#FB4141",
-                fillOpacity: item.options?.fillOpacity || 0.5,
-              });
-
-              // Add area calculation
-              const area = L.GeometryUtil.geodesicArea(item.latlngs[0]);
-
-              layer.on("click", function (e) {
-                let selectedUnit = "sqm";
-                const popup = L.popup()
-                  .setLatLng(e.latlng)
-                  .setContent(createAreaPopup(area, selectedUnit));
-
-                layer.bindPopup(popup);
-                layer.openPopup();
-
-                setupPopupButtons(layer);
-              });
-              break;
-            case "rectangle":
-              const bounds = L.latLngBounds(
-                L.latLng(item.bounds.north, item.bounds.west),
-                L.latLng(item.bounds.south, item.bounds.east)
-              );
-              layer = L.rectangle(bounds, {
-                color: item.options?.color || "#06D001",
-                fillColor: item.options?.fillColor || "#06D001",
-                fillOpacity: item.options?.fillOpacity || 0.5,
-              });
-
-              // Add area calculation
-              const rectangleArea = L.GeometryUtil.geodesicArea(
-                [
-                  [bounds.getNorth(), bounds.getEast()],
-                  [bounds.getNorth(), bounds.getWest()],
-                  [bounds.getSouth(), bounds.getWest()],
-                  [bounds.getSouth(), bounds.getEast()],
-                  [bounds.getNorth(), bounds.getEast()], // Close the polygon by repeating first point
-                ].map((coords) => ({ lat: coords[0], lng: coords[1] }))
-              );
-
-              layer.on("click", function (e) {
-                let selectedUnit = "sqm";
-                const popup = L.popup()
-                  .setLatLng(e.latlng)
-                  .setContent(createAreaPopup(rectangleArea, selectedUnit));
-
-                layer.bindPopup(popup);
-                layer.openPopup();
-
-                setupPopupButtons(layer);
-              });
-              break;
-            case "circle":
-              layer = L.circle(item.center, {
-                radius: item.radius,
-                color: item.options?.color || "#FFEB00",
-                fillColor: item.options?.fillColor || "#FFEB00",
-                fillOpacity: item.options?.fillOpacity || 0.5,
-              });
-
-              // Calculate area for circles (πr²)
-              const circleArea = Math.PI * item.radius * item.radius;
-              const radius = item.radius;
-
-              layer.on("click", function (e) {
-                let selectedUnit = "sqm";
-                let selectedRadiusUnit = "m";
-
-                const updatePopup = () => {
-                  const content = createCirclePopup(
-                    radius,
-                    circleArea,
-                    selectedUnit,
-                    selectedRadiusUnit
-                  );
-                  layer.setPopupContent(content);
-
-                  setTimeout(() => {
-                    // Area unit selector
-                    const areaSelector = document.getElementById("areaUnitSelector");
-                    if (areaSelector) {
-                      areaSelector.addEventListener("change", (event) => {
-                        selectedUnit = event.target.value;
-                        updatePopup();
-                      });
-                    }
-
-                    // Radius unit selector
-                    const radiusSelector = document.getElementById("radiusUnitSelector");
-                    if (radiusSelector) {
-                      radiusSelector.addEventListener("change", (event) => {
-                        selectedRadiusUnit = event.target.value;
-                        updatePopup();
-                      });
-                    }
-                  }, 0);
-                };
-
-                const popup = L.popup()
-                  .setLatLng(e.latlng)
-                  .setContent(
-                    createCirclePopup(radius, circleArea, selectedUnit, selectedRadiusUnit)
-                  );
-
-                layer.bindPopup(popup);
-                layer.openPopup();
-                setupPopupButtons(layer); // Add this line to set up the delete button
-
-                setTimeout(() => {
-                  // Area unit selector
-                  const areaSelector = document.getElementById("areaUnitSelector");
-                  if (areaSelector) {
-                    areaSelector.addEventListener("change", (event) => {
-                      selectedUnit = event.target.value;
-                      updatePopup();
-                    });
-                  }
-
-                  // Radius unit selector
-                  const radiusSelector = document.getElementById("radiusUnitSelector");
-                  if (radiusSelector) {
-                    radiusSelector.addEventListener("change", (event) => {
-                      selectedRadiusUnit = event.target.value;
-                      updatePopup();
-                    });
-                  }
-                }, 0);
-              });
-              break;
-          }
-
-          if (layer) {
-            drawnItemsRef.current.addLayer(layer);
-          }
-        });
+        setIsLoading(true);
+        setStatusMessage("Loading data from GeoServer...");
+        
+        const data = await fetchPolygonsFromGeoServer();
+        if (data && data.features && data.features.length > 0) {
+          loadGeoJSONOnMap(data);
+        } else {
+          setStatusMessage("No features found in GeoServer data");
+        }
       } catch (error) {
-        console.error("Error restoring drawn items:", error);
+        console.error("Error loading from GeoServer:", error);
+        setStatusMessage(`Error loading data: ${error.message}`);
+      } finally {
+        setIsLoading(false);
+        // Clear message after 5 seconds
+        setTimeout(() => setStatusMessage(""), 5000);
       }
-    }
+    };
+    
+    // Call the function to load GeoServer data
+    loadGeoServerData();
 
+    // Add layer control to toggle between drawn items and GeoServer data
+    const baseLayerMaps = {};
+    const overlayMaps = {
+      "Drawing": drawnItems,
+      "GeoServer Data": geoServerLayers
+    };
+    L.control.layers(baseLayerMaps, overlayMaps).addTo(map);
+
+    // Clean up on unmount
     return () => {
+      // Remove event listener
       map.off(L.Draw.Event.CREATED, handleDrawCreated);
-      if (drawnItemsRef.current) {
-        map.removeLayer(drawnItemsRef.current);
+      
+      if (drawingLayerRef.current) {
+        drawingLayerRef.current.disable();
       }
     };
   }, [map]);
 
-  // Helper function to create delete button HTML
+  /**
+   * Get location name from coordinates using OpenStreetMap Nominatim API
+   * 
+   * @param {Number} lat - Latitude
+   * @param {Number} lng - Longitude
+   * @returns {String} Location name
+   */
+  const getLocationName = async (lat, lng) => {
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
+      );
+      const data = await response.json();
+      return data.display_name || "Unknown location";
+    } catch (error) {
+      console.error("Error fetching location name:", error);
+      return "Unknown location";
+    }
+  };
+
+  /**
+   * Handle draw created event
+   * 
+   * @param {Object} e - Event object from Leaflet.Draw
+   */
+  const handleDrawCreated = async (e) => {
+    console.log("Draw created event triggered:", e.layerType);
+    
+    const layer = e.layer;
+    const type = e.layerType;
+    
+    // Apply styling based on shape type
+    if (type === "polyline") {
+      layer.setStyle({
+        color: "#FF9100",
+        weight: 5
+      });
+    } else if (type === "polygon" || type === "rectangle") {
+      layer.setStyle({
+        color: "#E52020",
+        fillColor: "#FB4141",
+        fillOpacity: 0.5,
+        weight: 3
+      });
+      layer.on('mouseover', () => {
+        layer.setStyle({
+          fillOpacity: 0.8
+        });
+      });
+      layer.on('mouseout', () => {
+        layer.setStyle({
+          fillOpacity: 0.5
+        });
+      });
+    } else if (type === "circle") {
+      layer.setStyle({
+        color: "#4D90FE",
+        fillColor: "#4D90FE",
+        fillOpacity: 0.5
+      });
+    }
+
+    // Add the layer to the drawn items layer
+    drawnItemsRef.current.addLayer(layer);
+
+    // Handle different shape types
+    if (type === "marker") {
+      // Get location name for markers
+      const latlng = layer.getLatLng();
+      
+      try {
+        const locationName = await getLocationName(latlng.lat, latlng.lng);
+        
+        // Create popup with location info
+        const popupContent = `
+          <div>
+            <h4>Location Information</h4>
+            <p>${locationName}</p>
+            <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
+            <button id="save-marker-btn" class="btn btn-primary btn-sm">Save Marker</button>
+            <button id="edit-marker-btn" class="btn btn-secondary btn-sm ml-2">Edit Details</button>
+          </div>
+        `;
+        
+        layer.bindPopup(popupContent).openPopup();
+        
+        // Add event listeners to buttons after popup is opened
+        setTimeout(() => {
+          const saveBtn = document.getElementById('save-marker-btn');
+          if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+              try {
+                setStatusMessage("Saving marker...");
+                const result = await saveMarkerToPostGIS(layer, locationName);
+                console.log("Marker saved:", result);
+                
+                // Update popup with save confirmation
+                layer.setPopupContent(`
+                  <div>
+                    <h4>Marker Saved</h4>
+                    <p>${locationName}</p>
+                    <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
+                  </div>
+                `);
+                
+                setStatusMessage("Marker saved successfully");
+                // Clear status message after 5 seconds
+                setTimeout(() => setStatusMessage(""), 5000);
+              } catch (error) {
+                console.error("Failed to save marker:", error);
+                setStatusMessage(`Error: ${error.message}`);
+                // Clear error message after 5 seconds
+                setTimeout(() => setStatusMessage(""), 5000);
+              }
+            });
+          }
+          
+          const editBtn = document.getElementById('edit-marker-btn');
+          if (editBtn) {
+            editBtn.addEventListener('click', () => {
+              console.log("Edit marker button clicked");
+              // Show the form
+              setCurrentPolygon(layer); // Store the marker for later use
+              setShowPolygonForm(true);
+              // Close the popup
+              layer.closePopup();
+            });
+          }
+        }, 100);
+      } catch (error) {
+        console.error("Error getting location name:", error);
+        layer.bindPopup(`
+          <div>
+            <h4>Location Information</h4>
+            <p>Unknown Location</p>
+            <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
+            <button id="edit-marker-btn" class="btn btn-secondary btn-sm">Edit Details</button>
+          </div>
+        `).openPopup();
+        
+        // Add event listener to edit button
+        setTimeout(() => {
+          const editBtn = document.getElementById('edit-marker-btn');
+          if (editBtn) {
+            editBtn.addEventListener('click', () => {
+              console.log("Edit marker button clicked");
+              // Show the form
+              setCurrentPolygon(layer); // Store the marker for later use
+              setShowPolygonForm(true);
+              // Close the popup
+              layer.closePopup();
+            });
+          }
+        }, 100);
+      }
+    } else {
+      // Get center point of the drawn shape
+      let centerPoint;
+      if (type === "circle") {
+        centerPoint = layer.getLatLng();
+      } else {
+        centerPoint = layer.getBounds().getCenter();
+      }
+      
+      // Calculate area for polygons and rectangles
+      let areaText = "";
+      if (type === "polygon" || type === "rectangle") {
+        try {
+          const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
+          let readableArea;
+          if (area >= 1000000) {
+            readableArea = (area / 1000000).toFixed(2) + " km²";
+          } else {
+            readableArea = area.toFixed(2) + " m²";
+          }
+          areaText = readableArea;
+        } catch (error) {
+          console.error("Error calculating area:", error);
+          areaText = "Area calculation failed";
+        }
+      }
+      
+      // Calculate distance for lines
+      let distanceText = "";
+      if (type === "polyline") {
+        try {
+          const latlngs = layer.getLatLngs();
+          let totalDistance = 0;
+          
+          for (let i = 0; i < latlngs.length - 1; i++) {
+            totalDistance += map.distance(latlngs[i], latlngs[i + 1]);
+          }
+          
+          distanceText = (totalDistance / 1000).toFixed(2) + " km";
+        } catch (error) {
+          console.error("Error calculating distance:", error);
+          distanceText = "Distance calculation failed";
+        }
+      }
+      
+      // Calculate perimeter for polygons and rectangles
+      let perimeterText = "";
+      if (type === "polygon" || type === "rectangle") {
+        try {
+          perimeterText = calculatePerimeter(layer);
+        } catch (error) {
+          console.error("Error calculating perimeter:", error);
+          perimeterText = "Perimeter calculation failed";
+        }
+      }
+      
+      // Get current date
+      const now = new Date();
+      const month = now.getMonth() + 1; // JavaScript months are 0-indexed
+      const year = now.getFullYear();
+      
+      // Create popup content based on shape type
+      let popupContent = `
+        <div class="shape-popup p-3">
+          <h4 class="text-lg font-bold mb-2">Shape Information</h4>
+      `;
+      
+      // Add shape-specific information
+      if (type === "polyline") {
+        popupContent += `<p class="mb-1"><strong>Type:</strong> Line</p>`;
+        popupContent += `<p class="mb-1"><strong>Length:</strong> ${distanceText}</p>`;
+      } else if (type === "polygon" || type === "rectangle") {
+        popupContent += `<p class="mb-1"><strong>Type:</strong> ${type === "polygon" ? "Polygon" : "Rectangle"}</p>`;
+        popupContent += `<p class="mb-1"><strong>Area:</strong> ${areaText}</p>`;
+        popupContent += `<p class="mb-1"><strong>Perimeter:</strong> ${perimeterText}</p>`;
+        
+        // Store the current polygon for later use
+        setCurrentPolygon(layer);
+      } else if (type === "circle") {
+        const radius = (layer.getRadius() / 1000).toFixed(2);
+        popupContent += `<p class="mb-1"><strong>Type:</strong> Circle</p>`;
+        popupContent += `<p class="mb-1"><strong>Radius:</strong> ${radius} km</p>`;
+      }
+      
+      // Add common information
+      popupContent += `
+        <p class="mb-1"><strong>Date:</strong> ${month}/${year}</p>
+        <button id="edit-shape-btn" class="mt-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 w-full">Edit Details</button>
+      </div>
+      `;
+      
+      // Create a popup at the center of the shape
+      const popup = L.popup()
+        .setLatLng(centerPoint)
+        .setContent(popupContent)
+        .openOn(map);
+      
+      // Add event listener to the edit button
+      setTimeout(() => {
+        const editBtn = document.getElementById('edit-shape-btn');
+        if (editBtn) {
+          console.log("Edit button found, adding event listener");
+          editBtn.addEventListener('click', () => {
+            console.log("Edit button clicked");
+            // Show the form
+            setShowPolygonForm(true);
+            // Close the popup
+            map.closePopup();
+          });
+        } else {
+          console.log("Edit button not found");
+        }
+      }, 100);
+    }
+    
+    // Reset drawing mode after creating a shape
+    setDrawingMode(null);
+    
+    // Store the drawn item data
+    const drawnItemData = {
+      type: type,
+      layer: layer,
+      data: {
+        area: areaText,
+        distance: distanceText,
+        perimeter: perimeterText,
+        date: `${month}/${year}`,
+      },
+    };
+    setDrawnItemsData((prevData) => [...prevData, drawnItemData]);
+  };
+
+  /**
+   * Save all drawn items to PostGIS
+   */
+  const saveAllToPostGIS = async () => {
+    if (drawnItemsData.length === 0) {
+      setStatusMessage("No items to save");
+      setTimeout(() => setStatusMessage(""), 5000);
+      return;
+    }
+    
+    setStatusMessage("Saving all items to database...");
+    
+    let successCount = 0;
+    let errorCount = 0;
+    
+    for (const item of drawnItemsData) {
+      if (item.type === "polygon" || item.type === "rectangle") {
+        try {
+          // Skip if already saved
+          if (item.saved) continue;
+          
+          // Get polygon coordinates
+          const latlngs = item.layer.getLatLngs()[0];
+          
+          // Convert to WKT format
+          let wkt = "POLYGON((";
+          latlngs.forEach((latlng, index) => {
+            wkt += `${latlng.lng} ${latlng.lat}`;
+            if (index < latlngs.length - 1) {
+              wkt += ",";
+            }
+          });
+          
+          // Close the polygon by repeating the first point
+          if (latlngs.length > 0) {
+            wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
+          }
+          
+          wkt += "))";
+          
+          // Get current date for month and year
+          const now = new Date();
+          
+          // Use form data if available, otherwise use defaults
+          const formData = item.data.formData || {
+            sitio: "Unknown",
+            barangay: "Unknown",
+            municipal: "Unknown",
+            province: "Unknown",
+            proponent: "Unknown",
+            type: "User Submitted",
+            assessed_by: "",
+            index_code: ""
+          };
+          
+          // Prepare data for backend
+          const polygonData = {
+            geom: wkt,
+            sitio: formData.sitio,
+            barangay: formData.barangay,
+            municipal: formData.municipal,
+            province: formData.province,
+            proponent: formData.proponent,
+            type: formData.type,
+            shape_area: item.data.area,
+            shape_perimeter: item.data.perimeter,
+            month: now.getMonth() + 1, // JavaScript months are 0-indexed
+            year: now.getFullYear(),
+            assessed_by: formData.assessed_by,
+            index_code: formData.index_code
+          };
+          
+          console.log("Saving polygon data:", polygonData);
+          
+          // Send data to backend
+          const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/save-polygon/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(polygonData)
+          });
+          
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error("Error response:", errorText);
+            throw new Error(`Failed to save polygon: ${response.statusText}`);
+          }
+          
+          const result = await response.json();
+          console.log("Polygon saved successfully:", result);
+          
+          // Mark as saved
+          item.saved = true;
+          
+          // Update popup with success message
+          item.layer.bindPopup(`<div class="popup-content p-3">
+            <h4 class="font-bold mb-2">Polygon Saved</h4>
+            <p><strong>ID:</strong> ${result.id || 'N/A'}</p>
+            <p><strong>Location:</strong> ${formData.barangay}, ${formData.municipal}</p>
+            <p><strong>Type:</strong> ${formData.type}</p>
+            <p><strong>Proponent:</strong> ${formData.proponent}</p>
+            <p><strong>Assessed By:</strong> ${formData.assessed_by || 'N/A'}</p>
+            <p><strong>Index Code:</strong> ${formData.index_code || 'N/A'}</p>
+            <p><strong>Area:</strong> ${item.data.area}</p>
+            <p><strong>Perimeter:</strong> ${item.data.perimeter}</p>
+            <p><strong>Date:</strong> ${now.getMonth() + 1}/${now.getFullYear()}</p>
+          </div>`);
+          
+          successCount++;
+        } catch (error) {
+          console.error("Error saving polygon:", error);
+          errorCount++;
+          
+          // Update popup with error message
+          item.layer.bindPopup(`<div>
+            <h4>Error Saving Polygon</h4>
+            <p>${error.message || 'Unknown error'}</p>
+          </div>`);
+        }
+      }
+    }
+    
+    // Update status message
+    if (successCount > 0 && errorCount === 0) {
+      setStatusMessage(`Successfully saved ${successCount} items to database`);
+    } else if (successCount > 0 && errorCount > 0) {
+      setStatusMessage(`Saved ${successCount} items, but ${errorCount} failed`);
+    } else if (successCount === 0 && errorCount > 0) {
+      setStatusMessage(`Failed to save ${errorCount} items`);
+    } else {
+      setStatusMessage("No items needed to be saved");
+    }
+    
+    // Clear status message after 5 seconds
+    setTimeout(() => {
+      setStatusMessage("");
+    }, 5000);
+  };
+
+  /**
+   * Helper function to create delete button HTML
+   * 
+   * @param {L.Layer} layer - Layer to delete
+   * @returns {String} Delete button HTML
+   */
   const createDeleteButton = (layer) => {
     return `
       <div style="text-align: center; margin-top: 8px;">
@@ -1227,14 +1020,17 @@ const DrawingTools = () => {
     `;
   };
 
-  // Helper function to setup delete button event listener
+  /**
+   * Helper function to setup delete button event listener
+   * 
+   * @param {L.Layer} layer - Layer to delete
+   */
   const setupDeleteButton = (layer) => {
     setTimeout(() => {
       const deleteBtn = document.getElementById("deleteShape");
       if (deleteBtn) {
         deleteBtn.addEventListener("click", () => {
           drawnItemsRef.current.removeLayer(layer);
-          saveDrawnItems(drawnItemsRef.current);
           map.closePopup();
         });
       }
@@ -1503,22 +1299,15 @@ const DrawingTools = () => {
 
       if (saveButton) {
         saveButton.addEventListener("click", () => {
-          // Save the current layer to localStorage
-          const featureGroup = drawnItemsRef.current;
-          if (featureGroup) {
-            saveDrawnItems(featureGroup);
-          }
+          // Save the current layer to 
+          setDrawingMode(null);
           layer.closePopup();
         });
       }
 
       if (deleteButton) {
         deleteButton.addEventListener("click", () => {
-          const featureGroup = drawnItemsRef.current;
-          if (featureGroup) {
-            featureGroup.removeLayer(layer);
-            saveDrawnItems(featureGroup);
-          }
+          drawnItemsRef.current.removeLayer(layer);
         });
       }
 
@@ -1617,8 +1406,116 @@ const DrawingTools = () => {
     setDrawingMode(mode);
   };
 
+  const handleLoadFromGeoServer = async () => {
+    setIsLoading(true);
+    setStatusMessage("Loading data from GeoServer...");
+    
+    try {
+      const data = await fetchPolygonsFromGeoServer();
+      if (data && data.features && data.features.length > 0) {
+        loadGeoJSONOnMap(data);
+      } else {
+        setStatusMessage("No features found in GeoServer data");
+      }
+    } catch (error) {
+      console.error("Error loading from GeoServer:", error);
+      setStatusMessage(`Error loading data: ${error.message}`);
+    } finally {
+      setIsLoading(false);
+      // Clear message after 5 seconds
+      setTimeout(() => setStatusMessage(""), 5000);
+    }
+  };
+
+  const handleImportGeoJSON = async (e) => {
+    // Implementation for importing GeoJSON
+    console.log("Import GeoJSON");
+  };
+
+  /**
+   * Handle polygon form input changes
+   * 
+   * @param {Object} e - Event object
+   */
+  const handlePolygonFormChange = (e) => {
+    const { name, value } = e.target;
+    setPolygonFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  /**
+   * Handle polygon form submission
+   * 
+   * @param {Object} e - Event object
+   */
+  const handlePolygonFormSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!currentPolygon) {
+      console.error("No polygon selected");
+      return;
+    }
+    
+    try {
+      // Create a tooltip with the form data
+      const tooltipContent = `
+        <div class="tooltip-content p-2">
+          <h4 class="font-bold mb-2">Polygon Information</h4>
+          <p><strong>Location:</strong> ${polygonFormData.sitio}, ${polygonFormData.barangay}, ${polygonFormData.municipal}, ${polygonFormData.province}</p>
+          <p><strong>Type:</strong> ${polygonFormData.type}</p>
+          <p><strong>Proponent:</strong> ${polygonFormData.proponent}</p>
+          <p><strong>Assessed By:</strong> ${polygonFormData.assessed_by || 'N/A'}</p>
+          <p><strong>Index Code:</strong> ${polygonFormData.index_code || 'N/A'}</p>
+        </div>
+      `;
+      
+      // Bind tooltip to the polygon
+      currentPolygon.bindTooltip(tooltipContent, {
+        sticky: true,
+        direction: 'top',
+        opacity: 0.9,
+        className: 'custom-tooltip'
+      });
+      
+      // Update the drawn items data
+      setDrawnItemsData(prevData => {
+        return prevData.map(item => {
+          if (item.layer === currentPolygon) {
+            return {
+              ...item,
+              data: {
+                ...item.data,
+                formData: polygonFormData
+              }
+            };
+          }
+          return item;
+        });
+      });
+      
+      // Close the form
+      setShowPolygonForm(false);
+      
+      // Show success message
+      setStatusMessage("Polygon information updated. Hover over the polygon to see details. Click 'Save all to POSTGIS' to save permanently.");
+      setTimeout(() => setStatusMessage(""), 5000);
+      
+    } catch (error) {
+      console.error("Error updating polygon:", error);
+      setStatusMessage(`Error: ${error.message}`);
+      setTimeout(() => setStatusMessage(""), 5000);
+    }
+  };
+
   return (
     <div className="drawing-tools-container p-1 mx-3">
+      {statusMessage && (
+        <div className="status-message bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-2 mb-2 rounded">
+          {statusMessage}
+        </div>
+      )}
       <div className="flex flex-row gap-1">
         <button
           onClick={() => handleToolClick("point")}
@@ -1668,27 +1565,175 @@ const DrawingTools = () => {
         <button
           onClick={() => {
             if (drawnItemsRef.current) {
-              saveDrawnItems(drawnItemsRef.current);
-            }
-          }}
-          className="p-2 rounded-lg bg-green-500 hover:bg-green-600 text-white text-sm"
-          title="Save All Drawings"
-        >
-          <IoSaveOutline />
-        </button>
-        <button
-          onClick={() => {
-            if (drawnItemsRef.current) {
               drawnItemsRef.current.clearLayers();
-              saveDrawnItems(drawnItemsRef.current);
             }
           }}
           className="p-2 rounded-lg bg-red-500 hover:bg-red-600 text-white"
-          title="Delete All Drawings"
+          title="Clear All Drawings"
         >
           <IoTrashOutline />
         </button>
+        
+        {/* GeoServer Load Button */}
+        <button
+          onClick={handleLoadFromGeoServer}
+          className={`p-2 rounded-lg ${isLoading ? 'bg-blue-300' : 'bg-blue-500 hover:bg-blue-600'} text-white`}
+          disabled={isLoading}
+          title="Load from GeoServer"
+        >
+          <IoCloudDownloadOutline />
+        </button>
+        
+        {/* Save to PostGIS Button */}
+        <button
+          onClick={saveAllToPostGIS}
+          className={`p-2 rounded-lg bg-green-500 hover:bg-green-600 text-white`}
+          title="Save All to PostGIS"
+        >
+          <IoSaveOutline />
+        </button>
+        
+        {/* Status message display */}
+        {statusMessage && (
+          <div className="status-message bg-gray-100 text-gray-800 p-2 rounded-lg text-sm mt-2">
+            {statusMessage}
+          </div>
+        )}
       </div>
+      {showPolygonForm && (
+        <div className="polygon-form-popup fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg shadow-lg max-w-md w-full">
+            <h3 className="text-xl font-bold mb-4">Polygon Details</h3>
+            <form onSubmit={handlePolygonFormSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Sitio:
+                    <input 
+                      type="text" 
+                      name="sitio" 
+                      value={polygonFormData.sitio} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Barangay:
+                    <input 
+                      type="text" 
+                      name="barangay" 
+                      value={polygonFormData.barangay} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                      required
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Municipal:
+                    <input 
+                      type="text" 
+                      name="municipal" 
+                      value={polygonFormData.municipal} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                      required
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Province:
+                    <input 
+                      type="text" 
+                      name="province" 
+                      value={polygonFormData.province} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                      required
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Proponent:
+                    <input 
+                      type="text" 
+                      name="proponent" 
+                      value={polygonFormData.proponent} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Type:
+                    <select 
+                      name="type" 
+                      value={polygonFormData.type} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                      <option value="User Submitted">User Submitted</option>
+                      <option value="Mining">Mining</option>
+                      <option value="Quarry">Quarry</option>
+                      <option value="Sand and Gravel">Sand and Gravel</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Assessed By:
+                    <input 
+                      type="text" 
+                      name="assessed_by" 
+                      value={polygonFormData.assessed_by} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Index Code:
+                    <input 
+                      type="text" 
+                      name="index_code" 
+                      value={polygonFormData.index_code} 
+                      onChange={handlePolygonFormChange}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                  </label>
+                </div>
+              </div>
+              
+              <div className="flex justify-end space-x-3 pt-4">
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setShowPolygonForm(false);
+                    setCurrentPolygon(null);
+                  }}
+                  className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                >
+                  Save Polygon
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

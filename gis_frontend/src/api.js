@@ -1,5 +1,5 @@
 import axios from "axios";
-import { ACCESS_TOKEN } from "./constants";
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
@@ -14,6 +14,8 @@ const publicEndpoints = [
     '/auth/jwt/refresh/',
     '/auth/users/reset_password/',
     '/auth/users/reset_username/',
+    '/staff/login/',
+    '/staff/register/'
 ];
 
 // Request interceptor
@@ -49,7 +51,7 @@ api.interceptors.response.use(
 
             try {
                 // Try to refresh the token
-                const refreshToken = localStorage.getItem('refresh_token');
+                const refreshToken = localStorage.getItem(REFRESH_TOKEN) || localStorage.getItem('staffRefreshToken');
                 if (refreshToken) {
                     const response = await api.post('/auth/jwt/refresh/', {
                         refresh: refreshToken
@@ -57,6 +59,7 @@ api.interceptors.response.use(
 
                     if (response.data.access) {
                         localStorage.setItem(ACCESS_TOKEN, response.data.access);
+                        localStorage.setItem('staffAccessToken', response.data.access); // Update both token locations
                         
                         // Update the failed request's Authorization header
                         originalRequest.headers.Authorization = `JWT ${response.data.access}`;

@@ -1,8 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { jwtDecode } from "jwt-decode";
-import api from "../api";
-import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
+import axios from "axios";
 import { useState, useEffect } from "react";
+import { ACCESS_TOKEN } from "../constants"; // Import constants
 
 function AdminProtectedRoute({ children }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -11,21 +10,55 @@ function AdminProtectedRoute({ children }) {
 
   const checkAuth = async () => {
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      if (!token) throw new Error("No access token");
-
-      const response = await api.get("/auth/users/me/", {
-        headers: { Authorization: `JWT ${token}` },
+      // Try both token formats
+      const staffToken = localStorage.getItem("staffAccessToken");
+      const standardToken = localStorage.getItem(ACCESS_TOKEN);
+      const token = staffToken || standardToken;
+      const isStaff = localStorage.getItem("isStaff");
+      
+      console.log("Tokens available:", {
+        staffToken: !!staffToken,
+        standardToken: !!standardToken,
+        isStaff
       });
-
-      if (response.data.is_superuser) {
-        setIsAuthorized(true);
-      } else {
-        setIsAuthorized(false);
+      
+      if (!token || isStaff !== "true") {
+        console.log("No staff access token found or not a staff member");
+        throw new Error("Staff access required");
       }
+
+      console.log("Making request to staff homepage with JWT token");
+      
+      // Verify with backend
+      const response = await axios.get(
+        `${import.meta.env.VITE_API_URL}/staff/homepage/`,
+        {
+          headers: { 
+            Authorization: `JWT ${token}`,
+            'Content-Type': 'application/json'
+          },
+        }
+      );
+
+      console.log("Staff verification successful", response.data);
+      setIsAuthorized(true);
     } catch (error) {
       console.error("Auth error:", error);
+      if (error.response) {
+        console.error("Backend error response:", error.response.data);
+        console.error("Status code:", error.response.status);
+        console.error("Headers:", error.response.headers);
+      }
       setIsAuthorized(false);
+      
+      // Clean up stored data
+      localStorage.removeItem("staffAccessToken");
+      localStorage.removeItem("staffRefreshToken");
+      localStorage.removeItem("staffId");
+      localStorage.removeItem("staffUsername");
+      localStorage.removeItem("staffEmail");
+      localStorage.removeItem("staffName");
+      localStorage.removeItem("isStaff");
     } finally {
       setIsLoading(false);
     }
@@ -33,14 +66,18 @@ function AdminProtectedRoute({ children }) {
 
   useEffect(() => {
     checkAuth();
-  }, [location.pathname]);
+  }, []);
 
   if (isLoading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
   }
 
   if (!isAuthorized) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    return <Navigate to="/staff/login" state={{ from: location }} replace />;
   }
 
   return children;
