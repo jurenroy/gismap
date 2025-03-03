@@ -333,41 +333,37 @@ const DrawingTools = () => {
         onEachFeature: (feature, layer) => {
           // Add popups with properties
           if (feature.properties) {
-            let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+            // Get area and perimeter for formatting
+            const area = feature.properties.Area || feature.properties.area || '';
+            const perimeter = feature.properties.Perimeter || feature.properties.perimeter || '';
             
-            // Add a title based on the feature type or GIR as default for shapefiles
-            const featureType = feature.properties.Type || feature.properties.type || "GIR";
-            popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+            // Get center coordinates for the polygon
+            const center = layer.getCenter ? layer.getCenter() : 
+                        (layer.getLatLngs && layer.getLatLngs()[0] ? 
+                          L.polygon(layer.getLatLngs()[0]).getBounds().getCenter() : 
+                          { lat: 0, lng: 0 });
             
-            // Order of properties for shapefile format
-            const orderedKeys = [
-              'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
-              'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
-              'Lat', 'Long', 'Area', 'Perimeter'
-            ];
+            // Create popup content with the exact format requested
+            const popupContent = `<div class="popup-content p-3">
+              <p><strong>Shape Leng:</strong> ${perimeter ? parseFloat(perimeter.toString().replace(/[^\d.]/g, '')).toFixed(8) : 'N/A'}</p>
+              <p><strong>Shape Area:</strong> ${area ? parseFloat(area.toString().replace(/[^\d.]/g, '')).toFixed(7) : 'N/A'}</p>
+              <p><strong>Barangay:</strong> ${feature.properties.Barangay || feature.properties.barangay || 'N/A'}</p>
+              <p><strong>Municipali:</strong> ${feature.properties.Municipali || feature.properties.municipal || 'N/A'}</p>
+              <p><strong>AssessedBy:</strong> ${feature.properties.AssessedBy || feature.properties.assessed_by || 'N/A'}</p>
+              <p><strong>Index Code:</strong> ${feature.properties.Index_Code || feature.properties.index_code || 'N/A'}</p>
+              <p><strong>Proponent:</strong> ${feature.properties.Proponent || feature.properties.proponent || 'N/A'}</p>
+              <p><strong>Prov:</strong> ${feature.properties.Prov || feature.properties.province || 'N/A'}</p>
+              <p><strong>Type:</strong> ${feature.properties.Type || feature.properties.type || 'N/A'}</p>
+              <p><strong>Month:</strong> ${feature.properties.Month || ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][new Date().getMonth()]}</p>
+              <p><strong>Year:</strong> ${feature.properties.Year || new Date().getFullYear()}</p>
+              <p><strong>Lat:</strong> ${center.lat.toFixed(11)}</p>
+              <p><strong>Long:</strong> ${center.lng.toFixed(9)}</p>
+              <p><strong>Area:</strong> ${area}</p>
+              <p><strong>Perimeter:</strong> ${perimeter}</p>
+              <p><strong>Sitio:</strong> ${feature.properties.Sitio || feature.properties.sitio || 'N/A'}</p>
+              <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+            </div>`;
             
-            // First add ordered properties if they exist
-            for (const key of orderedKeys) {
-              if (feature.properties[key] !== undefined && feature.properties[key] !== null) {
-                // Format the property name for better readability
-                const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${feature.properties[key]}</p>`;
-              }
-            }
-            
-            // Then add any remaining properties (except those we want to skip)
-            for (const [key, value] of Object.entries(feature.properties)) {
-              // Skip already added ordered keys, style object, id, coordinates and null/undefined values
-              if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
-                  key === 'coordinates' || key === 'popupContent' || 
-                  value === null || value === undefined) continue;
-              // Format the property name for better readability
-              const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-              popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
-            }
-            
-            popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
-            popupContent += '</div>';
             layer.bindPopup(popupContent);
           }
         }
@@ -832,43 +828,59 @@ const DrawingTools = () => {
               }
             }
             
+            // Add coordinates for polylines
+            if (item.geometry.type === "LineString") {
+              const latlngs = actualLayer.getLatLngs();
+              actualLayer.feature.properties.coordinates = formatCoordinates(latlngs);
+              
+              // Calculate length
+              const length = calculatePerimeter(actualLayer);
+              actualLayer.feature.properties.length = length;
+            }
+            
+            // Add coordinates for markers and circles
+            if (item.geometry.type === "Point") {
+              const latlng = actualLayer.getLatLng();
+              actualLayer.feature.properties.coordinates = `[${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}]`;
+            }
+            
+            if (item.geometry.type === "Point" && actualLayer instanceof L.Circle) {
+              const center = actualLayer.getLatLng();
+              const radius = actualLayer.getRadius();
+              actualLayer.feature.properties.coordinates = `Center: [${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}]`;
+              actualLayer.feature.properties.radius = radius.toFixed(2) + " m";
+            }
+            
             // Create popup with feature information format
-            let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+            // Get center coordinates for the polygon
+            const center = item.geometry.type === "Polygon" || item.geometry.type === "LineString" ? 
+                  L.polygon(actualLayer.getLatLngs()[0]).getBounds().getCenter() : 
+                  (actualLayer.getLatLng ? actualLayer.getLatLng() : { lat: 0, lng: 0 });
             
-            // Add a title based on the feature type
-            const featureType = actualLayer.feature.properties.Type || actualLayer.feature.properties.type || "Feature";
-            popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+            // Get area and perimeter for formatting
+            const area = actualLayer.feature.properties.area || '';
+            const perimeter = actualLayer.feature.properties.perimeter || '';
             
-            // Order of properties for shapefile format
-            const orderedKeys = [
-              'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
-              'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
-              'Lat', 'Long', 'Area', 'Perimeter'
-            ];
-            
-            // First add ordered properties if they exist
-            for (const key of orderedKeys) {
-              if (actualLayer.feature.properties[key] !== undefined && actualLayer.feature.properties[key] !== null) {
-                // Format the property name for better readability
-                const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${actualLayer.feature.properties[key]}</p>`;
-              }
-            }
-            
-            // Then add any remaining properties (except those we want to skip)
-            for (const [key, value] of Object.entries(actualLayer.feature.properties)) {
-              // Skip already added ordered keys, style object, id, coordinates and null/undefined values
-              if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
-                  key === 'coordinates' || key === 'popupContent' || 
-                  value === null || value === undefined) continue;
-              // Format the property name for better readability
-              const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-              popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
-            }
-            
-            // Add "Add Information" link
-            popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
-            popupContent += '</div>';
+            // Create popup content with the exact format requested
+            const popupContent = `<div class="popup-content p-3">
+              <p><strong>Shape Leng:</strong> ${perimeter ? parseFloat(perimeter.replace(/[^\d.]/g, '')).toFixed(8) : 'N/A'}</p>
+              <p><strong>Shape Area:</strong> ${area ? parseFloat(area.replace(/[^\d.]/g, '')).toFixed(7) : 'N/A'}</p>
+              <p><strong>Sitio:</strong> N/A</p>
+              <p><strong>Barangay:</strong> N/A</p>
+              <p><strong>Municipali:</strong> N/A</p>
+              <p><strong>AssessedBy:</strong> N/A</p>
+              <p><strong>Index Code:</strong> N/A</p>
+              <p><strong>Proponent:</strong> N/A</p>
+              <p><strong>Prov:</strong> N/A</p>
+              <p><strong>Type:</strong> ${actualLayer.feature.properties.type}</p>
+              <p><strong>Month:</strong> ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][new Date().getMonth()]}</p>
+              <p><strong>Year:</strong> ${new Date().getFullYear()}</p>
+              <p><strong>Lat:</strong> ${center.lat.toFixed(11)}</p>
+              <p><strong>Long:</strong> ${center.lng.toFixed(9)}</p>
+              <p><strong>Area:</strong> ${area}</p>
+              <p><strong>Perimeter:</strong> ${perimeter}</p>
+              <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+            </div>`;
             
             // Bind popup
             actualLayer.bindPopup(popupContent);
@@ -1014,43 +1026,35 @@ const DrawingTools = () => {
     }
     
     // Create popup with feature information format
-    let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+    // Get center coordinates for the polygon
+    const center = type === 'polygon' || type === 'rectangle' ? 
+                  L.polygon(layer.getLatLngs()[0]).getBounds().getCenter() : 
+                  (layer.getLatLng ? layer.getLatLng() : { lat: 0, lng: 0 });
     
-    // Add a title based on the feature type
-    const featureType = layer.feature.properties.type || "Feature";
-    popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+    // Get area and perimeter for formatting
+    const area = layer.feature.properties.Area || '';
+    const perimeter = layer.feature.properties.Perimeter || '';
     
-    // Order of properties for shapefile format
-    const orderedKeys = [
-      'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
-      'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
-      'Lat', 'Long', 'Area', 'Perimeter'
-    ];
-    
-    // First add ordered properties if they exist
-    for (const key of orderedKeys) {
-      if (layer.feature.properties[key] !== undefined && layer.feature.properties[key] !== null) {
-        // Format the property name for better readability
-        const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-        popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${layer.feature.properties[key]}</p>`;
-      }
-    }
-    
-    // Then add any remaining properties (except those we want to skip)
-    for (const [key, value] of Object.entries(layer.feature.properties)) {
-      // Skip already added ordered keys, style object, id, coordinates and null/undefined values
-      if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
-          key === 'coordinates' || key === 'popupContent' || 
-          value === null || value === undefined) continue;
-      
-      // Format the property name for better readability
-      const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-      popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
-    }
-    
-    // Add "Add Information" link
-    popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
-    popupContent += '</div>';
+    // Create popup content with the exact format requested
+    const popupContent = `<div class="popup-content p-3">
+      <p><strong>Shape Leng:</strong> ${perimeter ? parseFloat(perimeter.replace(/[^\d.]/g, '')).toFixed(8) : 'N/A'}</p>
+      <p><strong>Shape Area:</strong> ${area ? parseFloat(area.replace(/[^\d.]/g, '')).toFixed(7) : 'N/A'}</p>
+      <p><strong>Barangay:</strong> N/A</p>
+      <p><strong>Municipali:</strong> N/A</p>
+      <p><strong>AssessedBy:</strong> N/A</p>
+      <p><strong>Index Code:</strong> N/A</p>
+      <p><strong>Proponent:</strong> N/A</p>
+      <p><strong>Prov:</strong> N/A</p>
+      <p><strong>Type:</strong> ${layer.feature.properties.type}</p>
+      <p><strong>Month:</strong> ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][new Date().getMonth()]}</p>
+      <p><strong>Year:</strong> ${new Date().getFullYear()}</p>
+      <p><strong>Lat:</strong> ${center.lat.toFixed(11)}</p>
+      <p><strong>Long:</strong> ${center.lng.toFixed(9)}</p>
+      <p><strong>Area:</strong> ${area}</p>
+      <p><strong>Perimeter:</strong> ${perimeter}</p>
+      <p><strong>Sitio:</strong> N/A</p>
+      <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+    </div>`;
     
     // Bind popup
     layer.bindPopup(popupContent);
@@ -1087,11 +1091,11 @@ const DrawingTools = () => {
         fillOpacity: 0.5,
         weight: 3
       };
-      layer.on('mouseover', () => {
-        layer.setStyle({
-          fillOpacity: 0.8
-        });
-      });
+      // layer.on('mouseover', () => {
+      //   layer.setStyle({
+      //     fillOpacity: 0.8
+      //   });
+      // });
       layer.on('mouseout', () => {
         layer.setStyle({
           fillOpacity: 0.5
@@ -1219,16 +1223,25 @@ const DrawingTools = () => {
           
           // Update popup with success message
           item.layer.bindPopup(`<div class="popup-content p-3">
-            <h4 class="font-bold mb-2">Polygon Saved</h4>
-            <p><strong>ID:</strong> ${result.id || 'N/A'}</p>
-            <p><strong>Location:</strong> ${formData.barangay}, ${formData.municipal}</p>
-            <p><strong>Type:</strong> ${formData.type}</p>
-            <p><strong>Proponent:</strong> ${formData.proponent}</p>
-            <p><strong>Assessed By:</strong> ${formData.assessed_by || 'N/A'}</p>
+            <p><strong>Shape Leng:</strong> ${item.data.perimeter ? parseFloat(item.data.perimeter.replace(/[^\d.]/g, '')).toFixed(8) : 'N/A'}</p>
+            <p><strong>Shape Area:</strong> ${item.data.area ? parseFloat(item.data.area.replace(/[^\d.]/g, '')).toFixed(7) : 'N/A'}</p>
+            <p><strong>Barangay:</strong> ${formData.barangay}</p>
+            <p><strong>Municipali:</strong> ${formData.municipal}</p>
+            <p><strong>AssessedBy:</strong> ${formData.assessed_by || 'N/A'}</p>
             <p><strong>Index Code:</strong> ${formData.index_code || 'N/A'}</p>
+            <p><strong>Proponent:</strong> ${formData.proponent || 'N/A'}</p>
+            <p><strong>Prov:</strong> ${formData.province}</p>
+            <p><strong>Type:</strong> ${formData.type}</p>
+            <p><strong>Month:</strong> ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][now.getMonth()]}</p>
+            <p><strong>Year:</strong> ${now.getFullYear()}</p>
+            <p><strong>Lat:</strong> ${item.layer.getCenter ? item.layer.getCenter().lat.toFixed(11) : 'N/A'}</p>
+            <p><strong>Long:</strong> ${item.layer.getCenter ? item.layer.getCenter().lng.toFixed(9) : 'N/A'}</p>
             <p><strong>Area:</strong> ${item.data.area}</p>
             <p><strong>Perimeter:</strong> ${item.data.perimeter}</p>
-            <p><strong>Date:</strong> ${now.getMonth() + 1}/${now.getFullYear()}</p>
+            <p><strong>AssessedBy:</strong> ${formData.assessed_by || 'N/A'}</p>
+            <p><strong>Index Code:</strong> ${formData.index_code || 'N/A'}</p>
+            <p><strong>Proponent:</strong> ${formData.proponent || 'N/A'}</p>
+            <p><strong>Sitio:</strong> ${formData.sitio || 'N/A'}</p>
           </div>`);
           
           successCount++;
@@ -1757,42 +1770,50 @@ const DrawingTools = () => {
       });
       
       // Create popup with feature information format
-      let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+      // Make sure we're using the correct property names for area and perimeter
+      const area = currentPolygon.feature.properties.Area || currentPolygon.feature.properties.area || '';
+      const perimeter = currentPolygon.feature.properties.Perimeter || currentPolygon.feature.properties.perimeter || '';
       
-      // Add a title based on the feature type
-      const featureType = currentPolygon.feature.properties.type || "Feature";
-      popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
-      
-      // Order of properties for shapefile format
-      const orderedKeys = [
-        'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
-        'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
-        'Lat', 'Long', 'Area', 'Perimeter'
-      ];
-      
-      // First add ordered properties if they exist
-      for (const key of orderedKeys) {
-        if (currentPolygon.feature.properties[key] !== undefined && currentPolygon.feature.properties[key] !== null) {
-          // Format the property name for better readability
-          const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-          popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${currentPolygon.feature.properties[key]}</p>`;
-        }
+      // Ensure these values are also stored in the standardized property names
+      if (area) {
+        currentPolygon.feature.properties.Area = area;
+        currentPolygon.feature.properties.area = area;
       }
       
-      // Then add any remaining properties (except those we want to skip)
-      for (const [key, value] of Object.entries(currentPolygon.feature.properties)) {
-        // Skip already added ordered keys, style object, id, coordinates and null/undefined values
-        if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
-            key === 'coordinates' || key === 'popupContent' || 
-            value === null || value === undefined) continue;
-        // Format the property name for better readability
-        const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-        popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+      if (perimeter) {
+        currentPolygon.feature.properties.Perimeter = perimeter;
+        currentPolygon.feature.properties.perimeter = perimeter;
+        currentPolygon.feature.properties.Shape_Leng = parseFloat(perimeter.toString().replace(/[^\d.]/g, '')).toFixed(8);
       }
       
-      // Add "Add Information" link
-      popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
-      popupContent += '</div>';
+      // Also store the Shape_Area property
+      if (area) {
+        currentPolygon.feature.properties.Shape_Area = parseFloat(area.toString().replace(/[^\d.]/g, '')).toFixed(7);
+      }
+      
+      // Store lat/long in properties
+      currentPolygon.feature.properties.Lat = currentPolygon.getCenter ? currentPolygon.getCenter().lat.toFixed(11) : 'N/A';
+      currentPolygon.feature.properties.Long = currentPolygon.getCenter ? currentPolygon.getCenter().lng.toFixed(9) : 'N/A';
+      
+      // Create popup content with the exact format requested
+      const popupContent = `<div class="popup-content p-3">
+        <p><strong>Shape Leng:</strong> ${perimeter ? parseFloat(perimeter.toString().replace(/[^\d.]/g, '')).toFixed(8) : 'N/A'}</p>
+        <p><strong>Shape Area:</strong> ${area ? parseFloat(area.toString().replace(/[^\d.]/g, '')).toFixed(7) : 'N/A'}</p>
+        <p><strong>Sitio:</strong> ${polygonFormData.sitio || 'N/A'}</p>
+        <p><strong>Barangay:</strong> ${polygonFormData.barangay}</p>
+        <p><strong>Municipali:</strong> ${polygonFormData.municipal}</p>
+        <p><strong>AssessedBy:</strong> ${polygonFormData.assessed_by || 'N/A'}</p>
+        <p><strong>Index Code:</strong> ${polygonFormData.index_code || 'N/A'}</p>
+        <p><strong>Proponent:</strong> ${polygonFormData.proponent || 'N/A'}</p>
+        <p><strong>Prov:</strong> ${polygonFormData.province}</p>
+        <p><strong>Type:</strong> ${polygonFormData.type}</p>
+        <p><strong>Month:</strong> ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][new Date().getMonth()]}</p>
+        <p><strong>Year:</strong> ${new Date().getFullYear()}</p>
+        <p><strong>Lat:</strong> ${currentPolygon.feature.properties.Lat}</p>
+        <p><strong>Long:</strong> ${currentPolygon.feature.properties.Long}</p>
+        <p><strong>Area:</strong> ${area}</p>
+        <p><strong>Perimeter:</strong> ${perimeter}</p>
+      </div>`;
       
       // Update the popup content
       currentPolygon.setPopupContent(popupContent);
@@ -2006,10 +2027,9 @@ const DrawingTools = () => {
                       className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     >
                       <option value="User Submitted">User Submitted</option>
-                      <option value="Mining">Mining</option>
-                      <option value="Quarry">Quarry</option>
-                      <option value="Sand and Gravel">Sand and Gravel</option>
-                      <option value="Other">Other</option>
+                      <option value="CRT">CRT</option>
+                      <option value="GIR">GIR</option>
+                      <option value="SLF">SLF</option>
                     </select>
                   </label>
                 </div>

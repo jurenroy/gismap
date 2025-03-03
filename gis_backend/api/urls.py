@@ -1,7 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
-    StaffRegisterView,
     StaffLoginView,
     StaffDashboardView,
     check_username_exists,
@@ -23,9 +22,8 @@ urlpatterns = [
     path('', include('djoser.urls.jwt')),
     
     # Staff endpoints
-    path('staff/register/', StaffRegisterView.as_view(), name='staff-register'),
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
-    path('staff/dashboard/', StaffDashboardView.as_view(), name='staff-dashboard'),
+    path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
     

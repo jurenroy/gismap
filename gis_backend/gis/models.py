@@ -55,12 +55,12 @@ class User(AbstractUser):
 
 class Staff(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    username = models.CharField(max_length=150, unique=True, default='username')
-    email = models.EmailField(unique=True, default='admin@example.com')
-    password = models.CharField(max_length=128, default='password')  # Will store hashed password
-    first_name = models.CharField(max_length=150, default='Staff')
+    username = models.CharField(max_length=150, unique=True)
+    email = models.EmailField(unique=True)
+    password = models.CharField(max_length=128)  # Will store hashed password
+    first_name = models.CharField(max_length=150)
     middle_name = models.CharField(max_length=150, null=True, blank=True)
-    last_name = models.CharField(max_length=150, default='User')
+    last_name = models.CharField(max_length=150)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=now)
     updated_at = models.DateTimeField(auto_now=True)

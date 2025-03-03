@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import User, Proponent, Type, AreaAssessment, Polygons
+from .models import User, Proponent, Type, AreaAssessment, Polygons, Staff
 from django.contrib.auth.admin import UserAdmin as DefaultUserAdmin
 from django.contrib.gis.admin import GISModelAdmin
 
@@ -27,8 +27,19 @@ class PolygonModelAdmin(GISModelAdmin):
     list_display = ('fid', 'index_code', 'municipal', 'province', 'type', 'shape_area')
     search_fields = ('index_code', 'municipal', 'province', 'type')
 
+class StaffAdmin(admin.ModelAdmin):
+    list_display = ('username', 'email', 'first_name', 'last_name', 'is_active', 'created_at')
+    search_fields = ('username', 'email', 'first_name', 'last_name')
+    list_filter = ('is_active',)
+    fieldsets = (
+        (None, {'fields': ('username', 'password')}),
+        ('Personal info', {'fields': ('first_name', 'middle_name', 'last_name', 'email')}),
+        ('Status', {'fields': ('is_active',)}),
+    )
+
 admin.site.register(User, UserAdmin)
 admin.site.register(Proponent)
 admin.site.register(Type)
 admin.site.register(AreaAssessment)
 admin.site.register(Polygons, PolygonModelAdmin)
+admin.site.register(Staff, StaffAdmin)

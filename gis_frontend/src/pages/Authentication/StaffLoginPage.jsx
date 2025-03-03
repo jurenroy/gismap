@@ -52,18 +52,11 @@ export default function StaffLoginPage() {
       console.log("Login response:", response.data);
 
       if (response.status === 200) {
-        const { access, refresh, id, username, email, first_name, last_name } = response.data;
+        const { access, refresh } = response.data;
         
-        // Store tokens and user info
-        localStorage.setItem(ACCESS_TOKEN, access); // Use constant for consistency
-        localStorage.setItem(REFRESH_TOKEN, refresh); // Use constant for consistency
-        localStorage.setItem("staffAccessToken", access); // Keep this for backward compatibility
-        localStorage.setItem("staffRefreshToken", refresh); // Keep this for backward compatibility
-        localStorage.setItem("staffId", id);
-        localStorage.setItem("staffUsername", username);
-        localStorage.setItem("staffEmail", email);
-        localStorage.setItem("staffName", `${first_name} ${last_name}`);
-        localStorage.setItem("isStaff", "true");
+        // Store tokens using standard approach
+        localStorage.setItem(ACCESS_TOKEN, access);
+        localStorage.setItem(REFRESH_TOKEN, refresh);
         
         console.log("Login successful, navigating to staff homepage");
         navigate("/staff/homepage", { replace: true });
