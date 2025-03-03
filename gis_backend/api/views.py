@@ -264,55 +264,36 @@ class SavePolygonView(APIView):
 
 class GeoServerWFSView(APIView):
     permission_classes = [AllowAny]
-
+    
     def get(self, request):
         try:
-            # Default GeoServer URL and layer
-            default_url = 'http://localhost:9090/geoserver/denr_mgb_gis/ows'
-            default_layer = 'denr_mgb_gis:mgb_gis_polygons'
+            # Get parameters from request
+            service = request.GET.get('service', 'WFS')
+            version = request.GET.get('version', '2.0.0')
+            request_type = request.GET.get('request', 'GetFeature')
+            type_name = request.GET.get('typeName', 'gis:Polygons')
             
-            # Get parameters from request or use defaults
-            geoserver_url = request.GET.get('url', default_url)
-            layer_name = request.GET.get('layer', default_layer)
-            
-            # GeoServer WFS parameters
-            params = {
-                'service': 'WFS',
-                'version': '1.0.0',
-                'request': 'GetFeature',
-                'typeName': layer_name,
-                'outputFormat': 'application/json'
-            }
+            # Construct GeoServer URL
+            geoserver_url = settings.GEOSERVER_URL
+            url = f"{geoserver_url}?service={service}&version={version}&request={request_type}&typeName={type_name}"
             
             # Make request to GeoServer
-            response = requests.get(geoserver_url, params=params)
+            response = requests.get(url)
             
-            # Log the request for debugging
-            logger.info(f"GeoServer request: {response.url}")
-            
+            # Check if response is successful
             if response.status_code == 200:
-                # Return the GeoJSON data directly
+                # Return GeoServer response
                 return Response(response.json())
             else:
-                logger.error(f"GeoServer error: {response.status_code} - {response.text}")
-                return Response({
-                    'error': 'Failed to fetch data from GeoServer',
-                    'status': response.status_code,
-                    'detail': response.text
-                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+                return Response(
+                    {"error": f"GeoServer returned status code {response.status_code}"},
+                    status=status.HTTP_502_BAD_GATEWAY
+                )
         except Exception as e:
-            logger.exception("Error in GeoServerWFSView")
-            return Response({
-                'error': 'Failed to process WFS request',
-                'detail': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-class StaffRegisterView(generics.CreateAPIView):
-    queryset = Staff.objects.all()
-    serializer_class = StaffSerializer
-    permission_classes = [AllowAny]
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 class StaffLoginView(generics.GenericAPIView):
     serializer_class = StaffLoginSerializer
@@ -573,51 +554,69 @@ class IsStaff(BasePermission):
             return False
 
 class StaffDashboardView(generics.RetrieveAPIView):
-    permission_classes = [IsStaff]
+    permission_classes = [AllowAny]
     
     def get(self, request):
         try:
-            # Extract the staff ID from the JWT token
+            # Extract the token from the request
             auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-            if not auth_header.startswith('JWT '):
+            if not auth_header:
                 return Response(
-                    {'error': 'Authorization header must start with JWT'}, 
+                    {'error': 'Authorization header is required'}, 
                     status=status.HTTP_401_UNAUTHORIZED
                 )
                 
             token = auth_header.split(' ')[1]
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
             
-            staff_id = payload.get('staff_id')
-            if not staff_id:
+            try:
+                # Try to decode the token
+                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+                
+                # Check if it's a staff token
+                staff_id = payload.get('staff_id')
+                if staff_id:
+                    try:
+                        # Get the staff user
+                        staff = Staff.objects.get(id=staff_id)
+                        
+                        # Return staff data
+                        return Response({
+                            'status': 'success',
+                            'message': 'Staff dashboard data retrieved successfully',
+                            'data': {
+                                'id': str(staff.id),
+                                'username': staff.username,
+                                'email': staff.email,
+                                'first_name': staff.first_name,
+                                'middle_name': staff.middle_name,
+                                'last_name': staff.last_name,
+                                'is_active': staff.is_active
+                            }
+                        })
+                    except Staff.DoesNotExist:
+                        return Response(
+                            {'error': 'Staff user not found'}, 
+                            status=status.HTTP_404_NOT_FOUND
+                        )
+                else:
+                    return Response(
+                        {'error': 'Not a staff token'}, 
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+                    
+            except jwt.ExpiredSignatureError:
                 return Response(
-                    {'error': 'Invalid token payload'}, 
+                    {'error': 'Token has expired'}, 
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+            except jwt.InvalidTokenError:
+                return Response(
+                    {'error': 'Invalid token'}, 
                     status=status.HTTP_401_UNAUTHORIZED
                 )
                 
-            # Get the staff user
-            staff = Staff.objects.get(id=staff_id)
-            
-            # Return staff data
-            return Response({
-                'status': 'success',
-                'message': 'Staff dashboard data retrieved successfully',
-                'data': {
-                    'id': str(staff.id),
-                    'username': staff.username,
-                    'email': staff.email,
-                    'first_name': staff.first_name,
-                    'middle_name': staff.middle_name,
-                    'last_name': staff.last_name
-                }
-            })
-        except Staff.DoesNotExist:
-            return Response(
-                {'error': 'Staff not found'}, 
-                status=status.HTTP_404_NOT_FOUND
-            )
         except Exception as e:
-            logger.error(f"Error in staff dashboard: {str(e)}")
+            logger.error(f"Staff dashboard error: {str(e)}")
             return Response(
                 {'error': str(e)}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR

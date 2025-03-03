@@ -24,7 +24,6 @@ from api.views import (
     SavePolygonView,
     PolygonViewSet,
     StaffLoginView,
-    StaffRegisterView,
     StaffDashboardView
 )
 from rest_framework.routers import DefaultRouter
@@ -66,7 +65,6 @@ urlpatterns = [
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 
     # Staff authentication endpoints
-    path('staff/register/', StaffRegisterView.as_view(), name='staff-register'),
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
 

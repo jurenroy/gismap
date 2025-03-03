@@ -198,7 +198,6 @@ class StaffLoginSerializer(serializers.Serializer):
 
             logger.info(f"Staff login successful: {staff.username}")
             return data
-
         except Exception as e:
             logger.error(f"Staff login error: {str(e)}")
             raise

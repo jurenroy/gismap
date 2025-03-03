@@ -3,31 +3,22 @@ import axios from "axios";
 import { useState, useEffect } from "react";
 import { ACCESS_TOKEN } from "../constants"; // Import constants
 
-function AdminProtectedRoute({ children }) {
+function StaffProtectedRoute({ children }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const location = useLocation();
 
   const checkAuth = async () => {
     try {
-      // Try both token formats
-      const staffToken = localStorage.getItem("staffAccessToken");
-      const standardToken = localStorage.getItem(ACCESS_TOKEN);
-      const token = staffToken || standardToken;
-      const isStaff = localStorage.getItem("isStaff");
+      // Get the token from localStorage
+      const token = localStorage.getItem(ACCESS_TOKEN);
       
-      console.log("Tokens available:", {
-        staffToken: !!staffToken,
-        standardToken: !!standardToken,
-        isStaff
-      });
-      
-      if (!token || isStaff !== "true") {
-        console.log("No staff access token found or not a staff member");
-        throw new Error("Staff access required");
+      if (!token) {
+        console.log("No access token found");
+        throw new Error("Authentication required");
       }
 
-      console.log("Making request to staff homepage with JWT token");
+      console.log("Making request to staff homepage with token");
       
       // Verify with backend
       const response = await axios.get(
@@ -51,14 +42,8 @@ function AdminProtectedRoute({ children }) {
       }
       setIsAuthorized(false);
       
-      // Clean up stored data
-      localStorage.removeItem("staffAccessToken");
-      localStorage.removeItem("staffRefreshToken");
-      localStorage.removeItem("staffId");
-      localStorage.removeItem("staffUsername");
-      localStorage.removeItem("staffEmail");
-      localStorage.removeItem("staffName");
-      localStorage.removeItem("isStaff");
+      // Clean up stored data if authentication fails
+      localStorage.removeItem(ACCESS_TOKEN);
     } finally {
       setIsLoading(false);
     }
@@ -83,4 +68,4 @@ function AdminProtectedRoute({ children }) {
   return children;
 }
 
-export default AdminProtectedRoute;
+export default StaffProtectedRoute;
