@@ -21,6 +21,7 @@ import { useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
+import "leaflet-geometryutil"; // Import GeometryUtil for area calculations
 import { useDrawing } from "../context/DrawingContext";
 import { 
   IoLocationSharp,
@@ -33,6 +34,11 @@ import {
   IoTrashOutline
 } from "react-icons/io5";
 import { TbLine, TbPolygon } from "react-icons/tb";
+import { nanoid } from 'nanoid';
+
+// Create a global reference to the drawnItems layer group
+// This will be accessible by other components
+window.drawnItemsLayerGroup = null;
 
 /**
  * DrawingTools component
@@ -243,12 +249,72 @@ const DrawingTools = () => {
   };
   
   /**
+   * Calculate area of a polygon
+   * 
+   * @param {L.Polygon} polygon - Polygon to calculate area for
+   * @returns {String} Formatted area
+   */
+  const calculateArea = (polygon) => {
+    try {
+      // Get area in square meters
+      const area = L.GeometryUtil.geodesicArea(polygon.getLatLngs()[0]);
+      
+      // Format based on size
+      if (area >= 1000000) {
+        return (area / 1000000).toFixed(2) + " km²";
+      } else if (area >= 10000) {
+        return (area / 10000).toFixed(2) + " ha";
+      } else {
+        return area.toFixed(2) + " m²";
+      }
+    } catch (error) {
+      console.error("Error calculating area:", error);
+      return "N/A";
+    }
+  };
+  
+  /**
+   * Format coordinates to a readable string
+   * 
+   * @param {Array} latlngs - Array of LatLng objects
+   * @returns {String} Formatted coordinates
+   */
+  const formatCoordinates = (latlngs) => {
+    try {
+      // For polygons, we'll just show the first 3 points and indicate if there are more
+      const coordsToShow = latlngs.slice(0, 3);
+      let coordString = coordsToShow.map(coord => 
+        `[${coord.lat.toFixed(6)}, ${coord.lng.toFixed(6)}]`
+      ).join(', ');
+      
+      if (latlngs.length > 3) {
+        coordString += `, ... (${latlngs.length} points total)`;
+      }
+      
+      return coordString;
+    } catch (error) {
+      console.error("Error formatting coordinates:", error);
+      return "N/A";
+    }
+  };
+  
+  /**
    * Load GeoJSON data onto the map
    * 
    * @param {Object} geojson - GeoJSON data to load
    */
   const loadGeoJSONOnMap = (geojson) => {
-    if (!geojson || !geojson.features || !map) return;
+    if (!geojson || !map) {
+      console.error("Invalid GeoJSON data or map not initialized");
+      setStatusMessage("Error: Invalid GeoJSON data");
+      return;
+    }
+    
+    if (!geojson.features) {
+      console.error("GeoJSON data missing features array", geojson);
+      setStatusMessage("Error: Invalid GeoJSON format (missing features)");
+      return;
+    }
     
     try {
       // Clear existing GeoServer layers
@@ -267,49 +333,196 @@ const DrawingTools = () => {
         onEachFeature: (feature, layer) => {
           // Add popups with properties
           if (feature.properties) {
-            let popupContent = '<div class="custom-popup">';
-            popupContent += '<h4>Polygon Information</h4>';
+            let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
             
-            // Add each property to the popup
-            for (const [key, value] of Object.entries(feature.properties)) {
-              popupContent += `<p><strong>${key}:</strong> ${value}</p>`;
+            // Add a title based on the feature type or GIR as default for shapefiles
+            const featureType = feature.properties.Type || feature.properties.type || "GIR";
+            popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+            
+            // Order of properties for shapefile format
+            const orderedKeys = [
+              'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
+              'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
+              'Lat', 'Long', 'Area', 'Perimeter'
+            ];
+            
+            // First add ordered properties if they exist
+            for (const key of orderedKeys) {
+              if (feature.properties[key] !== undefined && feature.properties[key] !== null) {
+                // Format the property name for better readability
+                const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${feature.properties[key]}</p>`;
+              }
             }
             
+            // Then add any remaining properties (except those we want to skip)
+            for (const [key, value] of Object.entries(feature.properties)) {
+              // Skip already added ordered keys, style object, id, coordinates and null/undefined values
+              if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
+                  key === 'coordinates' || key === 'popupContent' || 
+                  value === null || value === undefined) continue;
+              // Format the property name for better readability
+              const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+            }
+            
+            popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
             popupContent += '</div>';
             layer.bindPopup(popupContent);
           }
         }
       });
       
+      // Check if the GeoJSON layer has any layers
+      if (geoJsonLayer.getLayers().length === 0) {
+        console.warn("GeoJSON data contains no valid geometries");
+        setStatusMessage("Warning: No valid geometries found in the uploaded file");
+        return;
+      }
+      
       // Add each feature to the GeoServer layer group
       geoJsonLayer.eachLayer(layer => {
+        // Add area and coordinates for polygons
+        if (layer instanceof L.Polygon && layer.feature) {
+          // Calculate area if not already present
+          if (!layer.feature.properties.area && !layer.feature.properties.Area) {
+            const area = calculateArea(layer);
+            layer.feature.properties.Area = area;
+          }
+          
+          // Get coordinates if not already present
+          if (!layer.feature.properties.coordinates) {
+            const latlngs = layer.getLatLngs()[0];
+            layer.feature.properties.coordinates = formatCoordinates(latlngs);
+          }
+          
+          // Calculate perimeter if not already present
+          if (!layer.feature.properties.perimeter && !layer.feature.properties.Perimeter) {
+            const perimeter = calculatePerimeter(layer);
+            layer.feature.properties.Perimeter = perimeter;
+          }
+          
+          // Create popup with feature information
+          let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+          
+          // Add a title based on the feature type
+          const featureType = layer.feature.properties.type || "Feature";
+          popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+          
+          // Add each property to the popup
+          for (const [key, value] of Object.entries(layer.feature.properties)) {
+            // Skip style object, id, coordinates and null/undefined values
+            if (key === 'style' || key === 'id' || key === 'coordinates' || key === 'popupContent' || 
+                value === null || value === undefined) continue;
+            // Format the property name for better readability
+            const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+            popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+          }
+          
+          popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
+          popupContent += '</div>';
+          
+          // Bind popup
+          layer.bindPopup(popupContent);
+        }
+        
         geoServerLayersRef.current.addLayer(layer);
       });
       
       // Fit the map to the GeoJSON bounds if there are features
       if (geojson.features.length > 0) {
-        map.fitBounds(geoServerLayersRef.current.getBounds());
+        try {
+          map.fitBounds(geoServerLayersRef.current.getBounds());
+        } catch (e) {
+          console.warn("Could not fit bounds to features:", e);
+          // If fitting bounds fails, try to center on the first feature
+          if (geoJsonLayer.getLayers()[0]) {
+            const firstLayer = geoJsonLayer.getLayers()[0];
+            if (firstLayer.getLatLng) {
+              map.setView(firstLayer.getLatLng(), 12);
+            } else if (firstLayer.getCenter) {
+              map.setView(firstLayer.getCenter(), 12);
+            }
+          }
+        }
       }
       
       console.log(`Loaded ${geojson.features.length} features onto the map`);
-      setStatusMessage(`Successfully loaded ${geojson.features.length} features from GeoServer`);
+      setStatusMessage(`Successfully loaded ${geojson.features.length} features from uploaded file`);
+      
+      // Clear status message after 5 seconds
+      setTimeout(() => {
+        setStatusMessage("");
+      }, 5000);
     } catch (error) {
       console.error("Error loading GeoJSON on map:", error);
       setStatusMessage(`Error loading data: ${error.message}`);
+      
+      // Clear status message after 10 seconds
+      setTimeout(() => {
+        setStatusMessage("");
+      }, 10000);
     }
   };
 
   /**
-   * Save drawn items to localStorage
-   *
-   * Serializes drawn items and saves them to localStorage
-   *
-   * @param {L.FeatureGroup} featureGroup Feature group containing drawn items
+   * Save drawings to localStorage
+   * Saves all drawn items with their styles and properties
    */
-  const saveDrawnItems = (featureGroup) => {
-    // This function is now deprecated as we're using GeoServer and PostGIS
-    // We'll keep it temporarily for backward compatibility
-    console.log("Using GeoServer and PostGIS instead of localStorage");
+  const saveDrawingsToLocalStorage = () => {
+    if (!drawnItemsRef.current) return;
+    
+    const layers = [];
+    
+    drawnItemsRef.current.eachLayer(layer => {
+      try {
+        // Skip layers without feature data
+        if (!layer.feature) return;
+        
+        // Get the GeoJSON representation
+        const geoJson = layer.toGeoJSON();
+        
+        // Make sure properties are preserved
+        if (layer.feature.properties) {
+          geoJson.properties = layer.feature.properties;
+          
+          // Save style information if available
+          if (layer.options) {
+            geoJson.properties.style = {
+              color: layer.options.color || "#3388ff",
+              weight: layer.options.weight || 3,
+              opacity: layer.options.opacity || 1,
+              fillOpacity: layer.options.fillOpacity || 0.2,
+              fillColor: layer.options.fillColor || layer.options.color || "#3388ff"
+            };
+          }
+        }
+        
+        // Make sure we have an ID
+        if (!geoJson.properties.id) {
+          geoJson.properties.id = Math.random().toString(36).substr(2, 9);
+        }
+        
+        // Save popup content if available
+        if (layer.getPopup()) {
+          const popupContent = layer.getPopup().getContent();
+          geoJson.properties.popupContent = popupContent;
+        }
+        
+        layers.push(geoJson);
+      } catch (error) {
+        console.error("Error saving layer to localStorage:", error);
+      }
+    });
+    
+    // Save to localStorage
+    localStorage.setItem('drawnItems', JSON.stringify(layers));
+    console.log(`Saved ${layers.length} drawn items to localStorage`);
+    
+    // Dispatch an event to notify other components that localStorage has been updated
+    // This is needed because the storage event only fires for other tabs
+    const event = new CustomEvent('localStorageUpdated', { detail: { key: 'drawnItems' } });
+    document.dispatchEvent(event);
   };
 
   /**
@@ -419,6 +632,56 @@ const DrawingTools = () => {
     };
   }, []);
 
+  // Listen for GIS file upload events
+  useEffect(() => {
+    const handleGeoFileUploaded = async (event) => {
+      const data = event.detail;
+      
+      try {
+        setIsLoading(true);
+        setStatusMessage("Loading uploaded GIS data...");
+        
+        if (data && data.geojson) {
+          // If the backend returns GeoJSON directly
+          loadGeoJSONOnMap(data.geojson);
+        } else if (data && data.url) {
+          // If the backend returns a URL to the GeoJSON
+          const response = await fetch(data.url);
+          if (!response.ok) {
+            throw new Error(`Failed to fetch GeoJSON from URL: ${response.statusText}`);
+          }
+          const geojson = await response.json();
+          loadGeoJSONOnMap(geojson);
+        } else {
+          // If we need to fetch from GeoServer
+          const geojson = await fetchPolygonsFromGeoServer();
+          loadGeoJSONOnMap(geojson);
+        }
+        
+        setStatusMessage("GIS data loaded successfully");
+      } catch (error) {
+        console.error("Error loading GIS data:", error);
+        setStatusMessage(`Error: ${error.message}`);
+        
+        // Clear error message after 5 seconds
+        setTimeout(() => {
+          setStatusMessage("");
+        }, 5000);
+        
+        throw error;
+      } finally {
+        setIsLoading(false);
+        // Clear message after 5 seconds
+        setTimeout(() => setStatusMessage(""), 5000);
+      }
+    };
+    
+    document.addEventListener("geoFileUploaded", handleGeoFileUploaded);
+    return () => {
+      document.removeEventListener("geoFileUploaded", handleGeoFileUploaded);
+    };
+  }, []);
+
   // Handle drawing mode changes
   useEffect(() => {
     // Clear any active drawing
@@ -509,56 +772,158 @@ const DrawingTools = () => {
     // Initialize drawing controls
     if (!map) return;
 
-    // Create a FeatureGroup to store editable layers
+    // Create a feature group to store drawn items
     const drawnItems = new L.FeatureGroup();
     drawnItemsRef.current = drawnItems;
     map.addLayer(drawnItems);
-
-    // Create a separate layer group for GeoServer data
+    
+    // Set the global reference for other components to access
+    window.drawnItemsLayerGroup = drawnItems;
+    
+    // Create a feature group for GeoServer layers
     const geoServerLayers = new L.FeatureGroup();
-    geoServerLayersRef.current = geoServerLayers;
     map.addLayer(geoServerLayers);
+    geoServerLayersRef.current = geoServerLayers;
     
     console.log("Setting up draw:created event listener");
     map.on(L.Draw.Event.CREATED, handleDrawCreated);
     
-    // Call the function to load GeoServer data
-    const loadGeoServerData = async () => {
+    // Restore drawn items from localStorage
+    const savedItems = localStorage.getItem('drawnItems');
+    if (savedItems) {
       try {
-        setIsLoading(true);
-        setStatusMessage("Loading data from GeoServer...");
+        const items = JSON.parse(savedItems);
+        console.log(`Restoring ${items.length} drawn items from localStorage`);
         
-        const data = await fetchPolygonsFromGeoServer();
-        if (data && data.features && data.features.length > 0) {
-          loadGeoJSONOnMap(data);
-        } else {
-          setStatusMessage("No features found in GeoServer data");
-        }
+        items.forEach(item => {
+          // Create a GeoJSON layer
+          const layer = L.geoJSON(item);
+          
+          // Extract the actual layer from the GeoJSON layer group
+          layer.eachLayer(actualLayer => {
+            // Apply stored style if available
+            if (item.properties && item.properties.style) {
+              actualLayer.setStyle(item.properties.style);
+            }
+            
+            // Make sure the feature property is set
+            actualLayer.feature = {
+              type: "Feature",
+              properties: item.properties || {}
+            };
+            
+            // Add area and coordinates for polygons and rectangles if not already present
+            if ((item.geometry.type === "Polygon" || actualLayer instanceof L.Polygon) && 
+                !actualLayer.feature.properties.area) {
+              // Calculate area
+              const area = calculateArea(actualLayer);
+              actualLayer.feature.properties.area = area;
+              
+              // Get coordinates if not already present
+              if (!actualLayer.feature.properties.coordinates) {
+                const latlngs = actualLayer.getLatLngs()[0];
+                actualLayer.feature.properties.coordinates = formatCoordinates(latlngs);
+              }
+              
+              // Calculate perimeter if not already present
+              if (!actualLayer.feature.properties.perimeter) {
+                const perimeter = calculatePerimeter(actualLayer);
+                actualLayer.feature.properties.perimeter = perimeter;
+              }
+            }
+            
+            // Create popup with feature information format
+            let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+            
+            // Add a title based on the feature type
+            const featureType = actualLayer.feature.properties.Type || actualLayer.feature.properties.type || "Feature";
+            popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+            
+            // Order of properties for shapefile format
+            const orderedKeys = [
+              'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
+              'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
+              'Lat', 'Long', 'Area', 'Perimeter'
+            ];
+            
+            // First add ordered properties if they exist
+            for (const key of orderedKeys) {
+              if (actualLayer.feature.properties[key] !== undefined && actualLayer.feature.properties[key] !== null) {
+                // Format the property name for better readability
+                const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${actualLayer.feature.properties[key]}</p>`;
+              }
+            }
+            
+            // Then add any remaining properties (except those we want to skip)
+            for (const [key, value] of Object.entries(actualLayer.feature.properties)) {
+              // Skip already added ordered keys, style object, id, coordinates and null/undefined values
+              if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
+                  key === 'coordinates' || key === 'popupContent' || 
+                  value === null || value === undefined) continue;
+              // Format the property name for better readability
+              const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+            }
+            
+            // Add "Add Information" link
+            popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
+            popupContent += '</div>';
+            
+            // Bind popup
+            actualLayer.bindPopup(popupContent);
+            
+            // Add event listener to the "Add Information" link after popup is opened
+            actualLayer.on('popupopen', () => {
+              setTimeout(() => {
+                const addInfoLink = document.getElementById('add-info-link');
+                if (addInfoLink) {
+                  addInfoLink.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    console.log("Add information link clicked");
+                    // Show the form
+                    setCurrentPolygon(actualLayer);
+                    setShowPolygonForm(true);
+                    // Close the popup
+                    actualLayer.closePopup();
+                  });
+                }
+              }, 100);
+            });
+            
+            // Add the layer to the drawn items layer
+            drawnItemsRef.current.addLayer(actualLayer);
+          });
+        });
       } catch (error) {
-        console.error("Error loading from GeoServer:", error);
-        setStatusMessage(`Error loading data: ${error.message}`);
-      } finally {
-        setIsLoading(false);
-        // Clear message after 5 seconds
-        setTimeout(() => setStatusMessage(""), 5000);
+        console.error("Error restoring drawn items from localStorage:", error);
+      }
+    }
+    
+    // Listen for drawing deleted events from LayersControl
+    const handleDrawingDeleted = (event) => {
+      const { id } = event.detail;
+      console.log(`Drawing deleted event received for id: ${id}`);
+      
+      if (drawnItemsRef.current) {
+        // Find and remove the layer with the matching id
+        drawnItemsRef.current.eachLayer(layer => {
+          if (layer.feature && layer.feature.properties && layer.feature.properties.id === id) {
+            drawnItemsRef.current.removeLayer(layer);
+            // Update localStorage after removal
+            saveDrawingsToLocalStorage();
+          }
+        });
       }
     };
     
-    // Call the function to load GeoServer data
-    loadGeoServerData();
-
-    // Add layer control to toggle between drawn items and GeoServer data
-    const baseLayerMaps = {};
-    const overlayMaps = {
-      "Drawing": drawnItems,
-      "GeoServer Data": geoServerLayers
-    };
-    L.control.layers(baseLayerMaps, overlayMaps).addTo(map);
+    document.addEventListener('drawingDeletedEvent', handleDrawingDeleted);
 
     // Clean up on unmount
     return () => {
       // Remove event listener
       map.off(L.Draw.Event.CREATED, handleDrawCreated);
+      document.removeEventListener('drawingDeletedEvent', handleDrawingDeleted);
       
       if (drawingLayerRef.current) {
         drawingLayerRef.current.disable();
@@ -597,19 +962,131 @@ const DrawingTools = () => {
     const layer = e.layer;
     const type = e.layerType;
     
-    // Apply styling based on shape type
+    // Generate a unique ID for this drawing
+    const uniqueId = nanoid();
+    
+    // Set feature properties for the drawn item
+    layer.feature = {
+      type: "Feature",
+      properties: {
+        id: uniqueId,
+        type: type.charAt(0).toUpperCase() + type.slice(1),
+        createdAt: new Date().toISOString()
+      }
+    };
+    
+    // For polygons, calculate area and perimeter
+    if (type === 'polygon' || type === 'rectangle') {
+      // Calculate area
+      const area = calculateArea(layer);
+      layer.feature.properties.Area = area;
+      
+      // Get coordinates
+      const latlngs = layer.getLatLngs()[0];
+      layer.feature.properties.coordinates = formatCoordinates(latlngs);
+      
+      // Calculate perimeter
+      const perimeter = calculatePerimeter(layer);
+      layer.feature.properties.Perimeter = perimeter;
+    }
+    
+    // Add coordinates for polylines
     if (type === "polyline") {
-      layer.setStyle({
+      const latlngs = layer.getLatLngs();
+      layer.feature.properties.coordinates = formatCoordinates(latlngs);
+      
+      // Calculate length
+      const length = calculatePerimeter(layer);
+      layer.feature.properties.length = length;
+    }
+    
+    // Add coordinates for markers and circles
+    if (type === "marker") {
+      const latlng = layer.getLatLng();
+      layer.feature.properties.coordinates = `[${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}]`;
+    }
+    
+    if (type === "circle") {
+      const center = layer.getLatLng();
+      const radius = layer.getRadius();
+      layer.feature.properties.coordinates = `Center: [${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}]`;
+      layer.feature.properties.radius = radius.toFixed(2) + " m";
+    }
+    
+    // Create popup with feature information format
+    let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+    
+    // Add a title based on the feature type
+    const featureType = layer.feature.properties.type || "Feature";
+    popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+    
+    // Order of properties for shapefile format
+    const orderedKeys = [
+      'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
+      'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
+      'Lat', 'Long', 'Area', 'Perimeter'
+    ];
+    
+    // First add ordered properties if they exist
+    for (const key of orderedKeys) {
+      if (layer.feature.properties[key] !== undefined && layer.feature.properties[key] !== null) {
+        // Format the property name for better readability
+        const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${layer.feature.properties[key]}</p>`;
+      }
+    }
+    
+    // Then add any remaining properties (except those we want to skip)
+    for (const [key, value] of Object.entries(layer.feature.properties)) {
+      // Skip already added ordered keys, style object, id, coordinates and null/undefined values
+      if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
+          key === 'coordinates' || key === 'popupContent' || 
+          value === null || value === undefined) continue;
+      
+      // Format the property name for better readability
+      const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+    }
+    
+    // Add "Add Information" link
+    popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
+    popupContent += '</div>';
+    
+    // Bind popup
+    layer.bindPopup(popupContent);
+    
+    // Add event listener to the "Add Information" link after popup is opened
+    layer.on('popupopen', () => {
+      setTimeout(() => {
+        const addInfoLink = document.getElementById('add-info-link');
+        if (addInfoLink) {
+          addInfoLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            console.log("Add information link clicked");
+            // Show the form
+            setCurrentPolygon(layer);
+            setShowPolygonForm(true);
+            // Close the popup
+            layer.closePopup();
+          });
+        }
+      }, 100);
+    });
+    
+    // Apply styling based on shape type
+    let styleOptions = {};
+    if (type === "polyline") {
+      styleOptions = {
         color: "#FF9100",
         weight: 5
-      });
+      };
     } else if (type === "polygon" || type === "rectangle") {
-      layer.setStyle({
+      styleOptions = {
         color: "#E52020",
         fillColor: "#FB4141",
         fillOpacity: 0.5,
         weight: 3
-      });
+      };
       layer.on('mouseover', () => {
         layer.setStyle({
           fillOpacity: 0.8
@@ -621,236 +1098,27 @@ const DrawingTools = () => {
         });
       });
     } else if (type === "circle") {
-      layer.setStyle({
+      styleOptions = {
         color: "#4D90FE",
         fillColor: "#4D90FE",
         fillOpacity: 0.5
-      });
+      };
     }
-
+    
+    // Apply the style
+    layer.setStyle(styleOptions);
+    
+    // Store style information in feature properties for persistence
+    layer.feature.properties.style = styleOptions;
+    
     // Add the layer to the drawn items layer
     drawnItemsRef.current.addLayer(layer);
-
-    // Handle different shape types
-    if (type === "marker") {
-      // Get location name for markers
-      const latlng = layer.getLatLng();
-      
-      try {
-        const locationName = await getLocationName(latlng.lat, latlng.lng);
-        
-        // Create popup with location info
-        const popupContent = `
-          <div>
-            <h4>Location Information</h4>
-            <p>${locationName}</p>
-            <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
-            <button id="save-marker-btn" class="btn btn-primary btn-sm">Save Marker</button>
-            <button id="edit-marker-btn" class="btn btn-secondary btn-sm ml-2">Edit Details</button>
-          </div>
-        `;
-        
-        layer.bindPopup(popupContent).openPopup();
-        
-        // Add event listeners to buttons after popup is opened
-        setTimeout(() => {
-          const saveBtn = document.getElementById('save-marker-btn');
-          if (saveBtn) {
-            saveBtn.addEventListener('click', async () => {
-              try {
-                setStatusMessage("Saving marker...");
-                const result = await saveMarkerToPostGIS(layer, locationName);
-                console.log("Marker saved:", result);
-                
-                // Update popup with save confirmation
-                layer.setPopupContent(`
-                  <div>
-                    <h4>Marker Saved</h4>
-                    <p>${locationName}</p>
-                    <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
-                  </div>
-                `);
-                
-                setStatusMessage("Marker saved successfully");
-                // Clear status message after 5 seconds
-                setTimeout(() => setStatusMessage(""), 5000);
-              } catch (error) {
-                console.error("Failed to save marker:", error);
-                setStatusMessage(`Error: ${error.message}`);
-                // Clear error message after 5 seconds
-                setTimeout(() => setStatusMessage(""), 5000);
-              }
-            });
-          }
-          
-          const editBtn = document.getElementById('edit-marker-btn');
-          if (editBtn) {
-            editBtn.addEventListener('click', () => {
-              console.log("Edit marker button clicked");
-              // Show the form
-              setCurrentPolygon(layer); // Store the marker for later use
-              setShowPolygonForm(true);
-              // Close the popup
-              layer.closePopup();
-            });
-          }
-        }, 100);
-      } catch (error) {
-        console.error("Error getting location name:", error);
-        layer.bindPopup(`
-          <div>
-            <h4>Location Information</h4>
-            <p>Unknown Location</p>
-            <p>Coordinates: ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}</p>
-            <button id="edit-marker-btn" class="btn btn-secondary btn-sm">Edit Details</button>
-          </div>
-        `).openPopup();
-        
-        // Add event listener to edit button
-        setTimeout(() => {
-          const editBtn = document.getElementById('edit-marker-btn');
-          if (editBtn) {
-            editBtn.addEventListener('click', () => {
-              console.log("Edit marker button clicked");
-              // Show the form
-              setCurrentPolygon(layer); // Store the marker for later use
-              setShowPolygonForm(true);
-              // Close the popup
-              layer.closePopup();
-            });
-          }
-        }, 100);
-      }
-    } else {
-      // Get center point of the drawn shape
-      let centerPoint;
-      if (type === "circle") {
-        centerPoint = layer.getLatLng();
-      } else {
-        centerPoint = layer.getBounds().getCenter();
-      }
-      
-      // Calculate area for polygons and rectangles
-      let areaText = "";
-      if (type === "polygon" || type === "rectangle") {
-        try {
-          const area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
-          let readableArea;
-          if (area >= 1000000) {
-            readableArea = (area / 1000000).toFixed(2) + " km²";
-          } else {
-            readableArea = area.toFixed(2) + " m²";
-          }
-          areaText = readableArea;
-        } catch (error) {
-          console.error("Error calculating area:", error);
-          areaText = "Area calculation failed";
-        }
-      }
-      
-      // Calculate distance for lines
-      let distanceText = "";
-      if (type === "polyline") {
-        try {
-          const latlngs = layer.getLatLngs();
-          let totalDistance = 0;
-          
-          for (let i = 0; i < latlngs.length - 1; i++) {
-            totalDistance += map.distance(latlngs[i], latlngs[i + 1]);
-          }
-          
-          distanceText = (totalDistance / 1000).toFixed(2) + " km";
-        } catch (error) {
-          console.error("Error calculating distance:", error);
-          distanceText = "Distance calculation failed";
-        }
-      }
-      
-      // Calculate perimeter for polygons and rectangles
-      let perimeterText = "";
-      if (type === "polygon" || type === "rectangle") {
-        try {
-          perimeterText = calculatePerimeter(layer);
-        } catch (error) {
-          console.error("Error calculating perimeter:", error);
-          perimeterText = "Perimeter calculation failed";
-        }
-      }
-      
-      // Get current date
-      const now = new Date();
-      const month = now.getMonth() + 1; // JavaScript months are 0-indexed
-      const year = now.getFullYear();
-      
-      // Create popup content based on shape type
-      let popupContent = `
-        <div class="shape-popup p-3">
-          <h4 class="text-lg font-bold mb-2">Shape Information</h4>
-      `;
-      
-      // Add shape-specific information
-      if (type === "polyline") {
-        popupContent += `<p class="mb-1"><strong>Type:</strong> Line</p>`;
-        popupContent += `<p class="mb-1"><strong>Length:</strong> ${distanceText}</p>`;
-      } else if (type === "polygon" || type === "rectangle") {
-        popupContent += `<p class="mb-1"><strong>Type:</strong> ${type === "polygon" ? "Polygon" : "Rectangle"}</p>`;
-        popupContent += `<p class="mb-1"><strong>Area:</strong> ${areaText}</p>`;
-        popupContent += `<p class="mb-1"><strong>Perimeter:</strong> ${perimeterText}</p>`;
-        
-        // Store the current polygon for later use
-        setCurrentPolygon(layer);
-      } else if (type === "circle") {
-        const radius = (layer.getRadius() / 1000).toFixed(2);
-        popupContent += `<p class="mb-1"><strong>Type:</strong> Circle</p>`;
-        popupContent += `<p class="mb-1"><strong>Radius:</strong> ${radius} km</p>`;
-      }
-      
-      // Add common information
-      popupContent += `
-        <p class="mb-1"><strong>Date:</strong> ${month}/${year}</p>
-        <button id="edit-shape-btn" class="mt-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 w-full">Edit Details</button>
-      </div>
-      `;
-      
-      // Create a popup at the center of the shape
-      const popup = L.popup()
-        .setLatLng(centerPoint)
-        .setContent(popupContent)
-        .openOn(map);
-      
-      // Add event listener to the edit button
-      setTimeout(() => {
-        const editBtn = document.getElementById('edit-shape-btn');
-        if (editBtn) {
-          console.log("Edit button found, adding event listener");
-          editBtn.addEventListener('click', () => {
-            console.log("Edit button clicked");
-            // Show the form
-            setShowPolygonForm(true);
-            // Close the popup
-            map.closePopup();
-          });
-        } else {
-          console.log("Edit button not found");
-        }
-      }, 100);
-    }
     
-    // Reset drawing mode after creating a shape
+    // Save to localStorage to persist drawn items
+    saveDrawingsToLocalStorage();
+    
+    // Reset drawing mode after drawing is complete
     setDrawingMode(null);
-    
-    // Store the drawn item data
-    const drawnItemData = {
-      type: type,
-      layer: layer,
-      data: {
-        area: areaText,
-        distance: distanceText,
-        perimeter: perimeterText,
-        date: `${month}/${year}`,
-      },
-    };
-    setDrawnItemsData((prevData) => [...prevData, drawnItemData]);
   };
 
   /**
@@ -928,6 +1196,7 @@ const DrawingTools = () => {
           console.log("Saving polygon data:", polygonData);
           
           // Send data to backend
+          setStatusMessage("Saving polygon to database...");
           const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/save-polygon/`, {
             method: 'POST',
             headers: {
@@ -1459,47 +1728,83 @@ const DrawingTools = () => {
     }
     
     try {
-      // Create a tooltip with the form data
-      const tooltipContent = `
-        <div class="tooltip-content p-2">
-          <h4 class="font-bold mb-2">Polygon Information</h4>
-          <p><strong>Location:</strong> ${polygonFormData.sitio}, ${polygonFormData.barangay}, ${polygonFormData.municipal}, ${polygonFormData.province}</p>
-          <p><strong>Type:</strong> ${polygonFormData.type}</p>
-          <p><strong>Proponent:</strong> ${polygonFormData.proponent}</p>
-          <p><strong>Assessed By:</strong> ${polygonFormData.assessed_by || 'N/A'}</p>
-          <p><strong>Index Code:</strong> ${polygonFormData.index_code || 'N/A'}</p>
-        </div>
-      `;
+      // Add form data to the feature properties
+      if (!currentPolygon.feature) {
+        currentPolygon.feature = {
+          type: "Feature",
+          properties: {}
+        };
+      }
       
-      // Bind tooltip to the polygon
-      currentPolygon.bindTooltip(tooltipContent, {
-        sticky: true,
-        direction: 'top',
-        opacity: 0.9,
-        className: 'custom-tooltip'
+      // Map form fields to shapefile property naming convention
+      const propertyMapping = {
+        sitio: 'Sitio',
+        barangay: 'Barangay',
+        municipal: 'Municipali',
+        province: 'Prov',
+        proponent: 'Proponent',
+        type: 'Type',
+        assessed_by: 'AssessedBy',
+        index_code: 'Index_Code'
+      };
+      
+      // Update feature properties with form data using the mapping
+      Object.keys(polygonFormData).forEach(key => {
+        if (polygonFormData[key]) {
+          const shapefileKey = propertyMapping[key] || key;
+          currentPolygon.feature.properties[shapefileKey] = polygonFormData[key];
+        }
       });
       
-      // Update the drawn items data
-      setDrawnItemsData(prevData => {
-        return prevData.map(item => {
-          if (item.layer === currentPolygon) {
-            return {
-              ...item,
-              data: {
-                ...item.data,
-                formData: polygonFormData
-              }
-            };
-          }
-          return item;
-        });
-      });
+      // Create popup with feature information format
+      let popupContent = '<div class="custom-popup" style="min-width: 200px; padding: 8px;">';
+      
+      // Add a title based on the feature type
+      const featureType = currentPolygon.feature.properties.type || "Feature";
+      popupContent += `<h4 style="margin-top: 0; margin-bottom: 10px; color: #213555; border-bottom: 1px solid #ddd; padding-bottom: 5px;">${featureType} Information</h4>`;
+      
+      // Order of properties for shapefile format
+      const orderedKeys = [
+        'Shape_Leng', 'Shape_Area', 'Barangay', 'Municipali', 'AssessedBy', 
+        'Index_Code', 'Proponent', 'Prov', 'Type', 'Month', 'Year', 
+        'Lat', 'Long', 'Area', 'Perimeter'
+      ];
+      
+      // First add ordered properties if they exist
+      for (const key of orderedKeys) {
+        if (currentPolygon.feature.properties[key] !== undefined && currentPolygon.feature.properties[key] !== null) {
+          // Format the property name for better readability
+          const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+          popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${currentPolygon.feature.properties[key]}</p>`;
+        }
+      }
+      
+      // Then add any remaining properties (except those we want to skip)
+      for (const [key, value] of Object.entries(currentPolygon.feature.properties)) {
+        // Skip already added ordered keys, style object, id, coordinates and null/undefined values
+        if (orderedKeys.includes(key) || key === 'style' || key === 'id' || 
+            key === 'coordinates' || key === 'popupContent' || 
+            value === null || value === undefined) continue;
+        // Format the property name for better readability
+        const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        popupContent += `<p style="margin: 5px 0;"><strong>${formattedKey}:</strong> ${value}</p>`;
+      }
+      
+      // Add "Add Information" link
+      popupContent += '<p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>';
+      popupContent += '</div>';
+      
+      // Update the popup content
+      currentPolygon.setPopupContent(popupContent);
+      
+      // Save to localStorage to persist changes
+      saveDrawingsToLocalStorage();
       
       // Close the form
       setShowPolygonForm(false);
       
       // Show success message
-      setStatusMessage("Polygon information updated. Hover over the polygon to see details. Click 'Save all to POSTGIS' to save permanently.");
+      setStatusMessage("Information added successfully. Click on the shape to view details.");
       setTimeout(() => setStatusMessage(""), 5000);
       
     } catch (error) {
@@ -1565,7 +1870,29 @@ const DrawingTools = () => {
         <button
           onClick={() => {
             if (drawnItemsRef.current) {
+              // Clear all layers from the FeatureGroup
               drawnItemsRef.current.clearLayers();
+              
+              // Clear localStorage to ensure persistence is removed
+              localStorage.removeItem('drawnItems');
+              
+              // Dispatch an event to notify other components (like LayersControl)
+              const event = new CustomEvent('drawingsClearedEvent');
+              document.dispatchEvent(event);
+              
+              // Force a re-render of the map to ensure all layers are removed
+              if (map) {
+                // Remove and re-add the feature group to force a refresh
+                map.removeLayer(drawnItemsRef.current);
+                map.addLayer(drawnItemsRef.current);
+                
+                // Invalidate the map size to force a redraw
+                map.invalidateSize();
+              }
+              
+              // Show success message
+              setStatusMessage("All drawings have been cleared");
+              setTimeout(() => setStatusMessage(""), 3000);
             }
           }}
           className="p-2 rounded-lg bg-red-500 hover:bg-red-600 text-white"

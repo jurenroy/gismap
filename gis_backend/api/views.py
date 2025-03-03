@@ -2,6 +2,7 @@ from django.shortcuts import render
 from rest_framework import viewsets, generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -24,6 +25,15 @@ from .serializers import (
 from gis.models import User, Staff, Polygons, Marker
 import datetime
 import uuid
+import tempfile
+import zipfile
+import shutil
+import glob
+import geopandas as gpd
+from shapely.geometry import mapping, Point, LineString
+import logging
+import os
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -312,6 +322,242 @@ class StaffLoginView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
+
+class GeoUploadView(APIView):
+    """
+    API view for uploading and processing geospatial files.
+    Supports SHP, KML, GPX, and GeoJSON formats.
+    """
+    parser_classes = (MultiPartParser, FormParser)
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+    
+    def post(self, request, *args, **kwargs):
+        try:
+            # Get the uploaded file
+            geofile = request.FILES.get('geofile')
+            if not geofile:
+                return Response({
+                    'error': 'No file provided',
+                    'detail': 'Please provide a geospatial file'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get the file name and extension
+            file_name = geofile.name
+            file_extension = file_name.split('.')[-1].lower()
+            
+            # Create a temporary directory to store the uploaded file(s)
+            with tempfile.TemporaryDirectory() as temp_dir:
+                # Save the main file
+                input_file = os.path.join(temp_dir, file_name)
+                with open(input_file, 'wb+') as f:
+                    for chunk in geofile.chunks():
+                        f.write(chunk)
+                
+                # If it's a zip file, extract it
+                if file_extension == 'zip':
+                    # Extract the zip file
+                    with zipfile.ZipFile(input_file, 'r') as zip_ref:
+                        zip_ref.extractall(temp_dir)
+                    
+                    # Look for supported files in the extracted directory
+                    shp_files = glob.glob(os.path.join(temp_dir, '*.shp'))
+                    kml_files = glob.glob(os.path.join(temp_dir, '*.kml'))
+                    gpx_files = glob.glob(os.path.join(temp_dir, '*.gpx'))
+                    geojson_files = glob.glob(os.path.join(temp_dir, '*.geojson'))
+                    json_files = glob.glob(os.path.join(temp_dir, '*.json'))
+                    
+                    # Use the first supported file found
+                    if shp_files:
+                        input_file = shp_files[0]
+                        file_extension = 'shp'
+                    elif kml_files:
+                        input_file = kml_files[0]
+                        file_extension = 'kml'
+                    elif gpx_files:
+                        input_file = gpx_files[0]
+                        file_extension = 'gpx'
+                    elif geojson_files:
+                        input_file = geojson_files[0]
+                        file_extension = 'geojson'
+                    elif json_files:
+                        input_file = json_files[0]
+                        file_extension = 'json'
+                    else:
+                        return Response({
+                            'error': 'No supported files found in zip',
+                            'detail': f"Supported formats: shp, kml, gpx, geojson, json"
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                
+                # Special case for shapefiles - try to convert directly to GeoJSON
+                if file_extension == 'shp':
+                    try:
+                        # Try to convert shapefile to GeoJSON using geopandas
+                        # Set environment variable to handle missing .shx files
+                        os.environ['SHAPE_RESTORE_SHX'] = 'YES'
+                        
+                        # Open the shapefile with geopandas
+                        gdf = gpd.read_file(input_file)
+                        
+                        # If we got here, we can process the shapefile
+                        # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
+                        if not hasattr(gdf, 'crs') or gdf.crs is None:
+                            logger.warning("Input file has no CRS information, assuming EPSG:4326 (WGS84)")
+                            # Set CRS to WGS84 (EPSG:4326)
+                            gdf = gdf.set_crs("EPSG:4326", allow_override=True)
+                        elif gdf.crs != "EPSG:4326":
+                            # Convert to WGS84
+                            gdf = gdf.to_crs("EPSG:4326")
+                        
+                        # Convert to GeoJSON
+                        geojson_data = json.loads(gdf.to_json())
+                        
+                        # Ensure the GeoJSON has a proper type
+                        if 'type' not in geojson_data:
+                            geojson_data['type'] = 'FeatureCollection'
+                        
+                        # Add CRS information to the GeoJSON
+                        geojson_data['crs'] = {
+                            "type": "name",
+                            "properties": {
+                                "name": "urn:ogc:def:crs:EPSG::4326"
+                            }
+                        }
+                        
+                        # Return the GeoJSON data
+                        return Response({
+                            'geojson': geojson_data,
+                            'message': 'Shapefile converted to GeoJSON successfully'
+                        }, status=status.HTTP_200_OK)
+                    except Exception as e:
+                        logger.error(f"Error converting shapefile to GeoJSON: {str(e)}")
+                        
+                        # Save for admin review as fallback
+                        admin_review_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'admin_review')
+                        os.makedirs(admin_review_dir, exist_ok=True)
+                        
+                        upload_id = str(uuid.uuid4())
+                        upload_dir = os.path.join(admin_review_dir, upload_id)
+                        os.makedirs(upload_dir, exist_ok=True)
+                        
+                        for file in os.listdir(temp_dir):
+                            shutil.copy2(os.path.join(temp_dir, file), os.path.join(upload_dir, file))
+                        
+                        return Response({
+                            'message': 'Shapefile saved for admin review',
+                            'upload_id': upload_id,
+                            'note': f'Could not convert to GeoJSON: {str(e)}. The file has been saved for admin review.'
+                        }, status=status.HTTP_200_OK)
+                
+                try:
+                    # For all files, use geopandas
+                    # Read the file using geopandas
+                    if file_extension == 'shp':
+                        # For shapefiles, set SHAPE_RESTORE_SHX=YES to handle missing .shx files
+                        os.environ['SHAPE_RESTORE_SHX'] = 'YES'
+                        
+                        try:
+                            gdf = gpd.read_file(input_file)
+                        except Exception as e:
+                            # If still failing, try to provide more helpful error message
+                            logger.error(f"Error reading shapefile: {str(e)}")
+                            return Response({
+                                'error': 'Failed to process shapefile',
+                                'detail': f"Error reading shapefile: {str(e)}. Make sure all required files (.shp, .shx, .dbf, .prj) are included."
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                    else:
+                        # For other file types
+                        try:
+                            gdf = gpd.read_file(input_file)
+                        except Exception as e:
+                            logger.error(f"Error reading geospatial file: {str(e)}")
+                            return Response({
+                                'error': 'Failed to process geospatial file',
+                                'detail': f"Error reading file: {str(e)}. The file may be corrupted or in an unsupported format."
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                    
+                    # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
+                    try:
+                        # Check if it's actually a GeoDataFrame with geometry
+                        if not hasattr(gdf, 'geometry') or gdf.geometry.isna().all():
+                            logger.error("GeoDataFrame has no valid geometry")
+                            return Response({
+                                'error': 'Invalid geospatial file',
+                                'detail': 'The file does not contain valid geometry data. Make sure it is a proper geospatial file.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                            
+                        # Check if CRS is missing and set it to WGS84
+                        if not hasattr(gdf, 'crs') or gdf.crs is None:
+                            logger.warning("Input file has no CRS information, assuming EPSG:4326 (WGS84)")
+                            # Set CRS to WGS84 (EPSG:4326)
+                            gdf = gdf.set_crs("EPSG:4326", allow_override=True)
+                        # If CRS exists but is not WGS84, convert it
+                        elif gdf.crs != "EPSG:4326":
+                            try:
+                                gdf = gdf.to_crs("EPSG:4326")
+                            except Exception as e:
+                                logger.error(f"Error converting CRS to WGS84: {str(e)}")
+                                return Response({
+                                    'error': 'Failed to convert coordinate system',
+                                    'detail': f"Could not convert to WGS84: {str(e)}"
+                                }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Convert to GeoJSON
+                        try:
+                            geojson_data = gdf.__geo_interface__
+                        except AttributeError:
+                            logger.error("Failed to convert to GeoJSON: GeoDataFrame has no __geo_interface__ attribute")
+                            return Response({
+                                'error': 'Failed to convert to GeoJSON',
+                                'detail': 'The file could not be converted to GeoJSON format.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Ensure the GeoJSON has a proper type
+                        if 'type' not in geojson_data:
+                            geojson_data['type'] = 'FeatureCollection'
+                        
+                        # Ensure features exist
+                        if 'features' not in geojson_data or not geojson_data['features']:
+                            logger.warning("No features found in the input file")
+                            return Response({
+                                'error': 'No features found',
+                                'detail': 'The uploaded file contains no valid geographic features.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Add CRS information to the GeoJSON
+                        geojson_data['crs'] = {
+                            "type": "name",
+                            "properties": {
+                                "name": "urn:ogc:def:crs:EPSG::4326"
+                            }
+                        }
+                        
+                    except Exception as e:
+                        logger.error(f"Error converting to GeoJSON: {str(e)}")
+                        return Response({
+                            'error': 'Failed to convert to GeoJSON',
+                            'detail': str(e)
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                    
+                    # Return the GeoJSON data
+                    return Response({
+                        'geojson': geojson_data,
+                        'message': f'{file_extension.upper()} file processed successfully'
+                    }, status=status.HTTP_200_OK)
+                    
+                except Exception as e:
+                    logger.error(f"Error processing file: {str(e)}")
+                    return Response({
+                        'error': 'Failed to process file',
+                        'detail': str(e)
+                    }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                
+        except Exception as e:
+            logger.error(f"Error in GeoUploadView: {str(e)}")
+            return Response({
+                'error': 'Server error',
+                'detail': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class IsStaff(BasePermission):
     """

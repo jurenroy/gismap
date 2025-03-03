@@ -1,12 +1,12 @@
 asgiref
-Django
-django-cors-headers
-djangorestframework
-djangorestframework-simplejwt
+django==4.2.5
+django-cors-headers==4.2.0
+djangorestframework==3.14.0
+djangorestframework-simplejwt==5.3.0
 PyJWT
 pytz
 sqlparse
-psycopg2-binary
+psycopg2-binary==2.9.7
 python-dotenv
 djoser
 django-environ
@@ -16,5 +16,15 @@ django-leaflet
 django-geojson
 djangorestframework-gis
 # gdal==3.10.2
-shapely
+shapely==2.0.1
 requests==2.31.0
+geopandas==0.13.2
+fiona==1.9.4
+pyproj>=3.0.0
+pyogrio>=0.5.0
+# For KML/KMZ support
+# fastkml>=0.11.0
+# For GPX support
+# gpxpy>=1.5.0
+# fastkml>=0.11.0
+# gpxpy

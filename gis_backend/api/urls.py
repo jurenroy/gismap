@@ -9,6 +9,7 @@ from .views import (
     PolygonViewSet,
     SavePolygonView,
     GeoServerWFSView,
+    GeoUploadView,
     validate_superuser,
     AdminHomePageView
 )
@@ -35,4 +36,5 @@ urlpatterns = [
     # GIS endpoints
     path('save-polygon/', SavePolygonView.as_view(), name='save-polygon'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
+    path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
 ]
