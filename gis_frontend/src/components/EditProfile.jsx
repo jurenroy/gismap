@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import api from "../api";
 import { IoArrowBack, IoCamera } from "react-icons/io5";
 import profileImagePlaceholder from "../assets/pedro-racoon.gif"; // Update the path accordingly
-import backgroundImage from "../assets/mining.gif"; // Update the path accordingly
 
 const EditProfile = () => {
   const navigate = useNavigate();
