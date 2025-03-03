@@ -34,100 +34,6 @@ export default function LoginPage() {
   // Hook for navigation
   const navigate = useNavigate();
 
-  // Load saved accounts on component mount
-  // useEffect(() => {
-  //   try {
-  //     // Check if localStorage is available
-  //     if (typeof localStorage === 'undefined') {
-  //       console.error('localStorage is not available');
-  //       return;
-  //     }
-
-  //     // Get and parse saved accounts
-  //     const savedAccountsStr = localStorage.getItem('savedAccounts');
-  //     console.log('Raw saved accounts from localStorage:', savedAccountsStr);
-      
-  //     if (savedAccountsStr) {
-  //       const accounts = JSON.parse(savedAccountsStr);
-  //       console.log('Parsed saved accounts:', accounts);
-  //       if (accounts && accounts.length > 0) {
-  //         console.log('Found saved accounts:', accounts.length);
-  //         setSavedAccounts(accounts);
-  //       } else {
-  //         console.log('No saved accounts found');
-  //       }
-  //     } else {
-  //       console.log('No savedAccounts key in localStorage');
-  //     }
-      
-  //     // Add back the saved account
-  //     const savedAccount = {
-  //       username: 'gabriel0794',
-  //       password: 'outoforder',
-  //       lastUsed: new Date().toISOString()
-  //     };
-      
-  //     localStorage.setItem('savedAccounts', JSON.stringify([savedAccount]));
-  //     setSavedAccounts([savedAccount]);
-      
-  //     console.log('Restored saved account:', savedAccount);
-  //   } catch (error) {
-  //     console.error('Error loading saved accounts:', error);
-  //   }
-  // }, []);
-
-  // // Save accounts to localStorage
-  // const saveAccountToStorage = (accountData) => {
-  //   try {
-  //     const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-  //     console.log('Current accounts before saving:', currentAccounts);
-      
-  //     const accountExists = currentAccounts.some(acc => acc.username === accountData.username);
-  //     let updatedAccounts;
-      
-  //     if (!accountExists) {
-  //       updatedAccounts = [...currentAccounts, accountData];
-  //     } else {
-  //       updatedAccounts = currentAccounts.map(acc => 
-  //         acc.username === accountData.username 
-  //           ? { ...accountData, lastUsed: new Date().toISOString() }
-  //           : acc
-  //       );
-  //     }
-      
-  //     console.log('Saving accounts to localStorage:', updatedAccounts);
-  //     localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
-  //     setSavedAccounts(updatedAccounts);
-      
-  //     // Verify the save
-  //     const savedData = localStorage.getItem('savedAccounts');
-  //     console.log('Verified saved data:', savedData);
-  //   } catch (error) {
-  //     console.error('Error saving account:', error);
-  //   }
-  // };
-
-  // // Handle click outside dropdown to close it
-  // useEffect(() => {
-  //   const handleClickOutside = (event) => {
-  //     if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-  //       setShowDropdown(false);
-  //     }
-  //   };
-
-  //   document.addEventListener('mousedown', handleClickOutside);
-  //   return () => document.removeEventListener('mousedown', handleClickOutside);
-  // }, []);
-
-  // // Handle saved account selection
-  // const selectAccount = (account) => {
-  //   console.log('Selecting account:', account);
-  //   setUsername(account.username);
-  //   setPassword(account.password);
-  //   setRememberMe(true);
-  //   setShowDropdown(false);
-  // };
-
   // Handle form submission for user login
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -140,7 +46,8 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // First check if user is a superuser
+      // Skip superuser validation for now as the endpoint is not available
+      /*
       try {
         const validateResponse = await api.post("/api/validate-superuser/", { username });
         if (validateResponse.data.is_superuser) {
@@ -152,6 +59,7 @@ export default function LoginPage() {
         // If user not found or other error, proceed with regular login
         console.log("User validation error:", error);
       }
+      */
 
       // Proceed with regular user login
       const res = await api.post("auth/jwt/create/", {

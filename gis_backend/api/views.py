@@ -1,42 +1,41 @@
-# from django.shortcuts import render
-# from gis.models import User
-# from rest_framework import generics
-# from .serializers import UserSerializer, CustomTokenObtainPairSerializer
-# from rest_framework.permissions import AllowAny
-# from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-
-
-# # Create your views here.
-# class CreateUserView(generics.CreateAPIView):
-#   queryset = User.objects.all()
-#   serializer_class = UserSerializer
-#   permission_classes = [AllowAny]
-
-# class CustomTokenObtainPairView(TokenObtainPairView):
-#     serializer_class = CustomTokenObtainPairSerializer
-
 from django.shortcuts import render
-from django.contrib.auth import get_user_model
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework import viewsets, generics, status
 from rest_framework.response import Response
-from rest_framework import status
-import requests
-from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework import generics
-from djoser.serializers import UserCreateSerializer
-from .serializers import CustomTokenObtainPairSerializer
-from djoser.views import UserViewSet
-
 from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAdminUser
-
+from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
+from rest_framework_simplejwt.views import TokenObtainPairView
+from django.contrib.auth.hashers import check_password
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import GEOSGeometry
-from gis.models import Polygons
-from .serializers import PolygonsSerializer
+import requests
+import logging
+import jwt
+from django.conf import settings
+from djoser.views import UserViewSet
+from .serializers import (
+    CustomUserCreateSerializer,
+    UserSerializer,
+    StaffSerializer, 
+    StaffLoginSerializer,
+    CustomTokenObtainPairSerializer,
+    PolygonsSerializer
+)
+from gis.models import User, Staff, Polygons, Marker
+import datetime
+import uuid
+import tempfile
+import zipfile
+import shutil
+import glob
+import geopandas as gpd
+from shapely.geometry import mapping, Point, LineString
+import logging
+import os
+import json
 
-from rest_framework import viewsets
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -95,24 +94,22 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 return Response({'detail': 'Account deactivated'}, 
                               status=status.HTTP_401_UNAUTHORIZED)
 
-            # For admin login, check superuser status
-            if is_admin_login and not user.is_superuser:
-                return Response({'detail': 'Access denied. Superuser privileges required.'}, 
+            # For admin login, check staff status
+            if is_admin_login and not user.is_staff:
+                return Response({'detail': 'Access denied. Staff privileges required.'}, 
                               status=status.HTTP_403_FORBIDDEN)
 
-            # If all checks pass, proceed with token generation
             response = super().post(request, *args, **kwargs)
             return response
 
         except Exception as e:
-            return Response({'detail': str(e)}, 
-                          status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # CreateUserView using Djoser's UserCreateSerializer
 class CreateUserView(generics.CreateAPIView):
     queryset = User.objects.all()
-    serializer_class = UserCreateSerializer
+    serializer_class = CustomUserCreateSerializer
     permission_classes = [AllowAny]
 
 
@@ -135,16 +132,24 @@ class CustomUserViewSet(UserViewSet):
             self.permission_classes = [AllowAny]
         return super().get_permissions()
 
+# Custom permission class for staff user check
+class IsStaffUser(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_staff)
 
 
 class AdminHomePageView(APIView):
-    permission_classes = [IsAdminUser]  # Only allow admin users
+    permission_classes = [IsStaffUser]  # Only allow staff users
 
     def get(self, request):
-        if not request.user.is_superuser:
-            return Response({'detail': 'Access denied. Superuser privileges required.'}, 
-                          status=status.HTTP_403_FORBIDDEN)
-        return Response({'detail': 'Welcome to Admin Dashboard'}, status=status.HTTP_200_OK)
+        return Response({
+            'message': 'Welcome to Admin Dashboard',
+            'user': {
+                'username': request.user.username,
+                'email': request.user.email,
+                'is_staff': request.user.is_staff
+            }
+        })
 
 
 @api_view(['POST'])
@@ -190,44 +195,106 @@ class SavePolygonView(APIView):
     permission_classes = [AllowAny]  # Allow unauthenticated access
     
     def post(self, request):
-        geom = GEOSGeometry(str(request.data["geom"]))
-        barangay = request.data["barangay"]
-        location = request.data["location"]
-        shape_area = request.data["shape_area"]
+        try:
+            # Check if the request is for a marker
+            if 'type' in request.data and request.data['type'] == 'marker':
+                # Handle saving marker
+                lat = request.data.get("lat")
+                lng = request.data.get("lng")
+                location_name = request.data.get("locationName", "Unnamed Location")
+                
+                if not lat or not lng:
+                    return Response({"error": "Latitude and longitude are required"}, 
+                                   status=status.HTTP_400_BAD_REQUEST)
 
-        polygon = Polygons.objects.create(
-            geometry=geom,  
-            barangay=barangay,
-            location=location,
-            shape_area=shape_area,
-            polygon_id=f"{barangay}-{location}"  
-        )
-        return Response({"message": "Polygon saved", "id": polygon.id})
+                # Create and save the marker instance
+                marker = Marker.objects.create(
+                    location_name=location_name,
+                    latitude=lat,
+                    longitude=lng,
+                    geom=GEOSGeometry(f'POINT({lng} {lat})')  # Create a Point geometry
+                )
+                return Response({"message": "Marker saved", "id": marker.id})
+
+            # Handle saving polygon
+            if "geom" not in request.data:
+                return Response({"error": "Geometry data is required"}, 
+                               status=status.HTTP_400_BAD_REQUEST)
+                
+            # Get required fields with defaults
+            geom = GEOSGeometry(str(request.data["geom"]))
+            barangay = request.data.get("barangay", "Unknown Barangay")
+            municipal = request.data.get("municipal", "Unknown Municipality")
+            province = request.data.get("province", "Unknown Province")
+            
+            # Optional fields with defaults
+            sitio = request.data.get("sitio", "")
+            proponent = request.data.get("proponent", "")
+            polygon_type = request.data.get("type", "User Submitted")
+            shape_area = request.data.get("shape_area", 0)
+            
+            # Current date for month/year if not provided
+            month = request.data.get("month", datetime.datetime.now().month)
+            year = request.data.get("year", datetime.datetime.now().year)
+            
+            # Generate a unique index code
+            index_code = f"IDX-{datetime.datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8]}"
+            
+            polygon = Polygons.objects.create(
+                geometry=geom,  
+                barangay=barangay,
+                municipal=municipal,
+                province=province,
+                sitio=sitio,
+                proponent=proponent,
+                shape_area=float(shape_area),
+                shape_length=0,  # Default value
+                month=month,
+                year=year,
+                type=polygon_type,
+                index_code=index_code,
+                assessed_by="Web User"
+            )
+            return Response({"message": "Polygon saved", "id": polygon.id})
+            
+        except Exception as e:
+            logger.exception("Error saving polygon/marker")
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class GeoServerWFSView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
         try:
+            # Default GeoServer URL and layer
+            default_url = 'http://localhost:9090/geoserver/denr_mgb_gis/ows'
+            default_layer = 'denr_mgb_gis:mgb_gis_polygons'
+            
+            # Get parameters from request or use defaults
+            geoserver_url = request.GET.get('url', default_url)
+            layer_name = request.GET.get('layer', default_layer)
+            
             # GeoServer WFS parameters
-            wfs_params = {
+            params = {
                 'service': 'WFS',
-                'version': '2.0.0',
+                'version': '1.0.0',
                 'request': 'GetFeature',
-                'typeName': request.GET.get('layer', ''),  # Layer name from query parameter
-                'outputFormat': 'application/json',
-                'srsName': 'EPSG:4326'  # Coordinate system
+                'typeName': layer_name,
+                'outputFormat': 'application/json'
             }
-
-            # Get GeoServer URL from query parameter or use default
-            geoserver_url = request.GET.get('url', 'http://localhost:8080/geoserver/wfs')
             
             # Make request to GeoServer
-            response = requests.get(geoserver_url, params=wfs_params)
+            response = requests.get(geoserver_url, params=params)
+            
+            # Log the request for debugging
+            logger.info(f"GeoServer request: {response.url}")
             
             if response.status_code == 200:
+                # Return the GeoJSON data directly
                 return Response(response.json())
             else:
+                logger.error(f"GeoServer error: {response.status_code} - {response.text}")
                 return Response({
                     'error': 'Failed to fetch data from GeoServer',
                     'status': response.status_code,
@@ -235,7 +302,337 @@ class GeoServerWFSView(APIView):
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         except Exception as e:
+            logger.exception("Error in GeoServerWFSView")
             return Response({
                 'error': 'Failed to process WFS request',
                 'detail': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class StaffRegisterView(generics.CreateAPIView):
+    queryset = Staff.objects.all()
+    serializer_class = StaffSerializer
+    permission_classes = [AllowAny]
+
+class StaffLoginView(generics.GenericAPIView):
+    serializer_class = StaffLoginSerializer
+    permission_classes = [AllowAny]
+    
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.validated_data, status=status.HTTP_200_OK)
+
+class GeoUploadView(APIView):
+    """
+    API view for uploading and processing geospatial files.
+    Supports SHP, KML, GPX, and GeoJSON formats.
+    """
+    parser_classes = (MultiPartParser, FormParser)
+    permission_classes = [AllowAny]  # Allow unauthenticated access
+    
+    def post(self, request, *args, **kwargs):
+        try:
+            # Get the uploaded file
+            geofile = request.FILES.get('geofile')
+            if not geofile:
+                return Response({
+                    'error': 'No file provided',
+                    'detail': 'Please provide a geospatial file'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get the file name and extension
+            file_name = geofile.name
+            file_extension = file_name.split('.')[-1].lower()
+            
+            # Create a temporary directory to store the uploaded file(s)
+            with tempfile.TemporaryDirectory() as temp_dir:
+                # Save the main file
+                input_file = os.path.join(temp_dir, file_name)
+                with open(input_file, 'wb+') as f:
+                    for chunk in geofile.chunks():
+                        f.write(chunk)
+                
+                # If it's a zip file, extract it
+                if file_extension == 'zip':
+                    # Extract the zip file
+                    with zipfile.ZipFile(input_file, 'r') as zip_ref:
+                        zip_ref.extractall(temp_dir)
+                    
+                    # Look for supported files in the extracted directory
+                    shp_files = glob.glob(os.path.join(temp_dir, '*.shp'))
+                    kml_files = glob.glob(os.path.join(temp_dir, '*.kml'))
+                    gpx_files = glob.glob(os.path.join(temp_dir, '*.gpx'))
+                    geojson_files = glob.glob(os.path.join(temp_dir, '*.geojson'))
+                    json_files = glob.glob(os.path.join(temp_dir, '*.json'))
+                    
+                    # Use the first supported file found
+                    if shp_files:
+                        input_file = shp_files[0]
+                        file_extension = 'shp'
+                    elif kml_files:
+                        input_file = kml_files[0]
+                        file_extension = 'kml'
+                    elif gpx_files:
+                        input_file = gpx_files[0]
+                        file_extension = 'gpx'
+                    elif geojson_files:
+                        input_file = geojson_files[0]
+                        file_extension = 'geojson'
+                    elif json_files:
+                        input_file = json_files[0]
+                        file_extension = 'json'
+                    else:
+                        return Response({
+                            'error': 'No supported files found in zip',
+                            'detail': f"Supported formats: shp, kml, gpx, geojson, json"
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                
+                # Special case for shapefiles - try to convert directly to GeoJSON
+                if file_extension == 'shp':
+                    try:
+                        # Try to convert shapefile to GeoJSON using geopandas
+                        # Set environment variable to handle missing .shx files
+                        os.environ['SHAPE_RESTORE_SHX'] = 'YES'
+                        
+                        # Open the shapefile with geopandas
+                        gdf = gpd.read_file(input_file)
+                        
+                        # If we got here, we can process the shapefile
+                        # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
+                        if not hasattr(gdf, 'crs') or gdf.crs is None:
+                            logger.warning("Input file has no CRS information, assuming EPSG:4326 (WGS84)")
+                            # Set CRS to WGS84 (EPSG:4326)
+                            gdf = gdf.set_crs("EPSG:4326", allow_override=True)
+                        elif gdf.crs != "EPSG:4326":
+                            # Convert to WGS84
+                            gdf = gdf.to_crs("EPSG:4326")
+                        
+                        # Convert to GeoJSON
+                        geojson_data = json.loads(gdf.to_json())
+                        
+                        # Ensure the GeoJSON has a proper type
+                        if 'type' not in geojson_data:
+                            geojson_data['type'] = 'FeatureCollection'
+                        
+                        # Add CRS information to the GeoJSON
+                        geojson_data['crs'] = {
+                            "type": "name",
+                            "properties": {
+                                "name": "urn:ogc:def:crs:EPSG::4326"
+                            }
+                        }
+                        
+                        # Return the GeoJSON data
+                        return Response({
+                            'geojson': geojson_data,
+                            'message': 'Shapefile converted to GeoJSON successfully'
+                        }, status=status.HTTP_200_OK)
+                    except Exception as e:
+                        logger.error(f"Error converting shapefile to GeoJSON: {str(e)}")
+                        
+                        # Save for admin review as fallback
+                        admin_review_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'admin_review')
+                        os.makedirs(admin_review_dir, exist_ok=True)
+                        
+                        upload_id = str(uuid.uuid4())
+                        upload_dir = os.path.join(admin_review_dir, upload_id)
+                        os.makedirs(upload_dir, exist_ok=True)
+                        
+                        for file in os.listdir(temp_dir):
+                            shutil.copy2(os.path.join(temp_dir, file), os.path.join(upload_dir, file))
+                        
+                        return Response({
+                            'message': 'Shapefile saved for admin review',
+                            'upload_id': upload_id,
+                            'note': f'Could not convert to GeoJSON: {str(e)}. The file has been saved for admin review.'
+                        }, status=status.HTTP_200_OK)
+                
+                try:
+                    # For all files, use geopandas
+                    # Read the file using geopandas
+                    if file_extension == 'shp':
+                        # For shapefiles, set SHAPE_RESTORE_SHX=YES to handle missing .shx files
+                        os.environ['SHAPE_RESTORE_SHX'] = 'YES'
+                        
+                        try:
+                            gdf = gpd.read_file(input_file)
+                        except Exception as e:
+                            # If still failing, try to provide more helpful error message
+                            logger.error(f"Error reading shapefile: {str(e)}")
+                            return Response({
+                                'error': 'Failed to process shapefile',
+                                'detail': f"Error reading shapefile: {str(e)}. Make sure all required files (.shp, .shx, .dbf, .prj) are included."
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                    else:
+                        # For other file types
+                        try:
+                            gdf = gpd.read_file(input_file)
+                        except Exception as e:
+                            logger.error(f"Error reading geospatial file: {str(e)}")
+                            return Response({
+                                'error': 'Failed to process geospatial file',
+                                'detail': f"Error reading file: {str(e)}. The file may be corrupted or in an unsupported format."
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                    
+                    # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
+                    try:
+                        # Check if it's actually a GeoDataFrame with geometry
+                        if not hasattr(gdf, 'geometry') or gdf.geometry.isna().all():
+                            logger.error("GeoDataFrame has no valid geometry")
+                            return Response({
+                                'error': 'Invalid geospatial file',
+                                'detail': 'The file does not contain valid geometry data. Make sure it is a proper geospatial file.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                            
+                        # Check if CRS is missing and set it to WGS84
+                        if not hasattr(gdf, 'crs') or gdf.crs is None:
+                            logger.warning("Input file has no CRS information, assuming EPSG:4326 (WGS84)")
+                            # Set CRS to WGS84 (EPSG:4326)
+                            gdf = gdf.set_crs("EPSG:4326", allow_override=True)
+                        # If CRS exists but is not WGS84, convert it
+                        elif gdf.crs != "EPSG:4326":
+                            try:
+                                gdf = gdf.to_crs("EPSG:4326")
+                            except Exception as e:
+                                logger.error(f"Error converting CRS to WGS84: {str(e)}")
+                                return Response({
+                                    'error': 'Failed to convert coordinate system',
+                                    'detail': f"Could not convert to WGS84: {str(e)}"
+                                }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Convert to GeoJSON
+                        try:
+                            geojson_data = gdf.__geo_interface__
+                        except AttributeError:
+                            logger.error("Failed to convert to GeoJSON: GeoDataFrame has no __geo_interface__ attribute")
+                            return Response({
+                                'error': 'Failed to convert to GeoJSON',
+                                'detail': 'The file could not be converted to GeoJSON format.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Ensure the GeoJSON has a proper type
+                        if 'type' not in geojson_data:
+                            geojson_data['type'] = 'FeatureCollection'
+                        
+                        # Ensure features exist
+                        if 'features' not in geojson_data or not geojson_data['features']:
+                            logger.warning("No features found in the input file")
+                            return Response({
+                                'error': 'No features found',
+                                'detail': 'The uploaded file contains no valid geographic features.'
+                            }, status=status.HTTP_400_BAD_REQUEST)
+                        
+                        # Add CRS information to the GeoJSON
+                        geojson_data['crs'] = {
+                            "type": "name",
+                            "properties": {
+                                "name": "urn:ogc:def:crs:EPSG::4326"
+                            }
+                        }
+                        
+                    except Exception as e:
+                        logger.error(f"Error converting to GeoJSON: {str(e)}")
+                        return Response({
+                            'error': 'Failed to convert to GeoJSON',
+                            'detail': str(e)
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                    
+                    # Return the GeoJSON data
+                    return Response({
+                        'geojson': geojson_data,
+                        'message': f'{file_extension.upper()} file processed successfully'
+                    }, status=status.HTTP_200_OK)
+                    
+                except Exception as e:
+                    logger.error(f"Error processing file: {str(e)}")
+                    return Response({
+                        'error': 'Failed to process file',
+                        'detail': str(e)
+                    }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                
+        except Exception as e:
+            logger.error(f"Error in GeoUploadView: {str(e)}")
+            return Response({
+                'error': 'Server error',
+                'detail': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class IsStaff(BasePermission):
+    """
+    Custom permission to only allow staff members to access the view.
+    """
+    def has_permission(self, request, view):
+        try:
+            token = request.META.get('HTTP_AUTHORIZATION', '').split(' ')[1]
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+            return payload.get('is_staff', False)
+        except Exception as e:
+            logger.error(f"Token validation error: {str(e)}")
+            return False
+
+class StaffDashboardView(generics.RetrieveAPIView):
+    permission_classes = [IsStaff]
+    
+    def get(self, request):
+        try:
+            # Extract the staff ID from the JWT token
+            auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+            if not auth_header.startswith('JWT '):
+                return Response(
+                    {'error': 'Authorization header must start with JWT'}, 
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+                
+            token = auth_header.split(' ')[1]
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+            
+            staff_id = payload.get('staff_id')
+            if not staff_id:
+                return Response(
+                    {'error': 'Invalid token payload'}, 
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+                
+            # Get the staff user
+            staff = Staff.objects.get(id=staff_id)
+            
+            # Return staff data
+            return Response({
+                'status': 'success',
+                'message': 'Staff dashboard data retrieved successfully',
+                'data': {
+                    'id': str(staff.id),
+                    'username': staff.username,
+                    'email': staff.email,
+                    'first_name': staff.first_name,
+                    'middle_name': staff.middle_name,
+                    'last_name': staff.last_name
+                }
+            })
+        except Staff.DoesNotExist:
+            return Response(
+                {'error': 'Staff not found'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.error(f"Error in staff dashboard: {str(e)}")
+            return Response(
+                {'error': str(e)}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+class IsAdmin(BasePermission):
+    def has_permission(self, request, view):
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return False
+
+        try:
+            from rest_framework_simplejwt.tokens import AccessToken
+            token = AccessToken(auth_header.split(' ')[1])
+            return token.payload.get('is_admin', False)
+        except Exception as e:
+            logger.error(f"Token validation error: {str(e)}")
+            return False

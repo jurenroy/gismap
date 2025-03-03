@@ -32,11 +32,21 @@ const NavBar = () => {
   const unreadCount = notifications.filter(n => n.unread).length;
 
   const handleLogout = () => {
+    // Clear staff-specific tokens
+    localStorage.removeItem("staffAccessToken");
+    localStorage.removeItem("staffRefreshToken");
+    localStorage.removeItem("staffId");
+    localStorage.removeItem("staffUsername");
+    localStorage.removeItem("staffEmail");
+    localStorage.removeItem("staffName");
+    localStorage.removeItem("isStaff");
+    
+    // Also clear standard tokens
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
-    localStorage.removeItem('userData');
-    localStorage.removeItem('admin_name');
-    window.location.href = '/admin/login';
+    
+    // Navigate to staff login page
+    window.location.href = '/staff/login';
   };
 
   return (
@@ -168,11 +178,21 @@ const AdminHomePage = () => {
   }
 
   const handleLogout = () => {
+    // Clear staff-specific tokens
+    localStorage.removeItem("staffAccessToken");
+    localStorage.removeItem("staffRefreshToken");
+    localStorage.removeItem("staffId");
+    localStorage.removeItem("staffUsername");
+    localStorage.removeItem("staffEmail");
+    localStorage.removeItem("staffName");
+    localStorage.removeItem("isStaff");
+    
+    // Also clear standard tokens
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
-    localStorage.removeItem('userData');
-    localStorage.removeItem('admin_name');
-    window.location.href = '/admin/login';
+    
+    // Navigate to staff login page
+    window.location.href = '/staff/login';
   };
 
   // Mock data for the progress bars

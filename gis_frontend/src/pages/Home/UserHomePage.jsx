@@ -19,7 +19,7 @@ import CustomZoomControl from "../../components/CustomZoomControl";
 import MapSearch from "../../components/MapSearch";
 import HamburgerMenu from "../../components/HamburgerMenu";
 import CustomLayerControl from "../../components/CustomLayerControl";
-import ShpUploadButton from "../../components/ShpUploadButton";
+import GeoUploadButton from "../../components/GeoUploadButton";
 import DrawingTools from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
 import { DrawingProvider } from "../../context/DrawingContext";
@@ -67,7 +67,7 @@ const UserHomePage = () => {
           <MapSearch />
           <HamburgerMenu />
           <CustomLayerControl />
-          <ShpUploadButton />
+          <GeoUploadButton />
           <DrawingTools />
           <LayersControl />
         </MapContainer>

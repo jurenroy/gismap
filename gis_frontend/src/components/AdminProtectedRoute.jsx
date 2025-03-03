@@ -1,100 +1,72 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { jwtDecode } from "jwt-decode";
-import api from "../api";
-import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
+import axios from "axios";
 import { useState, useEffect } from "react";
+import { ACCESS_TOKEN } from "../constants"; // Import constants
 
 function AdminProtectedRoute({ children }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const location = useLocation();
 
-  // Function to refresh the access token using the refresh token
-  const refreshToken = async () => {
-    try {
-      const refreshToken = localStorage.getItem(REFRESH_TOKEN);
-      if (!refreshToken) throw new Error("No refresh token");
-
-      const response = await api.post("/auth/jwt/refresh/", {
-        refresh: refreshToken,
-      });
-
-      if (response.status === 200 && response.data.access) {
-        console.log("🔄 Token refreshed successfully!");
-        localStorage.setItem(ACCESS_TOKEN, response.data.access);
-        return true;
-      }
-
-      throw new Error("Failed to refresh token");
-    } catch (error) {
-      console.error("❌ Token refresh failed:", error);
-      localStorage.removeItem(ACCESS_TOKEN);
-      localStorage.removeItem(REFRESH_TOKEN);
-      localStorage.removeItem("userData");
-      return false;
-    }
-  };
-
-  // Function to check if user is a superuser
-  const checkSuperuserStatus = async () => {
-    try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      if (!token) throw new Error("No access token");
-
-      const response = await api.get("/auth/users/me/", {
-        headers: { Authorization: `JWT ${token}` },
-      });
-
-      console.log("✅ Superuser API Response:", response.data);
-
-      if (response.data.is_superuser) {
-        return true;
-      } else {
-        console.warn("⛔ User is not a superuser!");
-        return false;
-      }
-    } catch (error) {
-      console.error("❌ Superuser check failed:", error);
-      return false;
-    }
-  };
-
-  // Function to check authentication
   const checkAuth = async () => {
     try {
-      const token = localStorage.getItem("accessToken");
-      if (!token) {
-        throw new Error("No access token found");
-      }
-  
-      const response = await fetch("http://localhost:8000/auth/users/me/", {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Token ${token}`,
-        },
+      // Try both token formats
+      const staffToken = localStorage.getItem("staffAccessToken");
+      const standardToken = localStorage.getItem(ACCESS_TOKEN);
+      const token = staffToken || standardToken;
+      const isStaff = localStorage.getItem("isStaff");
+      
+      console.log("Tokens available:", {
+        staffToken: !!staffToken,
+        standardToken: !!standardToken,
+        isStaff
       });
-  
-      if (!response.ok) {
-        throw new Error("Failed to fetch user data");
+      
+      if (!token || isStaff !== "true") {
+        console.log("No staff access token found or not a staff member");
+        throw new Error("Staff access required");
       }
-  
-      const userData = await response.json();
-  
-      if (userData.role !== "admin") {
-        throw new Error("User is not an admin");
-      }
-  
-      return userData;
+
+      console.log("Making request to staff homepage with JWT token");
+      
+      // Verify with backend
+      const response = await axios.get(
+        `${import.meta.env.VITE_API_URL}/staff/homepage/`,
+        {
+          headers: { 
+            Authorization: `JWT ${token}`,
+            'Content-Type': 'application/json'
+          },
+        }
+      );
+
+      console.log("Staff verification successful", response.data);
+      setIsAuthorized(true);
     } catch (error) {
-      console.error("❌ Auth error:", error);
-      return null;
+      console.error("Auth error:", error);
+      if (error.response) {
+        console.error("Backend error response:", error.response.data);
+        console.error("Status code:", error.response.status);
+        console.error("Headers:", error.response.headers);
+      }
+      setIsAuthorized(false);
+      
+      // Clean up stored data
+      localStorage.removeItem("staffAccessToken");
+      localStorage.removeItem("staffRefreshToken");
+      localStorage.removeItem("staffId");
+      localStorage.removeItem("staffUsername");
+      localStorage.removeItem("staffEmail");
+      localStorage.removeItem("staffName");
+      localStorage.removeItem("isStaff");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   useEffect(() => {
     checkAuth();
-  }, [location.pathname]); // Re-run when route changes
+  }, []);
 
   if (isLoading) {
     return (
@@ -105,7 +77,7 @@ function AdminProtectedRoute({ children }) {
   }
 
   if (!isAuthorized) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    return <Navigate to="/staff/login" state={{ from: location }} replace />;
   }
 
   return children;

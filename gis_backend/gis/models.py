@@ -6,6 +6,9 @@ import logging
 from django.core.validators import MinValueValidator, MaxValueValidator
 import datetime
 
+from django.db.models.functions import Now
+from django.utils.timezone import now
+
 logger = logging.getLogger(__name__)
 
 # Create your models here.
@@ -13,7 +16,7 @@ class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
-    email = models.EmailField(unique=True)  # Make email field unique
+    email = models.EmailField(unique=True)
 
     def save(self, *args, **kwargs):
         # Log the incoming data
@@ -34,6 +37,10 @@ class User(AbstractUser):
         if self.email is not None:
             self.email = self.email.strip()
             
+        # Remove superuser and staff flags
+        self.is_superuser = False
+        self.is_staff = False
+            
         # Call parent save
         super().save(*args, **kwargs)
         
@@ -46,12 +53,24 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"
 
-class Admin(models.Model):
+class Staff(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    username = models.CharField(max_length=150, unique=True, default='username')
+    email = models.EmailField(unique=True, default='admin@example.com')
+    password = models.CharField(max_length=128, default='password')  # Will store hashed password
+    first_name = models.CharField(max_length=150, default='Staff')
+    middle_name = models.CharField(max_length=150, null=True, blank=True)
+    last_name = models.CharField(max_length=150, default='User')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=now)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return self.user.get_full_name()
+        return f"{self.first_name} {self.last_name} ({self.username})"
+
+    class Meta:
+        verbose_name = 'Staff User'
+        verbose_name_plural = 'Staff Users'
 
 class Proponent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -121,13 +140,17 @@ class Polygons(models.Model):
         return f"{self.municipal}, {self.province} - {self.index_code} ({self.month}/{self.year})"
 
 
-# class PolygonModel(models.Model):
-#     polygon_id = models.CharField(max_length=100, unique=True)
-#     barangay = models.CharField(max_length=255)
-#     location = models.CharField(max_length=255)
-#     shape_area = models.FloatField()
-#     geometry = models.PolygonField()  # This must match `geo_field` in your serializer
+class Marker(models.Model):
+    """
+    Model for storing map markers with geographic point data
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    location_name = models.CharField(max_length=255)
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    geom = models.PointField(srid=4326)  # SRID 4326 corresponds to WGS84
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-
-#     def __str__(self):
-#         return f"{self.barangay} - {self.location}"
+    def __str__(self):
+        return f"Marker: {self.location_name} ({self.latitude}, {self.longitude})"
