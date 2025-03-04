@@ -42,22 +42,19 @@ export default function StaffLoginPage() {
 
     try {
       console.log("Attempting staff login with:", formData);
-      
+
       // Use the staff login endpoint with the correct format
-      const response = await api.post(
-        "/staff/login/",
-        formData
-      );
-      
+      const response = await api.post("/staff/login/", formData);
+
       console.log("Login response:", response.data);
 
       if (response.status === 200) {
         const { access, refresh } = response.data;
-        
+
         // Store tokens using standard approach
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
-        
+
         console.log("Login successful, navigating to staff homepage");
         navigate("/staff/homepage", { replace: true });
       }
@@ -66,17 +63,17 @@ export default function StaffLoginPage() {
       console.error("Error details:", {
         message: error.message,
         response: error.response?.data,
-        status: error.response?.status
+        status: error.response?.status,
       });
-      
+
       let errorMessage = "Login failed";
-      
+
       if (error.response?.data?.detail) {
         errorMessage = error.response.data.detail;
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -93,10 +90,10 @@ export default function StaffLoginPage() {
           className="w-[230px] mb-6"
         />
         <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
-          Staff
+          Administrator
         </h1>
         <p className="text-[#213555] font-medium mb-10">
-          Login to your staff account
+          Login your admin account
         </p>
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           <div className="space-y-3 w-full">
@@ -131,7 +128,7 @@ export default function StaffLoginPage() {
                   onBlur={() =>
                     setTouched((prev) => ({ ...prev, username: true }))
                   }
-                  placeholder="Staff Username"
+                  placeholder="Admin"
                 />
               </div>
               {touched.username && !formData.username && (
@@ -218,29 +215,6 @@ export default function StaffLoginPage() {
             </button>
           </div>
         </form>
-
-        <p className="mt-4 text-black">
-          Need a staff account?{" "}
-          <a
-            href="#"
-            className="text-[#213555] font-semibold hover:underline"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/staff/register");
-            }}
-          >
-            Register
-          </a>
-        </p>
-
-        {/* Back Button */}
-        <button
-          onClick={() => navigate("/")} // Goes back to the home page
-          className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
-          style={{ width: "50px", height: "50px" }} // Square shape
-        >
-          <FaArrowLeft className="text-xl" />
-        </button>
       </div>
 
       {/* Right Panel - Map */}
