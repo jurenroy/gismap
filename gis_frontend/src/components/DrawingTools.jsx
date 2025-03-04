@@ -35,7 +35,7 @@ import {
   IoClose,
 } from "react-icons/io5";
 import { TbLine, TbPolygon } from "react-icons/tb";
-import { nanoid } from "nanoid";
+import { v4 as uuidv4 } from "uuid";
 
 // Create a global reference to the drawnItems layer group
 // This will be accessible by other components
@@ -674,7 +674,7 @@ const DrawingTools = () => {
 
         // Make sure we have an ID
         if (!geoJson.properties.id) {
-          geoJson.properties.id = Math.random().toString(36).substr(2, 9);
+          geoJson.properties.id = uuidv4();
         }
 
         // Save popup content if available
@@ -1154,20 +1154,8 @@ const DrawingTools = () => {
             }
 
             // Get area and perimeter for formatting
-            const area =
-              actualLayer.feature.properties.Area ||
-              actualLayer.feature.properties.area ||
-              "";
-            const perimeter =
-              actualLayer.feature.properties.Perimeter ||
-              actualLayer.feature.properties.perimeter ||
-              "";
-
-            // *************************************************
-
-            //         Mao ni dri ang popup for drawn polygons!!!!!!!!
-
-            // *********************************************************************
+            const area = actualLayer.feature.properties.Area || "";
+            const perimeter = actualLayer.feature.properties.Perimeter || "";
 
             // Create popup content with the exact format requested
             const popupContent = createPopupContent(actualLayer);
@@ -1284,19 +1272,20 @@ const DrawingTools = () => {
    *
    * @param {Object} e - Event object from Leaflet.Draw
    */
-  const handleDrawCreated = async (e) => {
-    console.log("Draw created event triggered:", e.layerType);
-
+  const handleDrawCreated = (e) => {
     const layer = e.layer;
     const type = e.layerType;
+    console.log(`Draw created: ${type}`, layer);
 
-    // Set unsaved changes flag to true
-    setHasUnsavedChanges(true);
+    // Generate a unique ID for this drawn item
+    const uniqueId = uuidv4();
 
-    // Generate a unique ID for this drawing
-    const uniqueId = nanoid();
+    // Initialize feature property if not exists
+    if (!layer.feature) {
+      layer.feature = {};
+    }
 
-    // Set feature properties for the drawn item
+    // Set up GeoJSON feature properties
     layer.feature = {
       type: "Feature",
       properties: {
@@ -1337,6 +1326,50 @@ const DrawingTools = () => {
       layer.feature.properties.coordinates = `[${latlng.lat.toFixed(
         6
       )}, ${latlng.lng.toFixed(6)}]`;
+      
+      // Ensure marker is properly added to the map
+      if (!map.hasLayer(layer)) {
+        map.addLayer(layer);
+      }
+      
+      // Add to drawnItemsData for tracking
+      setDrawnItemsData((prev) => [
+        ...prev,
+        {
+          id: uniqueId,
+          type: type,
+          layer: layer,
+          saved: false,
+        },
+      ]);
+      
+      // Get location name asynchronously and update the popup when available
+      (async () => {
+        try {
+          // Create and bind the initial popup with "Fetching location..." message
+          const initialContent = createPopupContent(layer);
+          layer.bindPopup(initialContent);
+          
+          // Fetch the location name
+          const locationName = await getLocationName(latlng.lat, latlng.lng);
+          if (locationName) {
+            // Store the location name in the feature properties
+            layer.feature.properties.locationName = locationName;
+            
+            // Update the popup content
+            const updatedContent = createPopupContent(layer);
+            layer.setPopupContent(updatedContent);
+            
+            console.log("Updated marker popup with location:", locationName);
+          }
+        } catch (error) {
+          console.error("Error getting location name:", error);
+          // Set a fallback location name
+          layer.feature.properties.locationName = "Location unavailable";
+          const updatedContent = createPopupContent(layer);
+          layer.setPopupContent(updatedContent);
+        }
+      })();
     }
 
     if (type === "circle") {
@@ -1347,62 +1380,71 @@ const DrawingTools = () => {
       )}, ${center.lng.toFixed(6)}]`;
       layer.feature.properties.radius = radius.toFixed(2) + " m";
 
-      // Calculate circle circumference (Shape Length)
-      const circumference = 2 * Math.PI * radius;
-      const formattedCircumference =
-        circumference >= 1000
-          ? (circumference / 1000).toFixed(2) + " km"
-          : circumference.toFixed(2) + " m";
-      layer.feature.properties.Perimeter = formattedCircumference;
-
-      // Calculate circle area (Shape Area)
-      const circleArea = Math.PI * radius * radius;
-      let formattedArea;
-      if (circleArea >= 1000000) {
-        formattedArea = (circleArea / 1000000).toFixed(2) + " km²";
-      } else {
-        formattedArea = circleArea.toFixed(2) + " m²";
-      }
-      layer.feature.properties.Area = formattedArea;
+      // Calculate circle metrics using the dedicated function
+      const circleMetrics = calculateCircleMetrics(layer);
+      
+      // Set the properties directly from the calculated metrics
+      layer.feature.properties.Perimeter = circleMetrics.perimeter;
+      layer.feature.properties.Area = circleMetrics.area;
+      
+      // Store the radius explicitly to ensure it's preserved
+      layer.feature.properties._isCircle = true;
+      layer.feature.properties._radius = radius;
+      
+      // Add to drawnItemsData for tracking
+      setDrawnItemsData((prev) => [
+        ...prev,
+        {
+          id: uniqueId,
+          type: type,
+          layer: layer,
+          saved: false,
+        },
+      ]);
     }
+    
+    // Set unsaved changes flag to true
+    setHasUnsavedChanges(true);
 
-    // Create popup with feature information format
-    // Get center coordinates for the polygon
-    const center =
-      type === "polygon" || type === "rectangle"
-        ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
-        : layer.getLatLng
-        ? layer.getLatLng()
-        : { lat: 0, lng: 0 };
+    // Create popup with feature information format - except for markers which handle their own popups
+    if (type !== "marker") {
+      // Get center coordinates for the polygon
+      const center =
+        type === "polygon" || type === "rectangle"
+          ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
+          : layer.getLatLng
+          ? layer.getLatLng()
+          : { lat: 0, lng: 0 };
 
-    // Get area and perimeter for formatting
-    const area = layer.feature.properties.Area || "";
-    const perimeter = layer.feature.properties.Perimeter || "";
+      // Get area and perimeter for formatting
+      const area = layer.feature.properties.Area || "";
+      const perimeter = layer.feature.properties.Perimeter || "";
 
-    // Create popup content with the exact format requested
-    const popupContent = createPopupContent(layer);
+      // Create popup content with the exact format requested
+      const popupContent = createPopupContent(layer);
 
-    // Bind popup
-    layer.bindPopup(popupContent);
+      // Bind popup
+      layer.bindPopup(popupContent);
 
-    // Add event listener to the "Add Information" link after popup is opened
-    layer.on("popupopen", () => {
-      setTimeout(() => {
-        const addInfoLink = document.getElementById("add-info-link");
-        if (addInfoLink) {
-          addInfoLink.addEventListener("click", (e) => {
-            e.preventDefault();
-            console.log("Add information link clicked");
-            // Show the form
-            setCurrentPolygon(layer);
-            setShowPolygonForm(true);
-            // Close the popup
-            layer.closePopup();
-          });
-        }
-      }, 100);
-    });
-
+      // Add event listener to the "Add Information" link after popup is opened
+      layer.on("popupopen", () => {
+        setTimeout(() => {
+          const addInfoLink = document.getElementById("add-info-link");
+          if (addInfoLink) {
+            addInfoLink.addEventListener("click", (e) => {
+              e.preventDefault();
+              console.log("Add information link clicked");
+              // Show the form
+              setCurrentPolygon(layer);
+              setShowPolygonForm(true);
+              // Close the popup
+              layer.closePopup();
+            });
+          }
+        }, 100);
+      });
+    }
+    
     // Apply styling based on shape type
     let styleOptions = {};
     if (type === "polyline") {
@@ -1417,11 +1459,6 @@ const DrawingTools = () => {
         fillOpacity: 0.5,
         weight: 3,
       };
-      // layer.on('mouseover', () => {
-      //   layer.setStyle({
-      //     fillOpacity: 0.8
-      //   });
-      // });
       layer.on("mouseout", () => {
         layer.setStyle({
           fillOpacity: 0.5,
@@ -1435,14 +1472,33 @@ const DrawingTools = () => {
       };
     }
 
-    // Apply the style
-    layer.setStyle(styleOptions);
+    // Apply the style (only for layers that support setStyle)
+    if (type !== "marker" && typeof layer.setStyle === 'function') {
+      layer.setStyle(styleOptions);
+    }
 
     // Store style information in feature properties for persistence
     layer.feature.properties.style = styleOptions;
 
     // Add the layer to the drawn items layer
     drawnItemsRef.current.addLayer(layer);
+    
+    // For circles and markers, ensure they're properly added to the map and feature group
+    if (type === "circle" || type === "marker") {
+      // Make sure the layer is visible and properly added to the map
+      if (!map.hasLayer(layer)) {
+        map.addLayer(layer);
+      }
+      
+      // Ensure the layer is in the drawn items layer group
+      if (!drawnItemsRef.current.hasLayer(layer)) {
+        drawnItemsRef.current.addLayer(layer);
+      }
+      
+      // For debugging
+      console.log(`Added ${type} to map and layer group. Layer is visible:`, map.hasLayer(layer));
+      console.log(`${type} is in drawn items:`, drawnItemsRef.current.hasLayer(layer));
+    }
 
     // Save to localStorage to persist drawn items
     saveDrawingsToLocalStorage();
@@ -2156,6 +2212,8 @@ const DrawingTools = () => {
       }, 5000);
     } finally {
       setIsLoading(false);
+      // Clear message after 5 seconds
+      setTimeout(() => setStatusMessage(""), 5000);
     }
   };
 
@@ -2193,16 +2251,46 @@ const DrawingTools = () => {
         <p><strong>Distance:</strong> ${distance}</p>
         <p><strong>Lat:</strong> ${center.lat.toFixed(6)}</p>
         <p><strong>Long:</strong> ${center.lng.toFixed(6)}</p>
-        <p><strong>Sitio:</strong> ${properties.sitio || "N/A"}</p>
-        <p><strong>Barangay:</strong> ${properties.barangay || "N/A"}</p>
-        <p><strong>Municipali:</strong> ${properties.municipal || "N/A"}</p>
-        <p><strong>AssessedBy:</strong> ${properties.assessed_by || "N/A"}</p>
-        <p><strong>Index Code:</strong> ${properties.index_code || "N/A"}</p>
-        <p><strong>Proponent:</strong> ${properties.proponent || "N/A"}</p>
-        <p><strong>Prov:</strong> ${properties.province || "N/A"}</p>
-        <p><strong>Type:</strong> ${properties.type || "N/A"}</p>
+        <p><strong>Sitio:</strong> ${
+          properties.sitio || "N/A"
+        }</p>
+        <p><strong>Barangay:</strong> ${
+          properties.barangay || "N/A"
+        }</p>
+        <p><strong>Municipali:</strong> ${
+          properties.municipal || "N/A"
+        }</p>
+        <p><strong>AssessedBy:</strong> ${
+          properties.assessed_by || "N/A"
+        }</p>
+        <p><strong>Index Code:</strong> ${
+          properties.index_code || "N/A"
+        }</p>
+        <p><strong>Proponent:</strong> ${
+          properties.proponent || "N/A"
+        }</p>
+        <p><strong>Prov:</strong> ${
+          properties.province || "N/A"
+        }</p>
+        <p><strong>Type:</strong> ${
+          properties.type || "N/A"
+        }</p>
         <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
       </div>`;
+    }
+
+    // For markers, only show coordinates and location name
+    if (layer instanceof L.Marker) {
+      const latlng = layer.getLatLng();
+      const locationName = properties.locationName || "Fetching location...";
+      return `
+        <div class="popup-content">
+          <h3>Marker</h3>
+          <p><strong>Location:</strong> ${locationName}</p>
+          <p><strong>Latitude:</strong> ${latlng.lat.toFixed(6)}</p>
+          <p><strong>Longitude:</strong> ${latlng.lng.toFixed(6)}</p>
+        </div>
+      `;
     }
 
     // For other shapes (polygons, circles, etc.)
@@ -2241,14 +2329,30 @@ const DrawingTools = () => {
     return `<div class="popup-content p-3">
       <p><strong>Shape Leng:</strong> ${perimeter}</p>
       <p><strong>Shape Area:</strong> ${area}</p>
-      <p><strong>Sitio:</strong> ${properties.sitio || "N/A"}</p>
-      <p><strong>Barangay:</strong> ${properties.barangay || "N/A"}</p>
-      <p><strong>Municipali:</strong> ${properties.municipal || "N/A"}</p>
-      <p><strong>AssessedBy:</strong> ${properties.assessed_by || "N/A"}</p>
-      <p><strong>Index Code:</strong> ${properties.index_code || "N/A"}</p>
-      <p><strong>Proponent:</strong> ${properties.proponent || "N/A"}</p>
-      <p><strong>Prov:</strong> ${properties.province || "N/A"}</p>
-      <p><strong>Type:</strong> ${properties.type || "N/A"}</p>
+      <p><strong>Sitio:</strong> ${
+        properties.sitio || "N/A"
+      }</p>
+      <p><strong>Barangay:</strong> ${
+        properties.barangay || "N/A"
+      }</p>
+      <p><strong>Municipali:</strong> ${
+        properties.municipal || "N/A"
+      }</p>
+      <p><strong>AssessedBy:</strong> ${
+        properties.assessed_by || "N/A"
+      }</p>
+      <p><strong>Index Code:</strong> ${
+        properties.index_code || "N/A"
+      }</p>
+      <p><strong>Proponent:</strong> ${
+        properties.proponent || "N/A"
+      }</p>
+      <p><strong>Prov:</strong> ${
+        properties.province || "N/A"
+      }</p>
+      <p><strong>Type:</strong> ${
+        properties.type || "N/A"
+      }</p>
       ${
         center
           ? `<p><strong>Lat:</strong> ${center.lat.toFixed(6)}</p>
@@ -2284,10 +2388,12 @@ const DrawingTools = () => {
         if (
           feature.properties &&
           feature.properties._isCircle &&
-          feature.properties.radius
+          (feature.properties._radius || feature.properties.radius)
         ) {
           // Create a circle
-          const radius = feature.properties.radius;
+          const radius = feature.properties._radius || 
+                        (feature.properties.radius ? parseFloat(feature.properties.radius.replace(/[^\d.]/g, "")) : 100);
+          
           const circle = L.circle(latlng, {
             radius: radius,
             color: "#E52020",
@@ -2304,8 +2410,16 @@ const DrawingTools = () => {
           return circle;
         }
 
-        // Default marker for other point types
-        return L.marker(latlng);
+        // For regular markers
+        const marker = L.marker(latlng);
+        
+        // Add feature properties to the marker
+        marker.feature = {
+          type: "Feature",
+          properties: feature.properties,
+        };
+        
+        return marker;
       },
       onEachFeature: (feature, layer) => {
         // Create popup content
@@ -2372,10 +2486,7 @@ const DrawingTools = () => {
         currentPolygon instanceof L.Marker
       ) {
         center = currentPolygon.getLatLng();
-      } else if (
-        currentPolygon instanceof L.Polyline &&
-        !(currentPolygon instanceof L.Polygon)
-      ) {
+      } else if (currentPolygon instanceof L.Polyline) {
         // For polylines, use the center of bounds
         const bounds = currentPolygon.getBounds();
         center = bounds.getCenter();
@@ -2484,6 +2595,11 @@ const DrawingTools = () => {
     } catch (error) {
       console.error("Error loading from GeoServer:", error);
       setStatusMessage(`Error: ${error.message}`);
+
+      // Clear error message after 5 seconds
+      setTimeout(() => {
+        setStatusMessage("");
+      }, 5000);
     } finally {
       setIsLoading(false);
       // Clear message after 5 seconds
