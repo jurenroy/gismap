@@ -256,7 +256,7 @@ const GeoUploadButton = () => {
               <strong>.prj</strong> - Projection file (recommended)
             </li>
           </ul>
-          <p className="mt-1">Or upload them as a single .zip file.</p>
+          <p className="mt-1">Or upload them as a single .zip, .kmz, or .gpx file.</p>
         </div>
       </div>
 
