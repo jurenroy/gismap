@@ -32,6 +32,7 @@ import {
   IoCloudDownloadOutline,
   IoCloudUploadOutline,
   IoTrashOutline,
+  IoClose,
 } from "react-icons/io5";
 import { TbLine, TbPolygon } from "react-icons/tb";
 import { nanoid } from "nanoid";
@@ -2611,112 +2612,59 @@ const DrawingTools = () => {
         </button>
       </div>
       {showPolygonForm && (
-        <div className="polygon-form-popup fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg max-w-md w-full">
-            <h3 className="text-xl font-bold mb-4">Polygon Details</h3>
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 pointer-events-auto"
+          onKeyDown={(e) => e.key === "Escape" && setShowPolygonForm(false)}
+          tabIndex={0}
+        >
+          {/* Prevent Clicks Outside */}
+          <div
+            className="bg-white p-6 rounded-xl shadow-2xl max-w-lg w-full pointer-events-auto transform transition-all scale-95"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-2xl font-bold text-center mb-4 text-gray-800">
+              Polygon Details
+            </h3>
             <form onSubmit={handlePolygonFormSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Sitio:
-                    <input
-                      type="text"
-                      name="sitio"
-                      value={polygonFormData.sitio}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Barangay:
-                    <input
-                      type="text"
-                      name="barangay"
-                      value={polygonFormData.barangay}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                      required
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Municipal:
-                    <input
-                      type="text"
-                      name="municipal"
-                      value={polygonFormData.municipal}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                      required
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Province:
-                    <input
-                      type="text"
-                      name="province"
-                      value={polygonFormData.province}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                      required
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Proponent:
-                    <input
-                      type="text"
-                      name="proponent"
-                      value={polygonFormData.proponent}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { label: "Sitio", name: "sitio" },
+                  { label: "Barangay", name: "barangay", required: true },
+                  { label: "Municipal", name: "municipal", required: true },
+                  { label: "Province", name: "province", required: true },
+                  { label: "Proponent", name: "proponent" },
+                  { label: "Assessed By", name: "assessed_by" },
+                  { label: "Index Code", name: "index_code" },
+                ].map(({ label, name, required }) => (
+                  <div key={name}>
+                    <label className="block text-sm font-semibold text-gray-700">
+                      {label}:
+                      <input
+                        type="text"
+                        name={name}
+                        value={polygonFormData[name]}
+                        onChange={handlePolygonFormChange}
+                        required={required}
+                        className="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200"
+                      />
+                    </label>
+                  </div>
+                ))}
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700">
                     Type:
                     <select
                       name="type"
                       value={polygonFormData.type}
                       onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                      className="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200"
                     >
                       <option value="User Submitted">User Submitted</option>
                       <option value="CRT">CRT</option>
                       <option value="GIR">GIR</option>
                       <option value="SLF">SLF</option>
                     </select>
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Assessed By:
-                    <input
-                      type="text"
-                      name="assessed_by"
-                      value={polygonFormData.assessed_by}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    />
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Index Code:
-                    <input
-                      type="text"
-                      name="index_code"
-                      value={polygonFormData.index_code}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    />
                   </label>
                 </div>
               </div>
@@ -2728,15 +2676,15 @@ const DrawingTools = () => {
                     setShowPolygonForm(false);
                     setCurrentPolygon(null);
                   }}
-                  className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400"
+                  className="p-2 rounded-lg bg-blue-500 hover:bg-blue-600"
                 >
-                  Cancel
+                  <IoClose />
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  className="p-2 rounded-lg bg-blue-500 hover:bg-blue-600"
                 >
-                  Save Polygon
+                  <IoSaveOutline />
                 </button>
               </div>
             </form>
