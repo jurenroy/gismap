@@ -167,7 +167,12 @@ const GeoUploadButton = () => {
       if (data.message && data.message.includes("admin review")) {
         // Show success message with note about admin review
         setStatusMessage(
-          `File uploaded successfully! The shapefile has been saved for admin review (ID: ${data.upload_id}).`
+          <div
+            className={`mt-2 ml-2 p-2 rounded-lg text-sm bg-green-100 text-green-800`}
+          >
+            File uploaded successfully! The shapefile has been saved for admin
+            review (ID: ${data.upload_id}).
+          </div>
         );
         setIsLoading(false);
         setIsSuccess(true);
@@ -180,7 +185,11 @@ const GeoUploadButton = () => {
         });
         document.dispatchEvent(uploadEvent);
 
-        setStatusMessage(`${fileTypeMessage} uploaded successfully!`);
+        setStatusMessage(
+          <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
+            {fileTypeMessage} uploaded successfully!
+          </div>
+        );
         setIsLoading(false);
         setIsSuccess(true);
       }
@@ -192,7 +201,11 @@ const GeoUploadButton = () => {
     } catch (error) {
       console.error("Error uploading file:", error);
       setIsError(true);
-      setStatusMessage(`Error: ${error.message}`);
+      setStatusMessage(
+        <div className="p-4 rounded-lg text-sm bg-red-100 text-red-800 w-[30%] overflow-wrap break-word word-wrap">
+          {`Error: ${error.message}`}
+        </div>
+      );
 
       // Keep error message visible longer (10 seconds)
       setTimeout(() => {
@@ -217,24 +230,33 @@ const GeoUploadButton = () => {
         multiple
       />
       <div className="relative group">
-        <label
-          htmlFor="geo-upload"
-          className={`flex items-center gap-2 bg-white text-[#213555] px-4 py-2 rounded-lg shadow-md cursor-pointer hover:bg-gray-50 transition-colors ${
-            isLoading ? "opacity-50 cursor-not-allowed" : ""
-          }`}
-        >
-          {isLoading ? (
-            <>
-              <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-[#213555]"></div>
-              <span>Uploading...</span>
-            </>
-          ) : (
-            <>
-              <IoCloudUpload className="text-xl" />
-              <span>Upload Geo File</span>
-            </>
-          )}
-        </label>
+        {/* Success/Error Message */}
+        {statusMessage && (
+          <div className="mb-4 rounded-lg text-sm w-full overflow-wrap break-word">
+            {statusMessage}
+          </div>
+        )}
+
+        <div className="flex items-center">
+          <label
+            htmlFor="geo-upload"
+            className={`flex items-center gap-2 bg-white text-[#213555] px-4 py-2 rounded-lg shadow-md cursor-pointer hover:bg-gray-50 transition-colors ${
+              isLoading ? "opacity-50 cursor-not-allowed" : ""
+            }`}
+          >
+            {isLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-[#213555]"></div>
+                <span>Uploading...</span>
+              </>
+            ) : (
+              <>
+                <IoCloudUpload className="text-xl" />
+                <span>Upload Geo File</span>
+              </>
+            )}
+          </label>
+        </div>
 
         {/* Tooltip */}
         <div className="absolute bottom-full left-3/4 transform -translate-x-1/2 mb-2 mx-6 hidden group-hover:block bg-black text-white text-xs px-2 py-1 rounded-md whitespace-nowrap">
@@ -256,23 +278,11 @@ const GeoUploadButton = () => {
               <strong>.prj</strong> - Projection file (recommended)
             </li>
           </ul>
-          <p className="mt-1">Or upload them as a single .zip, .kmz, or .gpx file.</p>
+          <p className="mt-1">
+            Or upload them as a single .zip, .kmz, or .gpx file.
+          </p>
         </div>
       </div>
-
-      {statusMessage && (
-        <div
-          className={`mt-2 p-2 rounded-lg text-sm ${
-            isError
-              ? "bg-red-100 text-red-800"
-              : isSuccess
-              ? "bg-green-100 text-green-800"
-              : "bg-blue-100 text-blue-800"
-          }`}
-        >
-          {statusMessage}
-        </div>
-      )}
     </div>
   );
 };
