@@ -34,6 +34,7 @@ from shapely.geometry import mapping, Point, LineString
 import logging
 import os
 import json
+import math
 
 logger = logging.getLogger(__name__)
 
@@ -294,6 +295,108 @@ class GeoServerWFSView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+    
+    def post(self, request):
+        try:
+            # Get XML content from request
+            xml_content = request.body.decode('utf-8')
+            
+            # Construct GeoServer URL
+            geoserver_url = settings.GEOSERVER_URL
+            
+            # Make POST request to GeoServer with XML content
+            headers = {
+                'Content-Type': 'application/xml',
+                'Accept': 'application/json'
+            }
+            
+            response = requests.post(
+                geoserver_url,
+                data=xml_content,
+                headers=headers
+            )
+            
+            # Check if response is successful
+            if response.status_code == 200:
+                try:
+                    # Try to parse as JSON
+                    json_response = response.json()
+                    
+                    # Process the response to handle circle geometries
+                    processed_response = self.process_wfs_response(json_response)
+                    
+                    return Response(processed_response)
+                except ValueError:
+                    # If not JSON, return as text
+                    return Response(
+                        {"data": response.text},
+                        status=status.HTTP_200_OK
+                    )
+            else:
+                return Response(
+                    {
+                        "error": f"GeoServer returned status code {response.status_code}",
+                        "details": response.text
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY
+                )
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+    
+    def process_wfs_response(self, json_response):
+        """
+        Process the WFS response to handle circle geometries
+        
+        Args:
+            json_response (dict): The JSON response from GeoServer
+            
+        Returns:
+            dict: The processed JSON response
+        """
+        if not json_response or 'features' not in json_response:
+            return json_response
+            
+        processed_features = []
+        
+        for feature in json_response['features']:
+            # Process each feature
+            if 'properties' in feature and 'geometry_type' in feature['properties']:
+                geometry_type = feature['properties']['geometry_type']
+                
+                # If it's a circle, process it
+                if geometry_type == 'Circle':
+                    # Make sure center and radius are available
+                    if 'center' in feature['properties'] and 'radius' in feature['properties']:
+                        center = feature['properties']['center']
+                        radius = feature['properties']['radius']
+                        
+                        # Create a proper circle geometry
+                        feature['geometry'] = {
+                            'type': 'Point',
+                            'coordinates': center
+                        }
+                        
+                        # Add radius as a property if not already there
+                        if 'radius' not in feature['properties']:
+                            feature['properties']['radius'] = radius
+                            
+                        # Calculate area and perimeter with high precision
+                        if 'Shape_Area' not in feature['properties'] and 'SHAPE_AREA' not in feature['properties']:
+                            area = math.pi * radius * radius
+                            feature['properties']['Shape_Area'] = str(area)
+                            
+                        if 'Shape_Leng' not in feature['properties'] and 'SHAPE_LENG' not in feature['properties']:
+                            perimeter = 2 * math.pi * radius
+                            feature['properties']['Shape_Leng'] = str(perimeter)
+            
+            processed_features.append(feature)
+            
+        json_response['features'] = processed_features
+        return json_response
+
 
 class StaffLoginView(generics.GenericAPIView):
     serializer_class = StaffLoginSerializer
@@ -368,66 +471,6 @@ class GeoUploadView(APIView):
                             'error': 'No supported files found in zip',
                             'detail': f"Supported formats: shp, kml, gpx, geojson, json"
                         }, status=status.HTTP_400_BAD_REQUEST)
-                
-                # Special case for shapefiles - try to convert directly to GeoJSON
-                if file_extension == 'shp':
-                    try:
-                        # Try to convert shapefile to GeoJSON using geopandas
-                        # Set environment variable to handle missing .shx files
-                        os.environ['SHAPE_RESTORE_SHX'] = 'YES'
-                        
-                        # Open the shapefile with geopandas
-                        gdf = gpd.read_file(input_file)
-                        
-                        # If we got here, we can process the shapefile
-                        # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
-                        if not hasattr(gdf, 'crs') or gdf.crs is None:
-                            logger.warning("Input file has no CRS information, assuming EPSG:4326 (WGS84)")
-                            # Set CRS to WGS84 (EPSG:4326)
-                            gdf = gdf.set_crs("EPSG:4326", allow_override=True)
-                        elif gdf.crs != "EPSG:4326":
-                            # Convert to WGS84
-                            gdf = gdf.to_crs("EPSG:4326")
-                        
-                        # Convert to GeoJSON
-                        geojson_data = json.loads(gdf.to_json())
-                        
-                        # Ensure the GeoJSON has a proper type
-                        if 'type' not in geojson_data:
-                            geojson_data['type'] = 'FeatureCollection'
-                        
-                        # Add CRS information to the GeoJSON
-                        geojson_data['crs'] = {
-                            "type": "name",
-                            "properties": {
-                                "name": "urn:ogc:def:crs:EPSG::4326"
-                            }
-                        }
-                        
-                        # Return the GeoJSON data
-                        return Response({
-                            'geojson': geojson_data,
-                            'message': 'Shapefile converted to GeoJSON successfully'
-                        }, status=status.HTTP_200_OK)
-                    except Exception as e:
-                        logger.error(f"Error converting shapefile to GeoJSON: {str(e)}")
-                        
-                        # Save for admin review as fallback
-                        admin_review_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'admin_review')
-                        os.makedirs(admin_review_dir, exist_ok=True)
-                        
-                        upload_id = str(uuid.uuid4())
-                        upload_dir = os.path.join(admin_review_dir, upload_id)
-                        os.makedirs(upload_dir, exist_ok=True)
-                        
-                        for file in os.listdir(temp_dir):
-                            shutil.copy2(os.path.join(temp_dir, file), os.path.join(upload_dir, file))
-                        
-                        return Response({
-                            'message': 'Shapefile saved for admin review',
-                            'upload_id': upload_id,
-                            'note': f'Could not convert to GeoJSON: {str(e)}. The file has been saved for admin review.'
-                        }, status=status.HTTP_200_OK)
                 
                 try:
                     # For all files, use geopandas
