@@ -1,18 +1,19 @@
+from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers
-from gis.models import User
+from gis.models import User, Polygons, Staff
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from djoser.serializers import UserCreateSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 import logging
+from django.contrib.auth.hashers import make_password
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
-class CustomUserCreateSerializer(UserCreateSerializer):
-    class Meta(UserCreateSerializer.Meta):
+class CustomUserCreateSerializer(BaseUserCreateSerializer):
+    class Meta(BaseUserCreateSerializer.Meta):
         model = User
         fields = ('id', 'first_name', 'middle_name', 'last_name', 
                   'username', 'email', 'password', 'is_active', 'is_deactivated')
@@ -134,44 +135,149 @@ class UserSerializer(BaseUserSerializer):
         logger.info(f"Validated user data: {validated_attr}")
         return validated_attr
 
+class StaffSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = Staff
+        fields = ('id', 'username', 'email', 'password', 'confirm_password', 
+                 'first_name', 'middle_name', 'last_name', 'is_active')
+        read_only_fields = ('id', 'is_active')
+
+    def validate(self, attrs):
+        if attrs.get('password') != attrs.get('confirm_password'):
+            raise serializers.ValidationError("Passwords do not match")
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('confirm_password')
+        validated_data['password'] = make_password(validated_data['password'])
+        return super().create(validated_data)
+
+class StaffLoginSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        try:
+            # Get the staff user
+            try:
+                staff = Staff.objects.get(username=attrs['username'])
+            except Staff.DoesNotExist:
+                raise AuthenticationFailed("Invalid username or password")
+
+            if not staff.is_active:
+                raise AuthenticationFailed("Account is inactive")
+
+            # Verify password
+            from django.contrib.auth.hashers import check_password
+            if not check_password(attrs['password'], staff.password):
+                raise AuthenticationFailed("Invalid username or password")
+
+            # Generate token
+            from rest_framework_simplejwt.tokens import RefreshToken
+            refresh = RefreshToken()
+            
+            # Add custom claims
+            refresh['staff_id'] = str(staff.id)
+            refresh['username'] = staff.username
+            refresh['is_staff'] = True
+
+            data = {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+                'id': str(staff.id),
+                'username': staff.username,
+                'email': staff.email,
+                'first_name': staff.first_name,
+                'middle_name': staff.middle_name,
+                'last_name': staff.last_name,
+                'is_active': staff.is_active
+            }
+
+            logger.info(f"Staff login successful: {staff.username}")
+            return data
+        except Exception as e:
+            logger.error(f"Staff login error: {str(e)}")
+            raise
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    @classmethod
-    def get_token(cls, user):
+    def get_token(self, user):
         token = super().get_token(user)
         # Add custom claims
-        token['is_superuser'] = user.is_superuser
+        token['is_staff'] = user.is_staff
         token['username'] = user.username
+        token['user_id'] = user.id
         return token
 
     def validate(self, attrs):
-        data = super().validate(attrs)
-        user = self.user  
+        try:
+            data = super().validate(attrs)
+            user = self.user
 
-        if not user.is_active:
-            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")  
+            if not user.is_active:
+                raise AuthenticationFailed("Account Not Activated", code="account_not_activated")
 
-        if user.is_deactivated:
-            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
-        
-        # Check if this is an admin login attempt
-        is_admin_login = self.context['request'].data.get('is_admin_login', False)
-        if is_admin_login and not user.is_superuser:
-            raise AuthenticationFailed("Access Denied: Admin Only", code="admin_only")
-        elif not is_admin_login and user.is_superuser:
-            raise AuthenticationFailed("Please use the admin login page", code="use_admin_login")
+            if user.is_deactivated:
+                raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
 
-        # Add additional user data to response
-        data.update({
-            "id": user.id,
-            "first_name": user.first_name,
-            "middle_name": user.middle_name,
-            "last_name": user.last_name,
-            "email": user.email,
-            "username": user.username,
-            "is_active": user.is_active,
-            "is_deactivated": user.is_deactivated,
-            "is_superuser": user.is_superuser
-        })
+            # Check if this is an admin login attempt
+            is_admin_login = self.context['request'].data.get('is_admin_login', False)
+            if is_admin_login and not user.is_staff:
+                raise AuthenticationFailed("Access Denied: Staff Only", code="staff_only")
+            elif not is_admin_login and user.is_staff:
+                raise AuthenticationFailed("Please use the admin login page", code="use_admin_login")
 
-        logger.info(f"Token obtained for user: {user.username}")
-        return data
+            # Add custom claims to access token
+            token = self.get_token(user)
+            data['access'] = str(token.access_token)
+            data['refresh'] = str(token)
+
+            # Add user data to response
+            data.update({
+                "id": user.id,
+                "username": user.username,
+                "email": user.email,
+                "first_name": user.first_name,
+                "middle_name": user.middle_name,
+                "last_name": user.last_name,
+                "is_active": user.is_active,
+                "is_deactivated": user.is_deactivated,
+                "is_staff": user.is_staff
+            })
+
+            logger.info(f"Login successful for user {user.username} (staff: {user.is_staff})")
+            return data
+
+        except Exception as e:
+            logger.error(f"Error in token validation: {str(e)}")
+            raise
+
+class PolygonsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Polygons
+        fields = (
+            "fid", 
+            "geometry", 
+            "shape_length", 
+            "shape_area", 
+            "sitio", 
+            "barangay", 
+            "municipal", 
+            "assessed_by", 
+            "index_code", 
+            "proponent", 
+            "province", 
+            "month", 
+            "year"
+        )
+
+    def to_representation(self, instance):
+        """Convert model instance to GeoJSON feature format"""
+        data = super().to_representation(instance)
+        return {
+            'type': 'Feature',
+            'geometry': data.pop('geometry'),
+            'properties': data
+        }

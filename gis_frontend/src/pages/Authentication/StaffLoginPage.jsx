@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
-import api from "../../api"; // Import the api module to handle HTTP requests
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
-import { jwtDecode } from "jwt-decode"; // Fix jwt-decode import
+import api from "../../api";
 
 // Simple loading spinner component
 const LoadingSpinner = () => (
   <div className="w-5 h-5 border-2 border-t-transparent border-white rounded-full animate-spin"></div>
 );
 
-export default function AdminLoginPage() {
+export default function StaffLoginPage() {
   // State to store the form data
   const [formData, setFormData] = useState({ username: "", password: "" });
   // State to toggle password visibility
@@ -29,93 +28,53 @@ export default function AdminLoginPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // Handle form submission for admin login
+  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setTouched({ username: true, password: true });
+
+    if (!formData.username || !formData.password) {
+      return;
+    }
+
     setLoading(true);
     setError("");
 
-    console.log("Starting admin login process...");
-
     try {
-      // First validate if the user is a superuser
-      console.log("Validating superuser status...");
-      const validateResponse = await api.post("/api/validate-superuser/", formData);
-      console.log("Validation response:", validateResponse.data);
-      
-      if (!validateResponse.data.is_superuser) {
-        console.log("User is not a superuser");
-        setError("Access denied. Only superusers can access the admin panel.");
-        setLoading(false);
-        return;
-      }
+      console.log("Attempting staff login with:", formData);
 
-      if (!validateResponse.data.is_active) {
-        console.log("Account is not active");
-        setError("Account is not activated.");
-        setLoading(false);
-        return;
-      }
+      // Use the staff login endpoint with the correct format
+      const response = await api.post("/staff/login/", formData);
 
-      // If validation passes, proceed with login
-      console.log("Proceeding with login...");
-      const loginData = {
-        ...formData,
-        is_admin_login: true // Add flag to indicate this is an admin login attempt
-      };
+      console.log("Login response:", response.data);
 
-      console.log("Attempting login with data:", { ...loginData, password: '[REDACTED]' });
-      const response = await api.post("/auth/jwt/create/", loginData);
-      console.log("Login successful, received tokens");
+      if (response.status === 200) {
+        const { access, refresh } = response.data;
 
-      // Store tokens
-      localStorage.setItem(ACCESS_TOKEN, response.data.access);
-      localStorage.setItem(REFRESH_TOKEN, response.data.refresh);
+        // Store tokens using standard approach
+        localStorage.setItem(ACCESS_TOKEN, access);
+        localStorage.setItem(REFRESH_TOKEN, refresh);
 
-      // Debug token contents
-      try {
-        const decoded = jwtDecode(response.data.access);
-        console.log("Token contents:", decoded);
-      } catch (error) {
-        console.error("Error decoding token:", error);
-      }
-
-      // Get user data
-      try {
-        console.log("Fetching user data...");
-        const userResponse = await api.get("/auth/users/me/", {
-          headers: {
-            'Authorization': `Bearer ${response.data.access}`  
-          }
-        });
-        
-        console.log("User data received:", { ...userResponse.data, password: '[REDACTED]' });
-        
-        // Store user data
-        const userData = userResponse.data;
-        localStorage.setItem('userData', JSON.stringify(userData));
-        localStorage.setItem('admin_name', `${userData.first_name} ${userData.last_name}`);
-
-        console.log("Navigating to admin homepage...");
-        navigate("/admin/homepage", { replace: true });
-        console.log("Navigation completed");
-      } catch (userError) {
-        console.error('Error fetching user data:', userError);
-        console.error('Response:', userError.response?.data);
-        setError("Error fetching user data. Please try again.");
-        setLoading(false);
-        return;
+        console.log("Login successful, navigating to staff homepage");
+        navigate("/staff/homepage", { replace: true });
       }
     } catch (error) {
       console.error("Login error:", error);
-      console.error("Error response:", error.response?.data);
-      if (error.response?.status === 403) {
-        setError("Access denied. Only superusers can access the admin panel.");
-      } else if (error.response?.status === 404) {
-        setError("User not found.");
-      } else {
-        setError(error.response?.data?.detail || "Invalid username or password");
+      console.error("Error details:", {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+      });
+
+      let errorMessage = "Login failed";
+
+      if (error.response?.data?.detail) {
+        errorMessage = error.response.data.detail;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
+
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -130,21 +89,28 @@ export default function AdminLoginPage() {
           alt="DENR Logo"
           className="w-[230px] mb-6"
         />
-        <h1 className="text-[#213555] text-5xl font-bold mb-10 lg:text-6xl">
-          Admin Login
+        <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
+          Administrator
         </h1>
+        <p className="text-[#213555] font-medium mb-10">
+          Login your admin account
+        </p>
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           <div className="space-y-3 w-full">
             {/* Username Field */}
             <div>
               <div
                 className={`flex items-center w-full border ${
-                  touched.username && !formData.username ? "border-red-500" : "border-gray-300"
+                  touched.username && !formData.username
+                    ? "border-red-500"
+                    : "border-gray-300"
                 } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <div
                   className={`px-4 py-3 ${
-                    touched.username && !formData.username ? "text-red-500" : "text-gray-500"
+                    touched.username && !formData.username
+                      ? "text-red-500"
+                      : "text-gray-500"
                   } border-r border-gray-300`}
                 >
                   <FaUser className="text-lg" />
@@ -167,7 +133,7 @@ export default function AdminLoginPage() {
               </div>
               {touched.username && !formData.username && (
                 <p className="text-red-500 text-sm mt-1">
-                  Please enter admin account
+                  Please enter staff username
                 </p>
               )}
             </div>
@@ -235,6 +201,11 @@ export default function AdminLoginPage() {
               </div>
             )}
 
+            {/* Error Message */}
+            {error && (
+              <p className="text-red-500 text-sm text-center mt-2">{error}</p>
+            )}
+
             <button
               type="submit"
               disabled={loading}
@@ -242,27 +213,13 @@ export default function AdminLoginPage() {
             >
               {loading ? <LoadingSpinner /> : "Login"}
             </button>
-
-            {/* Error Message */}
-            {error && (
-              <p className="text-red-500 text-sm text-center mt-2">{error}</p>
-            )}
           </div>
         </form>
-
-        {/* Back Button */}
-        <button
-          onClick={() => navigate("/")} // Goes back to the home page
-          className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
-          style={{ width: "50px", height: "50px" }} // Square shape
-        >
-          <FaArrowLeft className="text-xl" />
-        </button>
       </div>
 
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
-      <iframe
+        <iframe
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125782.66351101962!2d124.58497920736772!3d8.45423621854137!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff8bf9f49051cf%3A0x70f92a2cf9b08a27!2sCagayan%20de%20Oro%2C%20Misamis%20Oriental!5e0!3m2!1sen!2sph!4v1707550250032!5m2!1sen!2sph"
           width="100%"
           height="100%"

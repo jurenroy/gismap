@@ -1,15 +1,15 @@
 /* Custom ZoomControl styles */
 .custom-zoom-control {
   position: absolute;
-  bottom: 30px;  /* Moved closer to bottom */
-  right: 30px;   /* Moved slightly more to the right */
+  bottom: 30px;
+  right: 30px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  gap: 2px;      /* Reduced gap to make it more compact */
+  gap: 2px;
   background-color: #ffffff;
   padding: 4px;
-  border-radius: 25px;  /* Pill shape container */
+  border-radius: 25px;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
@@ -29,6 +29,43 @@
 }
 
 .zoom-button:hover {
+  background-color: #213555;
+  color: #ffffff;
+}
+
+/* Drawing Tools Container */
+.drawing-tools-container {
+  position: absolute;
+  bottom: 30px;
+  right: 80px;  /* Position to the left of zoom control */
+  z-index: 1000;
+  background-color: #ffffff;
+  padding: 4px;
+  border-radius: 25px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.drawing-tools-container button {
+  background-color: #ffffff;
+  color: #213555;
+  border: none;
+  border-radius: 50%;  /* Perfect circle for buttons */
+  width: 36px;        /* Slightly smaller buttons */
+  height: 36px;
+  font-size: 24px;    /* Slightly smaller icons */
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;  /* Smooth transition for hover effects */
+}
+
+.drawing-tools-container button:hover {
+  background-color: #213555;
+  color: #ffffff;
+}
+
+.drawing-tools-container button.active {
   background-color: #213555;
   color: #ffffff;
 }
@@ -81,4 +118,29 @@
 .map-search-button:disabled {
   background: #ccc;
   cursor: not-allowed;
+}
+
+/* Elevation Profile Panel */
+.elevation-profile-panel {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  width: calc(100% - 40px);
+  max-width: 800px;
+  z-index: 1000;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  max-height: 400px;
+  transition: all 0.3s ease;
+}
+
+@media (max-width: 768px) {
+  .elevation-profile-panel {
+    bottom: 10px;
+    left: 10px;
+    width: calc(100% - 20px);
+    max-height: 300px;
+  }
 }
