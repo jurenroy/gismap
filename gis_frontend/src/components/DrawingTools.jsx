@@ -23,6 +23,7 @@ import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
 import "leaflet-geometryutil"; // Import GeometryUtil for area calculations
 import { useDrawing } from "../context/DrawingContext";
+import api from "../api";
 import {
   IoLocationSharp,
   IoSquareOutline,
@@ -201,79 +202,154 @@ const DrawingTools = () => {
    * @returns {Object} GeoJSON data
    */
   const fetchPolygonsFromGeoServer = async () => {
-    // Use the backend proxy endpoint to avoid CORS issues
-    const proxyUrl = `${
-      import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-    }/api/geoserver-wfs/`;
-
     try {
-      setStatusMessage("Loading data from GeoServer...");
+      console.log("Fetching polygons from GeoServer...");
 
-      // Create WFS GetFeature request XML that includes both polygons and circles
+      // Build WFS request XML
       const wfsRequest = `
-        <wfs:GetFeature service="WFS" version="1.1.0" 
+      <wfs:GetFeature service="WFS" version="1.1.0"
           xmlns:wfs="http://www.opengis.net/wfs" 
           xmlns:gml="http://www.opengis.net/gml" 
-          xmlns:ogc="http://www.opengis.net/ogc">
-          <wfs:Query typeName="your_layer" srsName="EPSG:32651">
+          xmlns:ogc="http://www.opengis.net/ogc"
+          xmlns:denr_mgb_gis="http://denr_mgb_gis">
+          <wfs:Query typeName="denr_mgb_gis:mgb_gis_polygons" srsName="EPSG:32651">
             <ogc:Filter>
               <ogc:Or>
                 <!-- Get polygons -->
                 <ogc:PropertyIsEqualTo>
-                  <ogc:PropertyName>geometry_type</ogc:PropertyName>
-                  <ogc:Literal>Polygon</ogc:Literal>
-                </ogc:PropertyIsEqualTo>
-                <!-- Get circles -->
-                <ogc:PropertyIsEqualTo>
-                  <ogc:PropertyName>geometry_type</ogc:PropertyName>
-                  <ogc:Literal>Circle</ogc:Literal>
+                  <ogc:PropertyName>type</ogc:PropertyName>
+                  <ogc:Literal>polygon</ogc:Literal>
                 </ogc:PropertyIsEqualTo>
               </ogc:Or>
             </ogc:Filter>
           </wfs:Query>
-        </wfs:GetFeature>
-        `;
+      </wfs:GetFeature>
+      `;
 
-      // Send the WFS request to the backend proxy
-      const response = await fetch(proxyUrl, {
+      // Send WFS request to GeoServer with no-cors mode to handle CORS issues
+      const response = await fetch("http://localhost:9090/geoserver/wfs", {
         method: "POST",
         headers: {
-          "Content-Type": "application/xml",
+          "Content-Type": "text/xml",
         },
         body: wfsRequest,
+        mode: 'no-cors' // Add this to handle CORS issues
       });
+
+      // When using no-cors mode, the response will be opaque
+      // This means we can't access the response content directly
+      // So we need to handle this case differently
+      if (response.type === 'opaque') {
+        console.log("Received opaque response due to no-cors mode");
+        
+        // Since we can't access the content of an opaque response,
+        // we'll need to use an alternative approach
+        // Let's try to fetch polygons from our database instead
+        return await fetchPolygonsFromDatabase();
+      }
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("Error response:", errorText);
-        throw new Error(
-          `Failed to fetch geometries from GeoServer: ${response.statusText}`
-        );
+        console.error("Error fetching polygons:", errorText);
+        throw new Error(`Failed to fetch polygons: ${response.status} ${response.statusText}`);
       }
 
-      const data = await response.json();
-      console.log("Fetched GeoJSON data:", data);
-      setStatusMessage("Data loaded successfully");
+      const data = await response.text();
+      console.log("WFS response received:", data.substring(0, 200) + "...");
 
-      // Process the GeoJSON data
-      processGeoServerData(data);
+      // Parse XML response
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(data, "text/xml");
 
-      // Clear status message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
+      // Extract polygon features
+      const features = xmlDoc.getElementsByTagNameNS("*", "featureMember");
+      console.log(`Found ${features.length} polygon features`);
 
-      return data;
+      const polygons = [];
+
+      for (let i = 0; i < features.length; i++) {
+        const feature = features[i];
+
+        // Extract polygon coordinates
+        const polygonElem = feature.getElementsByTagNameNS("*", "posList")[0];
+        if (!polygonElem) {
+          console.warn("No posList found for feature", i);
+          continue;
+        }
+
+        const coordsText = polygonElem.textContent.trim();
+        const coordPairs = coordsText.split(" ");
+
+        // Convert to Leaflet latlng format
+        const latlngs = [];
+        for (let j = 0; j < coordPairs.length; j += 2) {
+          if (j + 1 < coordPairs.length) {
+            // Note: WFS returns coordinates as [x, y] (or [longitude, latitude])
+            // but Leaflet expects [latitude, longitude]
+            const lng = parseFloat(coordPairs[j]);
+            const lat = parseFloat(coordPairs[j + 1]);
+            latlngs.push([lat, lng]);
+          }
+        }
+
+        // Extract properties
+        const id = feature.getElementsByTagNameNS("*", "id")[0]?.textContent;
+        const name = feature.getElementsByTagNameNS("*", "name")[0]?.textContent || "Unnamed Polygon";
+        const description = feature.getElementsByTagNameNS("*", "description")[0]?.textContent || "";
+
+        polygons.push({
+          id: id || `polygon-${i}`,
+          name,
+          description,
+          latlngs,
+        });
+      }
+
+      console.log("Processed polygons:", polygons);
+      return polygons;
     } catch (error) {
-      console.error("Error fetching geometries:", error);
-      setStatusMessage(`Error: ${error.message}`);
+      console.error("Error fetching polygons from GeoServer:", error);
+      return [];
+    }
+  };
 
-      // Clear error message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
+  /**
+   * Fetch polygons from the database
+   * 
+   * @returns {Object} GeoJSON data
+   */
+  const fetchPolygonsFromDatabase = async () => {
+    try {
+      console.log("Fetching shapefile submissions from database...");
 
-      throw error;
+      // Fetch all shapefile submissions from the database
+      const response = await api.get('/api/get-shapefile-submissions/');
+      
+      console.log("Database response:", response.data);
+      
+      if (!response.data) {
+        throw new Error('No data received from database');
+      }
+
+      // The API returns a GeoJSON FeatureCollection
+      if (response.data.type === 'FeatureCollection' && Array.isArray(response.data.features)) {
+        console.log(`Fetched ${response.data.features.length} features from shapefile submissions`);
+        return response.data;
+      }
+
+      // If for some reason it's not in the expected format, log an error
+      console.error("Unexpected response format:", response.data);
+      return {
+        type: 'FeatureCollection',
+        features: []
+      };
+    } catch (error) {
+      console.error("Error fetching shapefile submissions:", error);
+      // Return empty feature collection if there's an error
+      return {
+        type: 'FeatureCollection',
+        features: []
+      };
     }
   };
 
@@ -907,7 +983,7 @@ const DrawingTools = () => {
           const response = await fetch(data.url);
           if (!response.ok) {
             throw new Error(
-              `Failed to fetch GeoJSON from URL: ${response.statusText}`
+              `Failed to fetch GeoJSON from URL: ${response.status} ${response.statusText}`
             );
           }
           const geojson = await response.json();
@@ -1311,6 +1387,9 @@ const DrawingTools = () => {
         },
       ]);
       
+      // Set unsaved changes flag to true
+      setHasUnsavedChanges(true);
+
       // Explicitly disable any active drawing tools
       if (drawingLayerRef.current) {
         drawingLayerRef.current.disable();
@@ -1909,7 +1988,7 @@ const DrawingTools = () => {
   const loadGeoServerData = async () => {
     try {
       setIsLoading(true);
-      setStatusMessage("Loading data from GeoServer...");
+      setStatusMessage("Loading data from shapefile submissions...");
 
       // Fetch polygons from GeoServer
       const geoJsonData = await fetchPolygonsFromGeoServer();
@@ -1975,6 +2054,8 @@ const DrawingTools = () => {
         properties.length ||
         properties.Shape_Leng ||
         properties.SHAPE_LENG ||
+        properties.shape_leng ||
+        properties.Perimeter ||
         "N/A";
 
       // Convert to km if it's a number
@@ -2310,13 +2391,43 @@ const DrawingTools = () => {
    */
   const handleLoadFromGeoServer = async () => {
     setIsLoading(true);
-    setStatusMessage("Loading data from GeoServer...");
+    setStatusMessage("Loading data from shapefile submissions...");
 
     try {
-      await loadGeoServerData();
-      setStatusMessage("GeoServer data loaded successfully");
+      try {
+        // First try to load from GeoServer
+        await loadGeoServerData();
+        setStatusMessage("GeoServer data loaded successfully");
+      } catch (geoServerError) {
+        console.error("Error loading from GeoServer:", geoServerError);
+        
+        // If GeoServer fails, try loading from database instead
+        setStatusMessage("Loading from shapefile submissions...");
+        
+        // Fetch polygons from database
+        const geoJsonData = await fetchPolygonsFromDatabase();
+        
+        // Clear existing GeoServer layers
+        if (geoServerLayersRef.current) {
+          map.removeLayer(geoServerLayersRef.current);
+        }
+        
+        // Add the GeoJSON data to the map
+        const geoJsonLayer = addGeoJSONToMap(geoJsonData);
+        
+        // Store the layer for later reference
+        geoServerLayersRef.current = geoJsonLayer;
+        
+        // Fit map to bounds if there are features
+        if (geoJsonData.features && geoJsonData.features.length > 0) {
+          map.fitBounds(geoJsonLayer.getBounds());
+          setStatusMessage(`Loaded ${geoJsonData.features.length} polygons from shapefile submissions`);
+        } else {
+          setStatusMessage("No polygons found in shapefile submissions");
+        }
+      }
     } catch (error) {
-      console.error("Error loading from GeoServer:", error);
+      console.error("Error loading data:", error);
       setStatusMessage(`Error: ${error.message}`);
 
       // Clear error message after 5 seconds
@@ -2605,14 +2716,14 @@ const DrawingTools = () => {
           <IoTrashOutline />
         </button>
 
-        {/* GeoServer Load Button */}
+        {/* Load Polygons Button */}
         <button
           onClick={handleLoadFromGeoServer}
           className={`p-2 rounded-lg ${
             isLoading ? "bg-blue-300" : "bg-blue-500 hover:bg-blue-600"
           } text-white`}
           disabled={isLoading}
-          title="Load from GeoServer"
+          title="Load Features from Shapefile Submissions"
         >
           <IoCloudDownloadOutline />
         </button>

@@ -140,6 +140,35 @@ class Polygons(models.Model):
         return f"{self.municipal}, {self.province} - {self.index_code} ({self.month}/{self.year})"
 
 
+class ShapefileSubmission(models.Model):
+    """
+    Model to track shapefile submissions from users
+    """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='shapefile_submissions')
+    submission_date = models.DateTimeField(auto_now_add=True)
+    proponent = models.CharField(max_length=255, blank=True, null=True)
+    description = models.TextField(blank=True, null=True)
+    file_path = models.CharField(max_length=500)  # Path to the stored files
+    
+    # File formats available for download
+    SHAPEFILE = 'shp'
+    KML = 'kml'
+    GPX = 'gpx'
+    GEOJSON = 'geojson'
+    
+    FORMAT_CHOICES = [
+        (SHAPEFILE, 'Shapefile'),
+        (KML, 'KML'),
+        (GPX, 'GPX'),
+        (GEOJSON, 'GeoJSON'),
+    ]
+    
+    available_formats = models.JSONField(default=list)  # List of available formats
+    
+    def __str__(self):
+        return f"Submission by {self.user.username} on {self.submission_date.strftime('%Y-%m-%d %H:%M')}"
+
+
 class Marker(models.Model):
     """
     Model for storing map markers with geographic point data

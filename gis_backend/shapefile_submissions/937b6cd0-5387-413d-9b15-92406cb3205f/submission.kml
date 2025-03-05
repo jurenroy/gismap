@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document id="root_doc">
+<Schema name="submission" id="submission">
+	<SimpleField name="id" type="string"></SimpleField>
+	<SimpleField name="type" type="string"></SimpleField>
+	<SimpleField name="createdAt" type="string"></SimpleField>
+	<SimpleField name="Area" type="string"></SimpleField>
+	<SimpleField name="coordinates" type="string"></SimpleField>
+	<SimpleField name="Perimeter" type="string"></SimpleField>
+	<SimpleField name="style" type="string"></SimpleField>
+	<SimpleField name="popupContent" type="string"></SimpleField>
+	<SimpleField name="sitio" type="string"></SimpleField>
+	<SimpleField name="barangay" type="string"></SimpleField>
+	<SimpleField name="municipal" type="string"></SimpleField>
+	<SimpleField name="province" type="string"></SimpleField>
+	<SimpleField name="proponent" type="string"></SimpleField>
+	<SimpleField name="assessed_by" type="string"></SimpleField>
+	<SimpleField name="index_code" type="string"></SimpleField>
+	<SimpleField name="Lat" type="string"></SimpleField>
+	<SimpleField name="Long" type="string"></SimpleField>
+	<SimpleField name="shape_length" type="float"></SimpleField>
+	<SimpleField name="shape_area" type="float"></SimpleField>
+	<SimpleField name="month" type="string"></SimpleField>
+	<SimpleField name="year" type="string"></SimpleField>
+	<SimpleField name="lat" type="float"></SimpleField>
+	<SimpleField name="long" type="float"></SimpleField>
+</Schema>
+<Folder><name>submission</name>
+  <Placemark>
+	<name>a9c8f4a7-cf3a-40e8-bf3f-79cda34670b0</name>
+	<description>CRT</description>
+	<Style><LineStyle><color>ff0000ff</color></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+	<ExtendedData><SchemaData schemaUrl="#submission">
+		<SimpleData name="id">2025-03-05T06:17:46.495Z</SimpleData>
+		<SimpleData name="type">66687.5701920586</SimpleData>
+		<SimpleData name="createdAt">[8.492157, 124.662380], [8.492672, 124.663319], [8.488825, 124.666269], ... (4 points total)</SimpleData>
+		<SimpleData name="Area">1339.1610930483603</SimpleData>
+		<SimpleData name="coordinates">{'color': '#E52020', 'weight': 3, 'opacity': 0.5, 'fillOpacity': 0.5, 'fillColor': '#FB4141'}</SimpleData>
+		<SimpleData name="Perimeter">&lt;div class=&quot;popup-content p-3&quot;&gt;
+      &lt;p&gt;&lt;strong&gt;Shape Leng:&lt;/strong&gt; 1339.16109305&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Shape Area:&lt;/strong&gt; 66687.5701921&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Sitio:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Barangay:&lt;/strong&gt; Puntod&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Municipali:&lt;/strong&gt; CDO&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;AssessedBy:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Index Code:&lt;/strong&gt; 900&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Proponent:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Prov:&lt;/strong&gt; MISOR&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Type:&lt;/strong&gt; CRT&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Lat:&lt;/strong&gt; 8.490391&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Long:&lt;/strong&gt; 124.664325&lt;/p&gt;
+      &lt;p style=&quot;margin-top: 10px; text-align: center;&quot;&gt;&lt;a href=&quot;#&quot; id=&quot;add-info-link&quot; style=&quot;color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;&quot;&gt;Add Information&lt;/a&gt;&lt;/p&gt;
+    &lt;/div&gt;</SimpleData>
+		<SimpleData name="style">N/A</SimpleData>
+		<SimpleData name="popupContent">Puntod</SimpleData>
+		<SimpleData name="sitio">CDO</SimpleData>
+		<SimpleData name="barangay">MISOR</SimpleData>
+		<SimpleData name="municipal">N/A</SimpleData>
+		<SimpleData name="province">N/A</SimpleData>
+		<SimpleData name="proponent">MGB-20250305061919-1</SimpleData>
+		<SimpleData name="assessed_by">8.49039060954</SimpleData>
+		<SimpleData name="index_code">124.664324820</SimpleData>
+		<SimpleData name="Lat">20126.01450182</SimpleData>
+		<SimpleData name="Long">24971856.2054201</SimpleData>
+		<SimpleData name="shape_length">3</SimpleData>
+		<SimpleData name="shape_area">2025</SimpleData>
+		<SimpleData name="month">8</SimpleData>
+		<SimpleData name="year">124</SimpleData>
+	</SchemaData></ExtendedData>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>124.66238,8.492157 124.663319,8.492672 124.666269,8.488825 124.665379,8.488109 124.66238,8.492157</coordinates></LinearRing></outerBoundaryIs></Polygon>
+  </Placemark>
+</Folder>
+</Document></kml>

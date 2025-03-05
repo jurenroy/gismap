@@ -54,6 +54,8 @@ urlpatterns = [
     
     # API routes
     path('api/', include('api.urls')),
+    # GIS app routes
+    path('api/', include('gis.urls')),
 
     # Djoser authentication routes (place these first)
     path('auth/', include('djoser.urls')),
