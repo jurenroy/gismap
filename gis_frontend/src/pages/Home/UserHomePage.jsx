@@ -11,6 +11,7 @@
  * - Shape file upload capability
  * - Drawing tools for creating points, lines, polygons, rectangles, and circles
  * - Hamburger menu for tool selection
+ * - Shapefile submission to PostGIS database
  */
 
 import React from "react";
@@ -22,6 +23,7 @@ import CustomLayerControl from "../../components/CustomLayerControl";
 import GeoUploadButton from "../../components/GeoUploadButton";
 import DrawingTools from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
+import ShapefileSubmitButton from "../../components/ShapefileSubmitButton";
 import { DrawingProvider } from "../../context/DrawingContext";
 import {
   MapContainer
@@ -60,13 +62,14 @@ const UserHomePage = () => {
           // Styles the map container to take up the full height and width of its parent
           style={{ height: "100%", width: "100%" }}
           // Disables the default zoom control to use a custom control
-          zoomControl={false} 
+          zoomControl={false}
         >
           {/* Map Controls */}
           <CustomZoomControl />
           <MapSearch />
           <HamburgerMenu />
           <CustomLayerControl />
+          <ShapefileSubmitButton />
           <GeoUploadButton />
           <DrawingTools />
           <LayersControl />

@@ -10,7 +10,10 @@ from .views import (
     GeoServerWFSView,
     GeoUploadView,
     validate_superuser,
-    AdminHomePageView
+    AdminHomePageView,
+    ShapefileSubmissionView,
+    DownloadShapefileView,
+    GetShapefileSubmissionsView
 )
 
 router = DefaultRouter()
@@ -35,4 +38,10 @@ urlpatterns = [
     path('save-polygon/', SavePolygonView.as_view(), name='save-polygon'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
+    
+    # Shapefile submission endpoints
+    path('submit-shapefile/', ShapefileSubmissionView.as_view(), name='submit-shapefile'),
+    path('download-shapefile/<uuid:submission_id>/<str:format_type>/', 
+         DownloadShapefileView.as_view(), name='download-shapefile'),
+    path('get-shapefile-submissions/', GetShapefileSubmissionsView.as_view(), name='get-shapefile-submissions'),
 ]

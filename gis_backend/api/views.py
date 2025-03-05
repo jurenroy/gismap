@@ -2,13 +2,13 @@ from django.shortcuts import render
 from rest_framework import viewsets, generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth import get_user_model
-from django.contrib.gis.geos import GEOSGeometry
+from django.contrib.gis.geos import GEOSGeometry, Polygon
 import requests
 import logging
 import jwt
@@ -22,7 +22,7 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     PolygonsSerializer
 )
-from gis.models import User, Staff, Polygons, Marker
+from gis.models import User, Staff, Polygons, Marker, ShapefileSubmission
 import datetime
 import uuid
 import tempfile
@@ -35,6 +35,7 @@ import logging
 import os
 import json
 import math
+from django.http import HttpResponse
 
 logger = logging.getLogger(__name__)
 
@@ -678,3 +679,298 @@ class IsAdmin(BasePermission):
         except Exception as e:
             logger.error(f"Token validation error: {str(e)}")
             return False
+
+class ShapefileSubmissionView(APIView):
+    """
+    API view for submitting shapefiles drawn on the frontend map.
+    """
+    permission_classes = [AllowAny]
+    parser_classes = (JSONParser,)
+    
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract data from request
+            features = request.data.get('features', [])
+            user_data = request.data.get('userData', {})
+            
+            if not features:
+                return Response(
+                    {"message": "No features provided"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Get user from token or use anonymous user
+            user = request.user
+            if user.is_anonymous:
+                # Try to get user from userData if available
+                username = user_data.get('username')
+                if username:
+                    try:
+                        user = User.objects.get(username=username)
+                    except User.DoesNotExist:
+                        # Create a temporary path for anonymous submissions
+                        user = None
+            
+            # Create a unique directory for this submission
+            submission_id = str(uuid.uuid4())
+            submission_dir = os.path.join(settings.MEDIA_ROOT, 'shapefile_submissions', submission_id)
+            os.makedirs(submission_dir, exist_ok=True)
+            
+            # Convert features to GeoDataFrame
+            features_list = []
+            for feature in features:
+                # Extract geometry and properties
+                geometry = feature.get('geometry', {})
+                properties = feature.get('properties', {})
+                
+                # Create a GeoJSON feature
+                features_list.append({
+                    'type': 'Feature',
+                    'geometry': geometry,
+                    'properties': properties
+                })
+            
+            # Create a GeoJSON FeatureCollection
+            geojson_data = {
+                'type': 'FeatureCollection',
+                'features': features_list
+            }
+            
+            # Save GeoJSON file
+            geojson_path = os.path.join(submission_dir, 'submission.geojson')
+            with open(geojson_path, 'w') as f:
+                json.dump(geojson_data, f)
+            
+            # Create GeoDataFrame from GeoJSON
+            gdf = gpd.GeoDataFrame.from_features(geojson_data['features'])
+            
+            # Save to different formats
+            available_formats = []
+            
+            # Save as Shapefile
+            try:
+                shapefile_path = os.path.join(submission_dir, 'submission.shp')
+                gdf.to_file(shapefile_path, driver='ESRI Shapefile')
+                available_formats.append('shp')
+            except Exception as e:
+                logger.error(f"Error saving Shapefile: {str(e)}")
+            
+            # Save as KML
+            try:
+                kml_path = os.path.join(submission_dir, 'submission.kml')
+                gdf.to_file(kml_path, driver='KML')
+                available_formats.append('kml')
+            except Exception as e:
+                logger.error(f"Error saving KML: {str(e)}")
+            
+            # Save as GPX - Note: GPX doesn't support polygons
+            # We'll skip GPX for polygon submissions
+            has_polygons = any(feature.get('geometry', {}).get('type') == 'Polygon' for feature in features)
+            if not has_polygons:
+                try:
+                    gpx_path = os.path.join(submission_dir, 'submission.gpx')
+                    gdf.to_file(gpx_path, driver='GPX')
+                    available_formats.append('gpx')
+                except Exception as e:
+                    logger.error(f"Error saving GPX: {str(e)}")
+            
+            # GeoJSON already saved
+            available_formats.append('geojson')
+            
+            # Create database record
+            submission = ShapefileSubmission.objects.create(
+                user=user if user and not user.is_anonymous else None,
+                proponent=user_data.get('name', 'Anonymous'),
+                description=f"Submission with {len(features)} features",
+                file_path=submission_dir,
+                available_formats=available_formats
+            )
+            
+            # Save polygons to the Polygons model for display on the map
+            for feature in features:
+                geometry = feature.get('geometry', {})
+                properties = feature.get('properties', {})
+                
+                if geometry.get('type') == 'Polygon':
+                    # Convert GeoJSON polygon to GEOS Polygon
+                    coords = geometry.get('coordinates', [])[0]  # First ring of coordinates
+                    geom = Polygon(coords)
+                    
+                    # Create Polygons record
+                    Polygons.objects.create(
+                        geometry=geom,
+                        shape_length=properties.get('shape_length', 0),
+                        shape_area=properties.get('shape_area', 0),
+                        sitio=properties.get('sitio', ''),
+                        barangay=properties.get('barangay', ''),
+                        municipal=properties.get('municipal', ''),
+                        assessed_by=properties.get('assessed_by', ''),
+                        index_code=properties.get('index_code', ''),
+                        proponent=properties.get('proponent', ''),
+                        province=properties.get('province', ''),
+                        type=properties.get('type', ''),
+                        month=properties.get('month', datetime.datetime.now().month),
+                        year=properties.get('year', datetime.datetime.now().year)
+                    )
+            
+            return Response({
+                "message": "Shapefile submitted successfully",
+                "submission_id": submission.id,
+                "available_formats": available_formats
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            logger.error(f"Error in shapefile submission: {str(e)}")
+            return Response(
+                {"message": f"Error processing submission: {str(e)}"}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DownloadShapefileView(APIView):
+    """
+    API view for downloading shapefiles in various formats.
+    """
+    permission_classes = [AllowAny]
+    
+    def get(self, request, submission_id, format_type):
+        try:
+            # Get the submission
+            try:
+                submission = ShapefileSubmission.objects.get(id=submission_id)
+            except ShapefileSubmission.DoesNotExist:
+                return Response(
+                    {"message": "Submission not found"}, 
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Check if the requested format is available
+            if format_type not in submission.available_formats:
+                return Response(
+                    {"message": f"Format {format_type} not available for this submission"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Get the file path
+            if format_type == 'shp':
+                # For shapefiles, we need to zip multiple files
+                temp_dir = tempfile.mkdtemp()
+                zip_path = os.path.join(temp_dir, 'shapefile.zip')
+                
+                # Create a zip file with all shapefile components
+                with zipfile.ZipFile(zip_path, 'w') as zipf:
+                    for ext in ['.shp', '.shx', '.dbf', '.prj', '.cpg']:
+                        file_path = os.path.join(submission.file_path, f'submission{ext}')
+                        if os.path.exists(file_path):
+                            zipf.write(file_path, f'submission{ext}')
+                
+                # Set up response with the zip file
+                with open(zip_path, 'rb') as f:
+                    response = HttpResponse(
+                        f.read(),
+                        content_type='application/zip'
+                    )
+                response['Content-Disposition'] = f'attachment; filename=shapefile.zip'
+                
+                # Clean up temp directory
+                shutil.rmtree(temp_dir)
+                
+                return response
+            else:
+                # For other formats, just return the single file
+                file_path = os.path.join(submission.file_path, f'submission.{format_type}')
+                
+                if not os.path.exists(file_path):
+                    return Response(
+                        {"message": f"File not found for format {format_type}"}, 
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+                
+                # Set content type based on format
+                content_types = {
+                    'geojson': 'application/json',
+                    'kml': 'application/vnd.google-earth.kml+xml',
+                    'gpx': 'application/gpx+xml'
+                }
+                
+                # Set up response with the file
+                with open(file_path, 'rb') as f:
+                    response = HttpResponse(
+                        f.read(),
+                        content_type=content_types.get(format_type, 'application/octet-stream')
+                    )
+                response['Content-Disposition'] = f'attachment; filename=submission.{format_type}'
+                
+                return response
+                
+        except Exception as e:
+            logger.error(f"Error downloading shapefile: {str(e)}")
+            return Response(
+                {"message": f"Error downloading shapefile: {str(e)}"}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class GetShapefileSubmissionsView(APIView):
+    """
+    API view for fetching all shapefile submissions from the database.
+    Returns the GeoJSON data for all submissions.
+    """
+    permission_classes = [AllowAny]
+    
+    def get(self, request):
+        try:
+            # Get all shapefile submissions
+            submissions = ShapefileSubmission.objects.all().order_by('-submission_date')
+            
+            # Create a GeoJSON feature collection with all features from all submissions
+            all_features = []
+            
+            for submission in submissions:
+                # Get the GeoJSON file path
+                geojson_path = None
+                for format_type in submission.available_formats:
+                    if format_type == 'geojson':
+                        # Construct the path to the GeoJSON file
+                        base_path = submission.file_path
+                        geojson_path = f"{base_path}.geojson"
+                        break
+                
+                if geojson_path and os.path.exists(geojson_path):
+                    try:
+                        # Read the GeoJSON file
+                        with open(geojson_path, 'r') as f:
+                            geojson_data = json.load(f)
+                            
+                        # Add submission metadata to each feature's properties
+                        if 'features' in geojson_data:
+                            for feature in geojson_data['features']:
+                                if 'properties' not in feature:
+                                    feature['properties'] = {}
+                                
+                                # Add submission metadata
+                                feature['properties']['submission_id'] = str(submission.id)
+                                feature['properties']['submission_date'] = submission.submission_date.strftime('%Y-%m-%d %H:%M')
+                                feature['properties']['proponent'] = submission.proponent or ''
+                                feature['properties']['description'] = submission.description or ''
+                                feature['properties']['username'] = submission.user.username
+                                
+                                # Add the feature to our collection
+                                all_features.append(feature)
+                    except Exception as e:
+                        logger.error(f"Error reading GeoJSON file {geojson_path}: {str(e)}")
+            
+            # Create the final GeoJSON feature collection
+            feature_collection = {
+                'type': 'FeatureCollection',
+                'features': all_features
+            }
+            
+            return Response(feature_collection, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.error(f"Error fetching shapefile submissions: {str(e)}")
+            return Response(
+                {"message": f"Error fetching shapefile submissions: {str(e)}"}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

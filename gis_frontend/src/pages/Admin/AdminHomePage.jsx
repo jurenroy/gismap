@@ -7,10 +7,13 @@ import {
   FaCheckCircle, 
   FaSignOutAlt, 
   FaBell, 
-  FaChevronDown
+  FaChevronDown,
+  FaMap,
+  FaDownload
 } from 'react-icons/fa';
 import { ACCESS_TOKEN, REFRESH_TOKEN } from '../../constants';
 import { jwtDecode } from 'jwt-decode';
+import ShapefileSubmissionList from '../../components/ShapefileSubmissionList';
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -207,9 +210,23 @@ const AdminHomePage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#F5EFE7]">
       <NavBar />
-      <div className="p-6">
+      
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex justify-between items-center mb-8">
+          <h1 className="text-3xl font-bold text-[#213555]">Admin Dashboard</h1>
+          
+          <div className="flex space-x-4">
+            <button 
+              onClick={() => navigate('/admin/shapefile-downloads')}
+              className="bg-[#213555] text-white px-4 py-2 rounded-lg shadow-md hover:bg-[#4F709C] transition-colors flex items-center gap-2"
+            >
+              <FaDownload /> Shapefile Downloads
+            </button>
+          </div>
+        </div>
+        
         {/* Header */}
         <div className="flex justify-between items-center mx-1 mb-4">
           <div className="flex items-center space-x-4">
@@ -251,6 +268,15 @@ const AdminHomePage = () => {
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
+        </div>
+
+        {/* Shapefile Submissions Section */}
+        <div className="mb-8">
+          <div className="flex items-center space-x-2 mb-4">
+            <FaMap className="text-2xl text-[#213555]" />
+            <h2 className="text-xl font-semibold text-[#213555]">Shapefile Submissions</h2>
+          </div>
+          <ShapefileSubmissionList />
         </div>
 
         {/* Progress Chart */}
