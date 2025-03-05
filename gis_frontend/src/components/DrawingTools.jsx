@@ -27,10 +27,8 @@ import {
   IoLocationSharp,
   IoSquareOutline,
   IoEllipseOutline,
-  IoTriangleOutline,
   IoSaveOutline,
   IoCloudDownloadOutline,
-  IoCloudUploadOutline,
   IoTrashOutline,
   IoClose,
 } from "react-icons/io5";
@@ -534,7 +532,7 @@ const DrawingTools = () => {
             : { lat: 0, lng: 0 };
 
           // Create popup content with the exact format requested
-          const popupContent = `<div class="popup-content p-3">
+          const popupContent = `<div class="popup-content">
             <p><strong>Shape Leng:</strong> ${
               perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"
             }</p>
@@ -593,7 +591,7 @@ const DrawingTools = () => {
             }</p>
             <p><strong>Lat:</strong> ${center.lat.toFixed(11)}</p>
             <p><strong>Long:</strong> ${center.lng.toFixed(9)}</p>
-            <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+            <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-button" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
           </div>`;
 
           layer.bindPopup(popupContent);
@@ -727,7 +725,11 @@ const DrawingTools = () => {
             );
             const radius = parseFloat(item.properties.radius);
             actualLayer = L.circle(center, { radius });
-          } else if (item.geometry.type === "Point" && item.properties && item.properties._isCircle) {
+          } else if (
+            item.geometry.type === "Point" &&
+            item.properties &&
+            item.properties._isCircle
+          ) {
             // Alternative circle format with explicit _isCircle flag
             const center = L.latLng(
               item.geometry.coordinates[1],
@@ -738,9 +740,13 @@ const DrawingTools = () => {
           } else {
             // For other geometries, use GeoJSON
             actualLayer = L.geoJSON(item);
-            
+
             // For GeoJSON layers, we need to get the actual layer from the feature group
-            if (actualLayer && actualLayer.getLayers && actualLayer.getLayers().length > 0) {
+            if (
+              actualLayer &&
+              actualLayer.getLayers &&
+              actualLayer.getLayers().length > 0
+            ) {
               actualLayer = actualLayer.getLayers()[0];
             }
           }
@@ -1063,8 +1069,8 @@ const DrawingTools = () => {
     });
 
     // Add event listener for when a circle is created specifically
-    map.on('draw:created', (e) => {
-      if (e.layerType === 'circle') {
+    map.on("draw:created", (e) => {
+      if (e.layerType === "circle") {
         console.log("Circle created - ensuring drawing mode is reset");
         // Force disable any active drawing tools
         if (drawingLayerRef.current) {
@@ -1094,7 +1100,9 @@ const DrawingTools = () => {
           ) {
             drawnItemsRef.current.removeLayer(layer);
             // Update state after removal
-            setSavedDrawings((prev) => prev.filter((item) => item.properties.id !== id));
+            setSavedDrawings((prev) =>
+              prev.filter((item) => item.properties.id !== id)
+            );
           }
         });
       }
@@ -1119,26 +1127,27 @@ const DrawingTools = () => {
     const handleBeforeUnload = (e) => {
       // Check if there are any drawn items on the map
       let hasDrawings = false;
-      
+
       if (drawnItemsRef.current) {
         drawnItemsRef.current.eachLayer(() => {
           hasDrawings = true;
         });
       }
-      
+
       if (hasUnsavedChanges || hasDrawings) {
         // Standard way of showing a confirmation dialog
-        const message = "You have unsaved changes or drawings on the map. If you leave, your changes will be lost.";
+        const message =
+          "You have unsaved changes or drawings on the map. If you leave, your changes will be lost.";
         e.returnValue = message; // Standard for most browsers
         return message; // For some older browsers
       }
     };
 
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
     // Clean up the event listener when component unmounts
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
   }, [hasUnsavedChanges]);
 
@@ -1203,7 +1212,7 @@ const DrawingTools = () => {
       // Calculate perimeter
       const perimeter = calculatePerimeter(layer);
       layer.feature.properties.Perimeter = perimeter;
-      
+
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
@@ -1214,7 +1223,7 @@ const DrawingTools = () => {
           saved: false,
         },
       ]);
-      
+
       // Set unsaved changes flag to true
       setHasUnsavedChanges(true);
     }
@@ -1235,12 +1244,12 @@ const DrawingTools = () => {
       layer.feature.properties.coordinates = `[${latlng.lat.toFixed(
         6
       )}, ${latlng.lng.toFixed(6)}]`;
-      
+
       // Ensure marker is properly added to the map
       if (!map.hasLayer(layer)) {
         map.addLayer(layer);
       }
-      
+
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
@@ -1251,24 +1260,24 @@ const DrawingTools = () => {
           saved: false,
         },
       ]);
-      
+
       // Get location name asynchronously and update the popup when available
       (async () => {
         try {
           // Create and bind the initial popup with "Fetching location..." message
           const initialContent = createPopupContent(layer);
           layer.bindPopup(initialContent);
-          
+
           // Fetch the location name
           const locationName = await getLocationName(latlng.lat, latlng.lng);
           if (locationName) {
             // Store the location name in the feature properties
             layer.feature.properties.locationName = locationName;
-            
+
             // Update the popup content
             const updatedContent = createPopupContent(layer);
             layer.setPopupContent(updatedContent);
-            
+
             console.log("Updated marker popup with location:", locationName);
           }
         } catch (error) {
@@ -1291,15 +1300,15 @@ const DrawingTools = () => {
 
       // Calculate circle metrics using the dedicated function
       const circleMetrics = calculateCircleMetrics(layer);
-      
+
       // Set the properties directly from the calculated metrics
       layer.feature.properties.Perimeter = circleMetrics.perimeter;
       layer.feature.properties.Area = circleMetrics.area;
-      
+
       // Store the radius explicitly to ensure it's preserved
       layer.feature.properties._isCircle = true;
       layer.feature.properties._radius = radius;
-      
+
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
@@ -1310,17 +1319,17 @@ const DrawingTools = () => {
           saved: false,
         },
       ]);
-      
+
       // Explicitly disable any active drawing tools
       if (drawingLayerRef.current) {
         drawingLayerRef.current.disable();
         drawingLayerRef.current = null;
       }
-      
+
       // Force reset drawing mode to null
       setDrawingMode(null);
     }
-    
+
     // Set unsaved changes flag to true
     setHasUnsavedChanges(true);
 
@@ -1347,7 +1356,7 @@ const DrawingTools = () => {
       // Add event listener to the "Add Information" link after popup is opened
       layer.on("popupopen", () => {
         setTimeout(() => {
-          const addInfoLink = document.getElementById("add-info-link");
+          const addInfoLink = document.getElementById("add-info-button");
           if (addInfoLink) {
             addInfoLink.addEventListener("click", (e) => {
               e.preventDefault();
@@ -1362,7 +1371,7 @@ const DrawingTools = () => {
         }, 100);
       });
     }
-    
+
     // Apply styling based on shape type
     let styleOptions = {};
     if (type === "polyline") {
@@ -1391,7 +1400,7 @@ const DrawingTools = () => {
     }
 
     // Apply the style (only for layers that support setStyle)
-    if (type !== "marker" && typeof layer.setStyle === 'function') {
+    if (type !== "marker" && typeof layer.setStyle === "function") {
       layer.setStyle(styleOptions);
     }
 
@@ -1405,13 +1414,13 @@ const DrawingTools = () => {
       drawnItemsRef.current.addLayer(layer);
       console.log(`Added ${type} to drawn items layer group`);
     }
-    
+
     // Save to state to persist drawn items
     saveDrawingsToState();
 
     // Reset drawing mode after drawing is complete
     setDrawingMode(null);
-    
+
     // If this is a circle, make sure to disable any active drawing tools
     if (type === "circle") {
       if (drawingLayerRef.current) {
@@ -1421,91 +1430,12 @@ const DrawingTools = () => {
     }
   };
 
-  /**
-   * Helper function to create delete button HTML
-   *
-   * @param {L.Layer} layer - Layer to delete
-   * @returns {String} Delete button HTML
-   */
-  const createDeleteButton = (layer) => {
-    return `
-      <div style="text-align: center; margin-top: 8px;">
-        <button 
-          id="deleteShape" 
-          style="
-            background-color: #ff4444;
-            color: white;
-            border: none;
-            padding: 4px 8px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
-          "
-        >
-          Delete Shape
-        </button>
-      </div>
-    `;
-  };
-
-  /**
-   * Helper function to setup delete button event listener
-   *
-   * @param {L.Layer} layer - Layer to delete
-   */
-  const setupDeleteButton = (layer) => {
-    setTimeout(() => {
-      const deleteBtn = document.getElementById("deleteShape");
-      if (deleteBtn) {
-        deleteBtn.addEventListener("click", () => {
-          drawnItemsRef.current.removeLayer(layer);
-          map.closePopup();
-        });
-      }
-    }, 0);
-  };
-
-  // Function to convert distance to selected unit
-  const convertDistance = (meters, unit) => {
-    switch (unit) {
-      case "km":
-        return (meters / 1000).toFixed(2) + " km";
-      case "m":
-        return Math.round(meters) + " m";
-      case "mi":
-        return (meters / 1609.344).toFixed(2) + " mi";
-      default:
-        return (meters / 1000).toFixed(2) + " km";
-    }
-  };
-
   // Function to create popup content with unit selector
-  const createDistancePopup = (
-    segmentDistances,
-    totalDistance,
-    selectedUnit
-  ) => {
+  const createDistancePopup = (totalDistance) => {
     let content =
       '<div style="text-align: left; min-width: 200px; color: #213555;">';
     content +=
       '<strong style="display: block; margin-bottom: 8px; text-align: center;">Segment Distances</strong>';
-
-    // Add unit selector
-    content += `
-      <div style="text-align: center; margin-bottom: 15px;">
-        <select id="unitSelector" style="padding: 2px; border: 1px solid #ccc; border-radius: 4px;">
-          <option value="km" ${
-            selectedUnit === "km" ? "selected" : ""
-          }>Kilometers</option>
-          <option value="m" ${
-            selectedUnit === "m" ? "selected" : ""
-          }>Meters</option>
-          <option value="mi" ${
-            selectedUnit === "mi" ? "selected" : ""
-          }>Miles</option>
-        </select>
-      </div>
-    `;
 
     // Add each segment's distance
     segmentDistances.forEach((distance, index) => {
@@ -1542,292 +1472,6 @@ const DrawingTools = () => {
       </div>
     `;
     return content;
-  };
-
-  // Function to create area popup content
-  const createAreaPopup = (area, selectedUnit = "sqm") => {
-    const sqMeters = area;
-    const hectares = area / 10000;
-    const sqKilometers = area / 1000000;
-
-    return `
-      <div class="popup-content">
-        <h3 class="text-center text-lg font-semibold mb-4">Area Measurement</h3>
-        <div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="sqm" ${
-                selectedUnit === "sqm" ? "selected" : ""
-              }>Square Meters</option>
-              <option value="ha" ${
-                selectedUnit === "ha" ? "selected" : ""
-              }>Hectares</option>
-              <option value="sqkm" ${
-                selectedUnit === "sqkm" ? "selected" : ""
-              }>Square Kilometers</option>
-            </select>
-            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${
-                selectedUnit === "sqm"
-                  ? sqMeters.toFixed(2) + " m²"
-                  : selectedUnit === "ha"
-                  ? hectares.toFixed(2) + " ha"
-                  : sqKilometers.toFixed(4) + " km²"
-              }
-            </div>
-          </div>
-        </div>
-        <div class="popup-buttons mt-4 gap-2">
-          <div class="flex justify-center mt-2 gap-10">
-            <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
-              Save
-            </button>
-            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  };
-
-  // Function to create circle popup content with both radius and area
-  const createCirclePopup = (
-    radius,
-    area,
-    selectedAreaUnit,
-    selectedRadiusUnit
-  ) => {
-    const sqMeters = area;
-    const hectares = area / 10000;
-    const sqKilometers = area / 1000000;
-
-    // Radius conversions
-    const meters = radius;
-    const kilometers = meters / 1000;
-
-    return `
-      <div class="popup-content">
-        <h3 class="text-center text-lg font-semibold mb-4">Circle Measurements</h3>
-        
-        <!-- Radius Section -->
-        <div style="margin-bottom: 16px;">
-          <div style="font-weight: 600; margin-bottom: 4px;">Radius:</div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="radiusUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="m" ${
-                selectedRadiusUnit === "m" ? "selected" : ""
-              }>Meters</option>
-              <option value="km" ${
-                selectedRadiusUnit === "km" ? "selected" : ""
-              }>Kilometers</option>
-            </select>
-            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${
-                selectedRadiusUnit === "m"
-                  ? meters.toFixed(2) + " m"
-                  : kilometers.toFixed(4) + " km"
-              }
-            </div>
-          </div>
-        </div>
-
-        <!-- Area Section -->
-        <div>
-          <div style="font-weight: 600; margin-bottom: 4px;">Area:</div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="areaUnitSelector" class="unit-selector" style="flex: 1; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-              <option value="sqm" ${
-                selectedAreaUnit === "sqm" ? "selected" : ""
-              }>Square Meters</option>
-              <option value="ha" ${
-                selectedAreaUnit === "ha" ? "selected" : ""
-              }>Hectares</option>
-              <option value="sqkm" ${
-                selectedAreaUnit === "sqkm" ? "selected" : ""
-              }>Square Kilometers</option>
-            </select>
-            <div class="measurement-value" style="flex: 1; text-align: right; font-size: 14px;">
-              ${
-                selectedAreaUnit === "sqm"
-                  ? sqMeters.toFixed(2) + " m²"
-                  : selectedAreaUnit === "ha"
-                  ? hectares.toFixed(2) + " ha"
-                  : sqKilometers.toFixed(4) + " km²"
-              }
-            </div>
-          </div>
-        </div>
-        <div class="popup-buttons mt-6 gap-10">
-          <div class="flex justify-center gap-10">
-            <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
-              Save
-            </button>
-            <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition" id="deleteShape">
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  };
-
-  // Function to create point popup content
-  const createPointPopup = (locationName, lat, lng) => {
-    return `
-      <div class="popup-content">
-        <h3 class="text-[15px] text-justify text-[#1a2a44] font-bold">${locationName}</h3>
-        <div class="flex justify-center gap-4">
-          <p class="text-sm italic text-[#213555]"><span class="font-semibold">Latitude:</span> ${lat.toFixed(
-            6
-          )}</p>
-          <p class="text-sm italic text-[#213555]"><span class="font-semibold">Longitude:</span> ${lng.toFixed(
-            6
-          )}</p>
-        </div>
-        <div class="flex justify-center gap-10">
-          <button class="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">
-            Save
-          </button>
-          <button class="delete-button bg-red-500 text-white px-4 py-2 rounded-md hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-red-500 transition">
-            Delete
-          </button>
-        </div>
-      </div>
-    `;
-  };
-
-  // Function to add event handlers for the popup buttons
-  const setupPopupButtons = (layer) => {
-    setTimeout(() => {
-      const popup = layer.getPopup();
-      if (!popup) return;
-
-      const container = popup.getElement();
-      if (!container) return;
-
-      // Remove existing event listeners to prevent duplicates
-      const oldSaveButton = container.querySelector(".save-button");
-      const oldDeleteButton = container.querySelector(".delete-button");
-      if (oldSaveButton) {
-        const newSaveButton = oldSaveButton.cloneNode(true);
-        oldSaveButton.parentNode.replaceChild(newSaveButton, oldSaveButton);
-      }
-      if (oldDeleteButton) {
-        const newDeleteButton = oldDeleteButton.cloneNode(true);
-        oldDeleteButton.parentNode.replaceChild(
-          newDeleteButton,
-          oldDeleteButton
-        );
-      }
-
-      // Get fresh references to the buttons
-      const saveButton = container.querySelector(".save-button");
-      const deleteButton = container.querySelector(".delete-button");
-
-      if (saveButton) {
-        saveButton.addEventListener("click", () => {
-          // Save the current layer to
-          setDrawingMode(null);
-          layer.closePopup();
-        });
-      }
-
-      if (deleteButton) {
-        deleteButton.addEventListener("click", () => {
-          drawnItemsRef.current.removeLayer(layer);
-        });
-      }
-
-      // Set up measurement unit selectors
-      const areaSelector = container.querySelector("#areaUnitSelector");
-      const radiusSelector = container.querySelector("#radiusUnitSelector");
-      const distanceSelector = container.querySelector("#unitSelector");
-
-      if (areaSelector) {
-        const newAreaSelector = areaSelector.cloneNode(true);
-        areaSelector.parentNode.replaceChild(newAreaSelector, areaSelector);
-        newAreaSelector.addEventListener("change", (event) => {
-          const selectedUnit = event.target.value;
-          let area;
-
-          if (layer instanceof L.Circle) {
-            area = Math.PI * layer.getRadius() * layer.getRadius();
-          } else if (
-            layer instanceof L.Polygon ||
-            layer instanceof L.Rectangle
-          ) {
-            area = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
-          }
-
-          if (area) {
-            const content =
-              layer instanceof L.Circle
-                ? createCirclePopup(
-                    layer.getRadius(),
-                    area,
-                    selectedUnit,
-                    radiusSelector?.value || "m"
-                  )
-                : createAreaPopup(area, selectedUnit);
-
-            layer.setPopupContent(content);
-            setupPopupButtons(layer);
-          }
-        });
-      }
-
-      if (radiusSelector) {
-        const newRadiusSelector = radiusSelector.cloneNode(true);
-        radiusSelector.parentNode.replaceChild(
-          newRadiusSelector,
-          radiusSelector
-        );
-        newRadiusSelector.addEventListener("change", (event) => {
-          if (layer instanceof L.Circle) {
-            const radius = layer.getRadius();
-            const area = Math.PI * radius * radius;
-            const content = createCirclePopup(
-              radius,
-              area,
-              areaSelector?.value || "sqm",
-              event.target.value
-            );
-            layer.setPopupContent(content);
-            setupPopupButtons(layer);
-          }
-        });
-      }
-
-      if (distanceSelector) {
-        const newDistanceSelector = distanceSelector.cloneNode(true);
-        distanceSelector.parentNode.replaceChild(
-          newDistanceSelector,
-          distanceSelector
-        );
-        newDistanceSelector.addEventListener("change", (event) => {
-          if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-            const latlngs = layer.getLatLngs();
-            let totalDistance = 0;
-            const segmentDistances = [];
-
-            for (let i = 0; i < latlngs.length - 1; i++) {
-              const distance = map.distance(latlngs[i], latlngs[i + 1]);
-              segmentDistances.push(distance);
-              totalDistance += distance;
-            }
-
-            const content = createDistancePopup(
-              segmentDistances,
-              totalDistance,
-              event.target.value
-            );
-            layer.setPopupContent(content);
-            setupPopupButtons(layer);
-          }
-        });
-      }
-    }, 100);
   };
 
   const handleToolClick = (mode) => {
@@ -1984,35 +1628,43 @@ const DrawingTools = () => {
       }
 
       // Create polyline-specific popup content
-      return `<div class="popup-content p-3">
-        <p><strong>Distance:</strong> ${distance}</p>
-        <p><strong>Lat:</strong> ${center.lat.toFixed(6)}</p>
-        <p><strong>Long:</strong> ${center.lng.toFixed(6)}</p>
-        <p><strong>Sitio:</strong> ${
-          properties.sitio || "N/A"
-        }</p>
-        <p><strong>Barangay:</strong> ${
-          properties.barangay || "N/A"
-        }</p>
-        <p><strong>Municipali:</strong> ${
-          properties.municipal || "N/A"
-        }</p>
-        <p><strong>AssessedBy:</strong> ${
-          properties.assessed_by || "N/A"
-        }</p>
-        <p><strong>Index Code:</strong> ${
-          properties.index_code || "N/A"
-        }</p>
-        <p><strong>Proponent:</strong> ${
-          properties.proponent || "N/A"
-        }</p>
-        <p><strong>Prov:</strong> ${
-          properties.province || "N/A"
-        }</p>
-        <p><strong>Type:</strong> ${
-          properties.type || "N/A"
-        }</p>
-        <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+      return `<div class="popup-content m-4">
+        <h2 class="mt-3 mb-3 text-center text-2xl font-bold text-[#213555]">Distance: <span class="font-medium text-black">${distance}</span></h2>
+        <div class="flex justify-center">
+            <h3 class="text-m mr-4"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
+              6
+            )}</span></h3>
+            <h3 class="text-m"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
+              6
+            )}</span></h3>
+        </div>
+        <hr class="my-2 border-t border-[#213555]"> <!-- Horizontal line added here -->
+        <div class="text-justify text-center">
+            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
+              properties.sitio || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
+              properties.barangay || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
+              properties.municipal || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
+              properties.assessed_by || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
+              properties.index_code || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
+              properties.proponent || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
+              properties.province || "N/A"
+            }</span></p>
+        </div>
+        <div class="text-center">
+            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
+        </div>
       </div>`;
     }
 
@@ -2021,13 +1673,18 @@ const DrawingTools = () => {
       const latlng = layer.getLatLng();
       const locationName = properties.locationName || "Fetching location...";
       return `
-        <div class="popup-content">
-          <h3>Marker</h3>
-          <p><strong>Location:</strong> ${locationName}</p>
-          <p><strong>Latitude:</strong> ${latlng.lat.toFixed(6)}</p>
-          <p><strong>Longitude:</strong> ${latlng.lng.toFixed(6)}</p>
+      <div class="popup-content m-2">
+        <h2 class="mb-5 text-center text-lg font-bold text-[#213555]">${locationName}</h2>
+        <div class="flex justify-center mb-5">
+            <h3 class="text-m mr-4"><strong class="text-[#213555]">Latitude:</strong> <span class="font-medium text-black">${latlng.lat.toFixed(
+              6
+            )}</span></h3>
+            <h3 class="text-m"><strong class="text-[#213555]">Longitude:</strong> <span class="font-medium text-black">${latlng.lng.toFixed(
+              6
+            )}</span></h3>
         </div>
-      `;
+      </div>
+    `;
     }
 
     // For other shapes (polygons, circles, etc.)
@@ -2056,7 +1713,7 @@ const DrawingTools = () => {
 
     // Get center coordinates - handle circles differently
     let center;
-    
+
     if (layer instanceof L.Circle) {
       // For circles, use getLatLng directly
       center = layer.getLatLng();
@@ -2072,41 +1729,47 @@ const DrawingTools = () => {
     }
 
     // Create popup content for other shapes
-    return `<div class="popup-content p-3">
-      <p><strong>Shape Leng:</strong> ${perimeter}</p>
-      <p><strong>Shape Area:</strong> ${area}</p>
-      <p><strong>Sitio:</strong> ${
-        properties.sitio || "N/A"
-      }</p>
-      <p><strong>Barangay:</strong> ${
-        properties.barangay || "N/A"
-      }</p>
-      <p><strong>Municipali:</strong> ${
-        properties.municipal || "N/A"
-      }</p>
-      <p><strong>AssessedBy:</strong> ${
-        properties.assessed_by || "N/A"
-      }</p>
-      <p><strong>Index Code:</strong> ${
-        properties.index_code || "N/A"
-      }</p>
-      <p><strong>Proponent:</strong> ${
-        properties.proponent || "N/A"
-      }</p>
-      <p><strong>Prov:</strong> ${
-        properties.province || "N/A"
-      }</p>
-      <p><strong>Type:</strong> ${
-        properties.type || "N/A"
-      }</p>
-      ${
-        center
-          ? `<p><strong>Lat:</strong> ${center.lat.toFixed(6)}</p>
-      <p><strong>Long:</strong> ${center.lng.toFixed(6)}</p>`
-          : ""
-      }
-      <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-link" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
-    </div>`;
+    return `<div class="popup-content m-2">
+        <h3 class="text-center text-xl font-bold text-[#213555]">${
+          properties.type || "N/A"
+        }</h3>
+        <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
+          properties.sitio || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
+          properties.barangay || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
+          properties.municipal || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
+          properties.assessed_by || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
+          properties.index_code || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
+          properties.proponent || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
+          properties.province || "N/A"
+        }</span></p>
+        ${
+          center
+            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
+                6
+              )}</span></p>
+              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
+                6
+              )}</span></p>`
+            : ""
+        }
+        <p class="mt-4 text-center">
+            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
+        </p>
+      </div>`;
   };
 
   /**
@@ -2137,9 +1800,12 @@ const DrawingTools = () => {
           (feature.properties._radius || feature.properties.radius)
         ) {
           // Create a circle
-          const radius = feature.properties._radius || 
-                        (feature.properties.radius ? parseFloat(feature.properties.radius.replace(/[^\d.]/g, "")) : 100);
-          
+          const radius =
+            feature.properties._radius ||
+            (feature.properties.radius
+              ? parseFloat(feature.properties.radius.replace(/[^\d.]/g, ""))
+              : 100);
+
           const circle = L.circle(latlng, {
             radius: radius,
             color: "#E52020",
@@ -2158,13 +1824,13 @@ const DrawingTools = () => {
 
         // For regular markers
         const marker = L.marker(latlng);
-        
+
         // Add feature properties to the marker
         marker.feature = {
           type: "Feature",
           properties: feature.properties,
         };
-        
+
         return marker;
       },
       onEachFeature: (feature, layer) => {
