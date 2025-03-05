@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document id="root_doc">
+<Schema name="submission" id="submission">
+	<SimpleField name="id" type="string"></SimpleField>
+	<SimpleField name="type" type="string"></SimpleField>
+	<SimpleField name="createdAt" type="string"></SimpleField>
+	<SimpleField name="Area" type="string"></SimpleField>
+	<SimpleField name="coordinates" type="string"></SimpleField>
+	<SimpleField name="Perimeter" type="string"></SimpleField>
+	<SimpleField name="style" type="string"></SimpleField>
+	<SimpleField name="popupContent" type="string"></SimpleField>
+	<SimpleField name="shape_length" type="float"></SimpleField>
+	<SimpleField name="shape_area" type="float"></SimpleField>
+	<SimpleField name="sitio" type="string"></SimpleField>
+	<SimpleField name="barangay" type="string"></SimpleField>
+	<SimpleField name="municipal" type="string"></SimpleField>
+	<SimpleField name="assessed_by" type="string"></SimpleField>
+	<SimpleField name="index_code" type="string"></SimpleField>
+	<SimpleField name="proponent" type="string"></SimpleField>
+	<SimpleField name="province" type="string"></SimpleField>
+	<SimpleField name="month" type="string"></SimpleField>
+	<SimpleField name="year" type="string"></SimpleField>
+	<SimpleField name="lat" type="float"></SimpleField>
+	<SimpleField name="long" type="float"></SimpleField>
+</Schema>
+<Folder><name>submission</name>
+  <Placemark>
+	<name>0cb81192-e983-4f10-abf9-ca36af36dcf7</name>
+	<description>Polygon</description>
+	<Style><LineStyle><color>ff0000ff</color></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+	<ExtendedData><SchemaData schemaUrl="#submission">
+		<SimpleData name="id">2025-03-05T07:03:02.648Z</SimpleData>
+		<SimpleData name="type">317533.80294007703</SimpleData>
+		<SimpleData name="createdAt">[8.474537, 124.687829], [8.470123, 124.688494], [8.469189, 124.693601], ... (5 points total)</SimpleData>
+		<SimpleData name="Area">2254.1598327596607</SimpleData>
+		<SimpleData name="coordinates">{'color': '#E52020', 'weight': 3, 'opacity': 0.5, 'fillOpacity': 0.5, 'fillColor': '#FB4141'}</SimpleData>
+		<SimpleData name="Perimeter">&lt;div class=&quot;popup-content p-3&quot;&gt;
+      &lt;p&gt;&lt;strong&gt;Shape Leng:&lt;/strong&gt; 2254.15983276&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Shape Area:&lt;/strong&gt; 317533.8029401&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Sitio:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Barangay:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Municipali:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;AssessedBy:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Index Code:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Proponent:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Prov:&lt;/strong&gt; N/A&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Type:&lt;/strong&gt; Polygon&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Lat:&lt;/strong&gt; 8.472075&lt;/p&gt;
+      &lt;p&gt;&lt;strong&gt;Long:&lt;/strong&gt; 124.690715&lt;/p&gt;
+      &lt;p style=&quot;margin-top: 10px; text-align: center;&quot;&gt;&lt;a href=&quot;#&quot; id=&quot;add-info-link&quot; style=&quot;color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;&quot;&gt;Add Information&lt;/a&gt;&lt;/p&gt;
+    &lt;/div&gt;</SimpleData>
+		<SimpleData name="style">20126.01450182</SimpleData>
+		<SimpleData name="popupContent">24971856.2054201</SimpleData>
+		<SimpleData name="shape_length">0</SimpleData>
+		<SimpleData name="shape_area">0</SimpleData>
+		<SimpleData name="sitio">N/A</SimpleData>
+		<SimpleData name="barangay">N/A</SimpleData>
+		<SimpleData name="municipal">MGB-20250305070303-1</SimpleData>
+		<SimpleData name="assessed_by">N/A</SimpleData>
+		<SimpleData name="index_code">N/A</SimpleData>
+		<SimpleData name="proponent">3</SimpleData>
+		<SimpleData name="province">2025</SimpleData>
+		<SimpleData name="month">8</SimpleData>
+		<SimpleData name="year">124</SimpleData>
+	</SchemaData></ExtendedData>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>124.687829,8.474537 124.688494,8.470123 124.693601,8.469189 124.692914,8.474749 124.691091,8.474962 124.687829,8.474537</coordinates></LinearRing></outerBoundaryIs></Polygon>
+  </Placemark>
+</Folder>
+</Document></kml>

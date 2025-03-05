@@ -1921,105 +1921,55 @@ const DrawingTools = () => {
   };
 
   /**
-   * Process GeoJSON data from GeoServer
-   *
-   * @param {Object} geojsonData - GeoJSON data from GeoServer
+   * Process GeoServer data to ensure proper formatting
+   * 
+   * @param {Object} data - The GeoJSON data
    * @returns {Object} Processed GeoJSON data
    */
-  const processGeoServerData = (geojsonData) => {
-    try {
-      if (!geojsonData || !geojsonData.features) {
-        console.error("Invalid GeoJSON data:", geojsonData);
-        return geojsonData;
-      }
-
-      // Process each feature
-      geojsonData.features.forEach((feature) => {
-        try {
-          // Check if this is a circle (Point with radius property)
-          if (
-            feature.geometry.type === "Point" &&
-            feature.properties &&
-            feature.properties.geometry_type === "Circle" &&
-            feature.properties.radius
-          ) {
-            // Mark as circle for later processing
-            feature.properties._isCircle = true;
-
-            // Ensure radius is a number
-            if (typeof feature.properties.radius === "string") {
-              feature.properties.radius = parseFloat(feature.properties.radius);
-            }
-
-            // Calculate metrics with high precision if not present
-            if (
-              !feature.properties.Shape_Area &&
-              !feature.properties.SHAPE_AREA
-            ) {
-              const radius = feature.properties.radius;
-              const area = Math.PI * radius * radius;
-              feature.properties.Shape_Area = area.toString();
-            }
-
-            if (
-              !feature.properties.Shape_Leng &&
-              !feature.properties.SHAPE_LENG
-            ) {
-              const radius = feature.properties.radius;
-              const perimeter = 2 * Math.PI * radius;
-              feature.properties.Shape_Leng = perimeter.toString();
-            }
-          }
-        } catch (error) {
-          console.error("Error processing feature:", error, feature);
-        }
-      });
-
-      return geojsonData;
-    } catch (error) {
-      console.error("Error processing GeoJSON data:", error);
-      return geojsonData;
+  const processGeoServerData = (data) => {
+    // Ensure the data has the correct structure
+    if (!data.type || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+      console.warn('Invalid GeoJSON data format:', data);
+      return {
+        type: 'FeatureCollection',
+        features: []
+      };
     }
+
+    return data;
   };
 
   /**
-   * Load GeoJSON data from GeoServer and add to map
+   * Handle loading data from shapefile submissions
    */
-  const loadGeoServerData = async () => {
+  const handleLoadShapefileSubmissions = async () => {
+    setIsLoading(true);
+    setStatusMessage("Loading data from shapefile submissions...");
+
     try {
-      setIsLoading(true);
-      setStatusMessage("Loading data from shapefile submissions...");
-
-      // Fetch polygons from GeoServer
-      const geoJsonData = await fetchPolygonsFromGeoServer();
-
-      // Process the GeoJSON data to ensure proper formatting
-      const processedData = processGeoServerData(geoJsonData);
-
+      // Fetch polygons from database
+      const geoJsonData = await fetchPolygonsFromDatabase();
+      
       // Clear existing GeoServer layers
       if (geoServerLayersRef.current) {
         map.removeLayer(geoServerLayersRef.current);
       }
-
-      // Add the processed GeoJSON data to the map
-      const geoJsonLayer = addGeoJSONToMap(processedData);
-
-      // Store the layer for later reference
-      geoServerLayersRef.current = geoJsonLayer;
-
-      // Fit map to bounds if there are features
-      if (processedData.features && processedData.features.length > 0) {
+      
+      // Add the GeoJSON data to the map if there are features
+      if (geoJsonData.features && geoJsonData.features.length > 0) {
+        const geoJsonLayer = addGeoJSONToMap(geoJsonData);
+        
+        // Store the layer for later reference
+        geoServerLayersRef.current = geoJsonLayer;
+        
+        // Fit map to bounds
         map.fitBounds(geoJsonLayer.getBounds());
+        setStatusMessage(`Loaded ${geoJsonData.features.length} features from shapefile submissions`);
+      } else {
+        setStatusMessage("No features found. Try submitting shapefiles first using the 'Submit Shapefile' button.");
       }
-
-      setStatusMessage("Data loaded successfully");
-
-      // Clear status message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
     } catch (error) {
-      console.error("Error loading GeoServer data:", error);
+      console.error("Error loading data:", error);
       setStatusMessage(`Error: ${error.message}`);
 
       // Clear error message after 5 seconds
@@ -2028,9 +1978,198 @@ const DrawingTools = () => {
       }, 5000);
     } finally {
       setIsLoading(false);
-      // Clear message after 5 seconds
-      setTimeout(() => setStatusMessage(""), 5000);
+      // Clear message after 8 seconds (longer for the "no features" message)
+      setTimeout(() => setStatusMessage(""), 8000);
     }
+  };
+
+  /**
+   * Handle importing GeoJSON from file
+   *
+   * @param {Event} e - File input change event
+   */
+  const handleImportGeoJSON = async (e) => {
+    // Implementation for importing GeoJSON
+    console.log("Import GeoJSON");
+  };
+
+  /**
+   * Save all drawn items to PostGIS
+   */
+  const saveAllToPostGIS = async () => {
+    if (drawnItemsData.length === 0) {
+      setStatusMessage("No items to save");
+      setTimeout(() => setStatusMessage(""), 5000);
+      return;
+    }
+
+    setStatusMessage("Saving all items to database...");
+
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const item of drawnItemsData) {
+      if (item.type === "polygon" || item.type === "rectangle") {
+        try {
+          // Skip if already saved
+          if (item.saved) continue;
+
+          // Get polygon coordinates
+          const latlngs = item.layer.getLatLngs()[0];
+
+          // Convert to WKT format
+          let wkt = "POLYGON((";
+          latlngs.forEach((latlng, index) => {
+            wkt += `${latlng.lng} ${latlng.lat}`;
+            if (index < latlngs.length - 1) {
+              wkt += ",";
+            }
+          });
+
+          // Close the polygon by repeating the first point
+          if (latlngs.length > 0) {
+            wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
+          }
+
+          wkt += "))";
+
+          // Get current date for month and year
+          const now = new Date();
+
+          // Use form data if available, otherwise use defaults
+          const formData = item.data.formData || {
+            sitio: "Unknown",
+            barangay: "Unknown",
+            municipal: "Unknown",
+            province: "Unknown",
+            proponent: "Unknown",
+            type: "User Submitted",
+            assessed_by: "",
+            index_code: "",
+          };
+
+          // Prepare data for backend
+          const polygonData = {
+            geom: wkt,
+            sitio: formData.sitio,
+            barangay: formData.barangay,
+            municipal: formData.municipal,
+            province: formData.province,
+            proponent: formData.proponent,
+            type: formData.type,
+            shape_area: item.data.area,
+            shape_perimeter: item.data.perimeter,
+            month: now.getMonth() + 1, // JavaScript months are 0-indexed
+            year: now.getFullYear(),
+            assessed_by: formData.assessed_by,
+            index_code: formData.index_code,
+          };
+
+          console.log("Saving polygon data:", polygonData);
+
+          // Send data to backend
+          setStatusMessage("Saving polygon to database...");
+          const response = await fetch(
+            `${
+              import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+            }/api/save-polygon/`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(polygonData),
+            }
+          );
+
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error("Error response:", errorText);
+            throw new Error(`Failed to save polygon: ${response.statusText}`);
+          }
+
+          const result = await response.json();
+          console.log("Polygon saved successfully:", result);
+
+          // Mark as saved
+          item.saved = true;
+
+          // Update popup with success message
+          item.layer.bindPopup(`<div>
+            <h4>Saved Successfully</h4>
+            <p>Shape Leng: ${item.data.perimeter}</p>
+            <p>Shape Area: ${item.data.area}</p>
+            <p>Barangay: ${formData.barangay}</p>
+            <p>Municipali: ${formData.municipal}</p>
+            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
+            <p>Index Code: ${formData.index_code || "N/A"}</p>
+            <p>Proponent: ${formData.proponent || "N/A"}</p>
+            <p>Prov: ${formData.province}</p>
+            <p>Type: ${formData.type}</p>
+            <p>Month: ${
+              [
+                "JAN",
+                "FEB",
+                "MAR",
+                "APR",
+                "MAY",
+                "JUN",
+                "JUL",
+                "AUG",
+                "SEP",
+                "OCT",
+                "NOV",
+                "DEC",
+              ][now.getMonth()]
+            }</p>
+            <p>Year: ${now.getFullYear()}</p>
+            <p>Lat: ${
+              item.layer.getCenter
+                ? item.layer.getCenter().lat.toFixed(11)
+                : "N/A"
+            }</p>
+            <p>Long: ${
+              item.layer.getCenter
+                ? item.layer.getCenter().lng.toFixed(9)
+                : "N/A"
+            }</p>
+            <p>Area: ${item.data.area}</p>
+            <p>Perimeter: ${item.data.perimeter}</p>
+            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
+            <p>Index Code: ${formData.index_code || "N/A"}</p>
+            <p>Proponent: ${formData.proponent || "N/A"}</p>
+            <p>Sitio: ${formData.sitio || "N/A"}</p>
+          </div>`);
+
+          successCount++;
+        } catch (error) {
+          console.error("Error saving polygon:", error);
+          errorCount++;
+
+          // Update popup with error message
+          item.layer.bindPopup(`<div>
+            <h4>Error Saving Polygon</h4>
+            <p>${error.message || "Unknown error"}</p>
+          </div>`);
+        }
+      }
+    }
+
+    // Update status message
+    if (successCount > 0 && errorCount === 0) {
+      setStatusMessage(`Successfully saved ${successCount} items to database`);
+    } else if (successCount > 0 && errorCount > 0) {
+      setStatusMessage(`Saved ${successCount} items, but ${errorCount} failed`);
+    } else if (successCount === 0 && errorCount > 0) {
+      setStatusMessage(`Failed to save ${errorCount} items`);
+    } else {
+      setStatusMessage("No items needed to be saved");
+    }
+
+    // Clear status message after 5 seconds
+    setTimeout(() => {
+      setStatusMessage("");
+    }, 5000);
   };
 
   /**
@@ -2386,250 +2525,6 @@ const DrawingTools = () => {
     }
   };
 
-  /**
-   * Handle loading data from GeoServer
-   */
-  const handleLoadFromGeoServer = async () => {
-    setIsLoading(true);
-    setStatusMessage("Loading data from shapefile submissions...");
-
-    try {
-      try {
-        // First try to load from GeoServer
-        await loadGeoServerData();
-        setStatusMessage("GeoServer data loaded successfully");
-      } catch (geoServerError) {
-        console.error("Error loading from GeoServer:", geoServerError);
-        
-        // If GeoServer fails, try loading from database instead
-        setStatusMessage("Loading from shapefile submissions...");
-        
-        // Fetch polygons from database
-        const geoJsonData = await fetchPolygonsFromDatabase();
-        
-        // Clear existing GeoServer layers
-        if (geoServerLayersRef.current) {
-          map.removeLayer(geoServerLayersRef.current);
-        }
-        
-        // Add the GeoJSON data to the map
-        const geoJsonLayer = addGeoJSONToMap(geoJsonData);
-        
-        // Store the layer for later reference
-        geoServerLayersRef.current = geoJsonLayer;
-        
-        // Fit map to bounds if there are features
-        if (geoJsonData.features && geoJsonData.features.length > 0) {
-          map.fitBounds(geoJsonLayer.getBounds());
-          setStatusMessage(`Loaded ${geoJsonData.features.length} polygons from shapefile submissions`);
-        } else {
-          setStatusMessage("No polygons found in shapefile submissions");
-        }
-      }
-    } catch (error) {
-      console.error("Error loading data:", error);
-      setStatusMessage(`Error: ${error.message}`);
-
-      // Clear error message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
-    } finally {
-      setIsLoading(false);
-      // Clear message after 5 seconds
-      setTimeout(() => setStatusMessage(""), 5000);
-    }
-  };
-
-  /**
-   * Handle importing GeoJSON from file
-   *
-   * @param {Event} e - File input change event
-   */
-  const handleImportGeoJSON = async (e) => {
-    // Implementation for importing GeoJSON
-    console.log("Import GeoJSON");
-  };
-
-  /**
-   * Save all drawn items to PostGIS
-   */
-  const saveAllToPostGIS = async () => {
-    if (drawnItemsData.length === 0) {
-      setStatusMessage("No items to save");
-      setTimeout(() => setStatusMessage(""), 5000);
-      return;
-    }
-
-    setStatusMessage("Saving all items to database...");
-
-    let successCount = 0;
-    let errorCount = 0;
-
-    for (const item of drawnItemsData) {
-      if (item.type === "polygon" || item.type === "rectangle") {
-        try {
-          // Skip if already saved
-          if (item.saved) continue;
-
-          // Get polygon coordinates
-          const latlngs = item.layer.getLatLngs()[0];
-
-          // Convert to WKT format
-          let wkt = "POLYGON((";
-          latlngs.forEach((latlng, index) => {
-            wkt += `${latlng.lng} ${latlng.lat}`;
-            if (index < latlngs.length - 1) {
-              wkt += ",";
-            }
-          });
-
-          // Close the polygon by repeating the first point
-          if (latlngs.length > 0) {
-            wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
-          }
-
-          wkt += "))";
-
-          // Get current date for month and year
-          const now = new Date();
-
-          // Use form data if available, otherwise use defaults
-          const formData = item.data.formData || {
-            sitio: "Unknown",
-            barangay: "Unknown",
-            municipal: "Unknown",
-            province: "Unknown",
-            proponent: "Unknown",
-            type: "User Submitted",
-            assessed_by: "",
-            index_code: "",
-          };
-
-          // Prepare data for backend
-          const polygonData = {
-            geom: wkt,
-            sitio: formData.sitio,
-            barangay: formData.barangay,
-            municipal: formData.municipal,
-            province: formData.province,
-            proponent: formData.proponent,
-            type: formData.type,
-            shape_area: item.data.area,
-            shape_perimeter: item.data.perimeter,
-            month: now.getMonth() + 1, // JavaScript months are 0-indexed
-            year: now.getFullYear(),
-            assessed_by: formData.assessed_by,
-            index_code: formData.index_code,
-          };
-
-          console.log("Saving polygon data:", polygonData);
-
-          // Send data to backend
-          setStatusMessage("Saving polygon to database...");
-          const response = await fetch(
-            `${
-              import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-            }/api/save-polygon/`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(polygonData),
-            }
-          );
-
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error("Error response:", errorText);
-            throw new Error(`Failed to save polygon: ${response.statusText}`);
-          }
-
-          const result = await response.json();
-          console.log("Polygon saved successfully:", result);
-
-          // Mark as saved
-          item.saved = true;
-
-          // Update popup with success message
-          item.layer.bindPopup(`<div>
-            <h4>Saved Successfully</h4>
-            <p>Shape Leng: ${item.data.perimeter}</p>
-            <p>Shape Area: ${item.data.area}</p>
-            <p>Barangay: ${formData.barangay}</p>
-            <p>Municipali: ${formData.municipal}</p>
-            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
-            <p>Index Code: ${formData.index_code || "N/A"}</p>
-            <p>Proponent: ${formData.proponent || "N/A"}</p>
-            <p>Prov: ${formData.province}</p>
-            <p>Type: ${formData.type}</p>
-            <p>Month: ${
-              [
-                "JAN",
-                "FEB",
-                "MAR",
-                "APR",
-                "MAY",
-                "JUN",
-                "JUL",
-                "AUG",
-                "SEP",
-                "OCT",
-                "NOV",
-                "DEC",
-              ][now.getMonth()]
-            }</p>
-            <p>Year: ${now.getFullYear()}</p>
-            <p>Lat: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lat.toFixed(11)
-                : "N/A"
-            }</p>
-            <p>Long: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lng.toFixed(9)
-                : "N/A"
-            }</p>
-            <p>Area: ${item.data.area}</p>
-            <p>Perimeter: ${item.data.perimeter}</p>
-            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
-            <p>Index Code: ${formData.index_code || "N/A"}</p>
-            <p>Proponent: ${formData.proponent || "N/A"}</p>
-            <p>Sitio: ${formData.sitio || "N/A"}</p>
-          </div>`);
-
-          successCount++;
-        } catch (error) {
-          console.error("Error saving polygon:", error);
-          errorCount++;
-
-          // Update popup with error message
-          item.layer.bindPopup(`<div>
-            <h4>Error Saving Polygon</h4>
-            <p>${error.message || "Unknown error"}</p>
-          </div>`);
-        }
-      }
-    }
-
-    // Update status message
-    if (successCount > 0 && errorCount === 0) {
-      setStatusMessage(`Successfully saved ${successCount} items to database`);
-    } else if (successCount > 0 && errorCount > 0) {
-      setStatusMessage(`Saved ${successCount} items, but ${errorCount} failed`);
-    } else if (successCount === 0 && errorCount > 0) {
-      setStatusMessage(`Failed to save ${errorCount} items`);
-    } else {
-      setStatusMessage("No items needed to be saved");
-    }
-
-    // Clear status message after 5 seconds
-    setTimeout(() => {
-      setStatusMessage("");
-    }, 5000);
-  };
-
   return (
     <div className="drawing-tools-container p-1 mx-3">
       {statusMessage && (
@@ -2716,9 +2611,9 @@ const DrawingTools = () => {
           <IoTrashOutline />
         </button>
 
-        {/* Load Polygons Button */}
+        {/* Load Shapefile Submissions Button */}
         <button
-          onClick={handleLoadFromGeoServer}
+          onClick={handleLoadShapefileSubmissions}
           className={`p-2 rounded-lg ${
             isLoading ? "bg-blue-300" : "bg-blue-500 hover:bg-blue-600"
           } text-white`}
