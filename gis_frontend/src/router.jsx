@@ -13,7 +13,6 @@ import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
-import ShapefileDownloadsPage from "./pages/ShapefileDownloadsPage.jsx";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
@@ -177,22 +176,33 @@ const router = createBrowserRouter([
     ),
   },
 
-  {
-    path: "/admin/shapefile-downloads",
-    element: (
-      <AdminProtectedRoute>
-        <ShapefileDownloadsPage />
-      </AdminProtectedRoute>
-    ),
-  },
+  // {
+  //   path: "/admin/shapefile-downloads",
+  //   element: 
+  //     <AdminProtectedRoute>
+  //       <ShapefileDownloadsPage />
+  //   </AdminProtectedRoute>
+  // },
 
   {
-    path: "/admin/shapefile-downloads",
-    element: (
-      <AdminProtectedRoute>
-        <ShapefileDownloadsPage />
-      </AdminProtectedRoute>
-    ),
+    path: "/staff/homepage",
+    element: 
+      <StaffProtectedRoute>
+        <AdminHomePage />
+    </StaffProtectedRoute>
+  },
+
+  // {
+  //   path: "/staff/shapefile-downloads",
+  //   element: 
+  //     <StaffProtectedRoute>
+  //       <ShapefileDownloadsPage />
+  //   </StaffProtectedRoute>
+  // },
+
+  {
+    path: "/staff/register",
+    element: <AdminRegister />
   },
 
   {
