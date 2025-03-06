@@ -96,7 +96,7 @@ function ProtectedRoute({ children }) {
 
   // Redirect to login if not authorized
   if (!isAuthorized) {
-    return <Navigate to="/user/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
   // Render protected content

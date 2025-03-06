@@ -21,7 +21,7 @@ const ResetPassword = () => {
         "Password reset email has been sent. Please check your inbox."
       );
       setTimeout(() => {
-        navigate("/login");
+        navigate("/");
       }, 5000);
     } catch (err) {
       setError(
