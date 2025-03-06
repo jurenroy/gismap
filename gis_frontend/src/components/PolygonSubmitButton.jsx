@@ -11,6 +11,56 @@ const PolygonSubmitButton = () => {
   // We don't need drawnItems from context anymore
   const { } = useDrawing();
 
+  // Helper function to calculate distance between two points in meters
+  const calculateDistance = (point1, point2) => {
+    // Earth's radius in meters
+    const R = 6371000;
+    
+    // Convert latitude and longitude from degrees to radians
+    const lat1 = point1[1] * Math.PI / 180;
+    const lon1 = point1[0] * Math.PI / 180;
+    const lat2 = point2[1] * Math.PI / 180;
+    const lon2 = point2[0] * Math.PI / 180;
+    
+    // Haversine formula
+    const dLat = lat2 - lat1;
+    const dLon = lon2 - lon1;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1) * Math.cos(lat2) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const distance = R * c;
+    
+    return distance;
+  };
+  
+  // Helper function to calculate polygon area in square meters
+  const calculatePolygonArea = (coordinates) => {
+    // Earth's radius in meters
+    const R = 6371000;
+    
+    // Make sure the polygon is closed
+    if (coordinates[0][0] !== coordinates[coordinates.length-1][0] || 
+        coordinates[0][1] !== coordinates[coordinates.length-1][1]) {
+      coordinates.push(coordinates[0]);
+    }
+    
+    let area = 0;
+    
+    // Convert to radians and calculate
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const lat1 = coordinates[i][1] * Math.PI / 180;
+      const lon1 = coordinates[i][0] * Math.PI / 180;
+      const lat2 = coordinates[i+1][1] * Math.PI / 180;
+      const lon2 = coordinates[i+1][0] * Math.PI / 180;
+      
+      area += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
+    }
+    
+    area = Math.abs(area * R * R / 2);
+    return area;
+  };
+
   const handleSubmit = async () => {
     // Get the drawn items from the global variable
     const drawnItems = window.drawnItemsLayerGroup;
@@ -71,11 +121,14 @@ const PolygonSubmitButton = () => {
           centerLat = sumLat / coordinates.length;
           centerLng = sumLng / coordinates.length;
           
-          // Calculate perimeter (shape_length) and area
-          // For simplicity, we'll use the provided values, but in a real app
-          // these would be calculated based on the actual polygon geometry
-          perimeter = 20126.01450182; // This would normally be calculated
-          area = 24971856.2054201; // This would normally be calculated
+          // Calculate area in square meters
+          area = calculatePolygonArea(coordinates);
+          
+          // Calculate perimeter in meters
+          perimeter = 0;
+          for (let i = 0; i < coordinates.length - 1; i++) {
+            perimeter += calculateDistance(coordinates[i], coordinates[i+1]);
+          }
           
           console.log(`Polygon metrics - Area: ${area}, Perimeter: ${perimeter}`);
         } 
@@ -93,7 +146,10 @@ const PolygonSubmitButton = () => {
           centerLng = sumLng / coordinates.length;
           
           // Calculate length (perimeter) for polyline
-          perimeter = 10000; // This would normally be calculated
+          perimeter = 0;
+          for (let i = 0; i < coordinates.length - 1; i++) {
+            perimeter += calculateDistance(coordinates[i], coordinates[i+1]);
+          }
           area = 0; // Polylines don't have area
           
           console.log(`LineString metrics - Length: ${perimeter}`);
@@ -131,9 +187,6 @@ const PolygonSubmitButton = () => {
           console.log(`Circle coordinates - Lat: ${centerLat}, Lng: ${centerLng}`);
         }
         
-        // Create a timestamp-based index code
-        const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-        
         // Get current month and year
         const currentDate = new Date();
         const currentMonth = currentDate.getMonth() + 1; // 1-12
@@ -150,6 +203,8 @@ const PolygonSubmitButton = () => {
           province: feature.properties?.province || "Unknown Province",
           sitio: feature.properties?.sitio || "",
           proponent: feature.properties?.proponent || "",
+          assessed_by: feature.properties?.assessed_by || null,
+          index_code: feature.properties?.index_code || null,
           shape_area: area,
           shape_length: perimeter,
           month: currentMonth,
@@ -247,18 +302,6 @@ const PolygonSubmitButton = () => {
           </>
         )}
       </button>
-      
-      {/* {error && (
-        <div className="mt-2 bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded w-64">
-          {error}
-        </div>
-      )}
-      
-      {success && (
-        <div className="mt-2 bg-green-100 border border-green-400 text-green-700 px-3 py-2 rounded w-64">
-          Shapefile submitted successfully!
-        </div>
-      )} */}
     </div>
   );
 };

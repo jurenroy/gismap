@@ -86,38 +86,22 @@ const router = createBrowserRouter([
 
   {
     path: "user/activate/:uid/:token",
-    element: (
-      <ProtectedRoute>
-        <ActivateAccountPage />
-      </ProtectedRoute>
-    ),
+    element: <ActivateAccountPage />,
   },
 
   {
     path: "/activation-pending",
-    element: (
-      <ProtectedRoute>
-        <ActivationPending />
-      </ProtectedRoute>
-    ),
+    element: <ActivationPending />
   },
 
   {
     path: "/reset-password",
-    element: (
-      <ProtectedRoute>
-        <ResetPassword />
-      </ProtectedRoute>
-    ),
+    element: <ResetPassword />,
   },
 
   {
     path: "/reset-password/confirm",
-    element: (
-      <ProtectedRoute>
-        <ResetPasswordConfirm />
-      </ProtectedRoute>
-    ),
+    element: <ResetPasswordConfirm />
   },
 
   {
@@ -131,20 +115,12 @@ const router = createBrowserRouter([
 
   {
     path: "/user/edit-profile",
-    element: (
-      <ProtectedRoute>
-        <EditProfile />
-      </ProtectedRoute>
-    ),
+    element: <EditProfile />
   },
 
   {
     path: "/logout",
-    element: (
-      <ProtectedRoute>
-        <Logout />
-      </ProtectedRoute>
-    ),
+    element: <Logout />
   },
 
   // ADMIN ROUTINGS
