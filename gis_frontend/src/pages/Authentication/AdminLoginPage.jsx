@@ -9,7 +9,7 @@ const LoadingSpinner = () => (
   <div className="w-5 h-5 border-2 border-t-transparent border-white rounded-full animate-spin"></div>
 );
 
-export default function StaffLoginPage() {
+export default function AdminLoginPage() {
   // State to store the form data
   const [formData, setFormData] = useState({ username: "", password: "" });
   // State to toggle password visibility
@@ -41,10 +41,10 @@ export default function StaffLoginPage() {
     setError("");
 
     try {
-      console.log("Attempting staff login with:", formData);
+      console.log("Attempting admin login with:", formData);
 
-      // Use the staff login endpoint with the correct format
-      const response = await api.post("/staff/login/", formData);
+      // Use the admin login endpoint with the correct format
+      const response = await api.post("/admin/login", formData);
 
       console.log("Login response:", response.data);
 
@@ -55,8 +55,8 @@ export default function StaffLoginPage() {
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
 
-        console.log("Login successful, navigating to staff homepage");
-        navigate("/staff/homepage", { replace: true });
+        console.log("Login successful, navigating to admin homepage");
+        navigate("/admin/homepage", { replace: true });
       }
     } catch (error) {
       console.error("Login error:", error);
@@ -133,7 +133,7 @@ export default function StaffLoginPage() {
               </div>
               {touched.username && !formData.username && (
                 <p className="text-red-500 text-sm mt-1">
-                  Please enter staff username
+                  Please enter admin username
                 </p>
               )}
             </div>

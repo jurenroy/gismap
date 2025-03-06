@@ -231,15 +231,15 @@ const DrawingTools = () => {
           "Content-Type": "text/xml",
         },
         body: wfsRequest,
-        mode: 'no-cors' // Add this to handle CORS issues
+        mode: "no-cors", // Add this to handle CORS issues
       });
 
       // When using no-cors mode, the response will be opaque
       // This means we can't access the response content directly
       // So we need to handle this case differently
-      if (response.type === 'opaque') {
+      if (response.type === "opaque") {
         console.log("Received opaque response due to no-cors mode");
-        
+
         // Since we can't access the content of an opaque response,
         // we'll need to use an alternative approach
         // Let's try to fetch polygons from our database instead
@@ -249,7 +249,9 @@ const DrawingTools = () => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Error fetching polygons:", errorText);
-        throw new Error(`Failed to fetch polygons: ${response.status} ${response.statusText}`);
+        throw new Error(
+          `Failed to fetch polygons: ${response.status} ${response.statusText}`
+        );
       }
 
       const data = await response.text();
@@ -292,8 +294,12 @@ const DrawingTools = () => {
 
         // Extract properties
         const id = feature.getElementsByTagNameNS("*", "id")[0]?.textContent;
-        const name = feature.getElementsByTagNameNS("*", "name")[0]?.textContent || "Unnamed Polygon";
-        const description = feature.getElementsByTagNameNS("*", "description")[0]?.textContent || "";
+        const name =
+          feature.getElementsByTagNameNS("*", "name")[0]?.textContent ||
+          "Unnamed Polygon";
+        const description =
+          feature.getElementsByTagNameNS("*", "description")[0]?.textContent ||
+          "";
 
         polygons.push({
           id: id || `polygon-${i}`,
@@ -313,7 +319,7 @@ const DrawingTools = () => {
 
   /**
    * Fetch polygons from the database
-   * 
+   *
    * @returns {Object} GeoJSON data
    */
   const fetchPolygonsFromDatabase = async () => {
@@ -321,32 +327,37 @@ const DrawingTools = () => {
       console.log("Fetching shapefile submissions from database...");
 
       // Fetch all shapefile submissions from the database
-      const response = await api.get('/api/get-shapefile-submissions/');
-      
+      const response = await api.get("/api/get-shapefile-submissions/");
+
       console.log("Database response:", response.data);
-      
+
       if (!response.data) {
-        throw new Error('No data received from database');
+        throw new Error("No data received from database");
       }
 
       // The API returns a GeoJSON FeatureCollection
-      if (response.data.type === 'FeatureCollection' && Array.isArray(response.data.features)) {
-        console.log(`Fetched ${response.data.features.length} features from shapefile submissions`);
+      if (
+        response.data.type === "FeatureCollection" &&
+        Array.isArray(response.data.features)
+      ) {
+        console.log(
+          `Fetched ${response.data.features.length} features from shapefile submissions`
+        );
         return response.data;
       }
 
       // If for some reason it's not in the expected format, log an error
       console.error("Unexpected response format:", response.data);
       return {
-        type: 'FeatureCollection',
-        features: []
+        type: "FeatureCollection",
+        features: [],
       };
     } catch (error) {
       console.error("Error fetching shapefile submissions:", error);
       // Return empty feature collection if there's an error
       return {
-        type: 'FeatureCollection',
-        features: []
+        type: "FeatureCollection",
+        features: [],
       };
     }
   };
@@ -608,66 +619,75 @@ const DrawingTools = () => {
             : { lat: 0, lng: 0 };
 
           // Create popup content with the exact format requested
-          const popupContent = `<div class="popup-content">
-            <p><strong>Shape Leng:</strong> ${
+          const popupContent = `<div class="popup-content m-2">
+            <h3 class="text-center text-xl font-bold text-[#213555]">${
+              feature.properties.Type ||
+              feature.properties.type ||
+              feature.properties.TYPE ||
+              "N/A"
+            }</h3>
+            <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black"> ${
               perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"
-            }</p>
-            <p><strong>Shape Area:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black"> ${
               area ? parseFloat(area).toFixed(7) : "N/A"
-            }</p>
-            <p><strong>Sitio:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black"> ${
               feature.properties.Sitio ||
               feature.properties.sitio ||
               feature.properties.SITIO ||
               "N/A"
-            }</p>
-            <p><strong>Barangay:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black"> ${
               feature.properties.Barangay ||
               feature.properties.barangay ||
               feature.properties.BARANGAY ||
               "N/A"
-            }</p>
-            <p><strong>Municipali:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black"> ${
               feature.properties.Municipali ||
               feature.properties.municipal ||
               feature.properties.MUNICIPALI ||
               feature.properties.MUNICIPALITY ||
               "N/A"
-            }</p>
-            <p><strong>AssessedBy:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">AssessedBy:</strong> <span class="font-medium text-black"> ${
               feature.properties.AssessedBy ||
               feature.properties.assessed_by ||
               feature.properties.ASSESSEDBY ||
               "N/A"
-            }</p>
-            <p><strong>Index Code:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black"> ${
               feature.properties.Index_Code ||
               feature.properties.index_code ||
               feature.properties.INDEX_CODE ||
               "N/A"
-            }</p>
-            <p><strong>Proponent:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black"> ${
               feature.properties.Proponent ||
               feature.properties.proponent ||
               feature.properties.PROPONENT ||
               "N/A"
-            }</p>
-            <p><strong>Prov:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Prov:</strong> <span class="font-medium text-black"> ${
               feature.properties.Prov ||
               feature.properties.province ||
               feature.properties.PROV ||
               feature.properties.PROVINCE ||
               "N/A"
-            }</p>
-            <p><strong>Type:</strong> ${
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black"> ${
               feature.properties.Type ||
               feature.properties.type ||
               feature.properties.TYPE ||
               "N/A"
-            }</p>
-            <p><strong>Lat:</strong> ${center.lat.toFixed(11)}</p>
-            <p><strong>Long:</strong> ${center.lng.toFixed(9)}</p>
-            <p style="margin-top: 10px; text-align: center;"><a href="#" id="add-info-button" style="color: #213555; text-decoration: underline; cursor: pointer; font-weight: bold;">Add Information</a></p>
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black"> ${center.lat.toFixed(
+              6
+            )}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black"> ${center.lng.toFixed(
+              6
+            )}</span></p>
           </div>`;
 
           layer.bindPopup(popupContent);
@@ -1395,7 +1415,7 @@ const DrawingTools = () => {
           saved: false,
         },
       ]);
-      
+
       // Set unsaved changes flag to true
       setHasUnsavedChanges(true);
 
@@ -1566,17 +1586,21 @@ const DrawingTools = () => {
 
   /**
    * Process GeoServer data to ensure proper formatting
-   * 
+   *
    * @param {Object} data - The GeoJSON data
    * @returns {Object} Processed GeoJSON data
    */
   const processGeoServerData = (data) => {
     // Ensure the data has the correct structure
-    if (!data.type || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
-      console.warn('Invalid GeoJSON data format:', data);
+    if (
+      !data.type ||
+      data.type !== "FeatureCollection" ||
+      !Array.isArray(data.features)
+    ) {
+      console.warn("Invalid GeoJSON data format:", data);
       return {
-        type: 'FeatureCollection',
-        features: []
+        type: "FeatureCollection",
+        features: [],
       };
     }
 
@@ -1593,24 +1617,28 @@ const DrawingTools = () => {
     try {
       // Fetch polygons from database
       const geoJsonData = await fetchPolygonsFromDatabase();
-      
+
       // Clear existing GeoServer layers
       if (geoServerLayersRef.current) {
         map.removeLayer(geoServerLayersRef.current);
       }
-      
+
       // Add the GeoJSON data to the map if there are features
       if (geoJsonData.features && geoJsonData.features.length > 0) {
         const geoJsonLayer = addGeoJSONToMap(geoJsonData);
-        
+
         // Store the layer for later reference
         geoServerLayersRef.current = geoJsonLayer;
-        
+
         // Fit map to bounds
         map.fitBounds(geoJsonLayer.getBounds());
-        setStatusMessage(`Loaded ${geoJsonData.features.length} features from shapefile submissions`);
+        setStatusMessage(
+          `Loaded ${geoJsonData.features.length} features from shapefile submissions`
+        );
       } else {
-        setStatusMessage("No features found. Try submitting shapefiles first using the 'Submit Shapefile' button.");
+        setStatusMessage(
+          "No features found. Try submitting shapefiles first using the 'Submit Shapefile' button."
+        );
       }
     } catch (error) {
       console.error("Error loading data:", error);
