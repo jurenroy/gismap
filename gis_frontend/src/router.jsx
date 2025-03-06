@@ -187,9 +187,9 @@ const router = createBrowserRouter([
   {
     path: "/staff/homepage",
     element: 
-      <StaffProtectedRoute>
+      <AdminProtectedRoute>
         <AdminHomePage />
-    </StaffProtectedRoute>
+    </AdminProtectedRoute>
   },
 
   // {

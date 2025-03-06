@@ -217,24 +217,38 @@ const PolygonSubmitButton = () => {
   };
 
   return (
-    <div className="absolute top-20 left-5 z-[1000]">
+    <div className="absolute bottom-[130px] left-5 z-[1000]">
+      <div className="mb-3 absolute bottom-[-20px] left-40 z-[1000]">
+        {error && (
+          <div className="mt-2 bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded w-64">
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="mt-2 bg-green-100 border border-green-400 text-green-700 px-3 py-2 rounded w-64">
+            Shapefile submitted successfully!
+          </div>
+        )}
+      </div>
+
       <button
         onClick={handleSubmit}
         disabled={isSubmitting}
-        className="bg-[#213555] text-white px-4 py-2 rounded-lg shadow-md hover:bg-[#4F709C] transition-colors flex items-center gap-2 disabled:bg-gray-400"
+        className="flex items-center gap-2 bg-white text-[#213555] px-4 py-2 rounded-lg shadow-md cursor-pointer hover:bg-gray-50 transition-colors"
       >
         {isSubmitting ? (
           <>
-            <FaSpinner className="animate-spin" /> Submitting...
+            <FaSpinner className="animate-spin text-lg" /> Submitting...
           </>
         ) : (
           <>
-            <FaUpload /> Submit Drawing
+            <FaUpload className="text-lg" /> Submit Drawing
           </>
         )}
       </button>
       
-      {error && (
+      {/* {error && (
         <div className="mt-2 bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded w-64">
           {error}
         </div>
@@ -244,7 +258,7 @@ const PolygonSubmitButton = () => {
         <div className="mt-2 bg-green-100 border border-green-400 text-green-700 px-3 py-2 rounded w-64">
           Shapefile submitted successfully!
         </div>
-      )}
+      )} */}
     </div>
   );
 };
