@@ -23,7 +23,7 @@ import CustomLayerControl from "../../components/CustomLayerControl";
 import GeoUploadButton from "../../components/GeoUploadButton";
 import DrawingTools from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
-import ShapefileSubmitButton from "../../components/ShapefileSubmitButton";
+import PolygonSubmitButton from "../../components/PolygonSubmitButton";
 import { DrawingProvider } from "../../context/DrawingContext";
 import {
   MapContainer
@@ -69,7 +69,7 @@ const UserHomePage = () => {
           <MapSearch />
           <HamburgerMenu />
           <CustomLayerControl />
-          <ShapefileSubmitButton />
+          <PolygonSubmitButton />
           <GeoUploadButton />
           <DrawingTools />
           <LayersControl />

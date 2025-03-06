@@ -257,21 +257,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 class PolygonsSerializer(serializers.ModelSerializer):
     class Meta:
         model = Polygons
-        fields = (
-            "fid", 
-            "geometry", 
-            "shape_length", 
-            "shape_area", 
-            "sitio", 
-            "barangay", 
-            "municipal", 
-            "assessed_by", 
-            "index_code", 
-            "proponent", 
-            "province", 
-            "month", 
-            "year"
-        )
+        fields = '__all__'
 
     def to_representation(self, instance):
         """Convert model instance to GeoJSON feature format"""

@@ -171,6 +171,12 @@ const DrawingTools = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
+  const [sessionId, setSessionId] = useState(() => {
+    // Check if session_id exists in localStorage; if not, generate a new one
+    const storedSession = localStorage.getItem("session_id");
+    return storedSession ? storedSession : uuidv4();
+  });
+
   // State for polygon form popup
   const [showPolygonForm, setShowPolygonForm] = useState(false);
   const [currentPolygon, setCurrentPolygon] = useState(null);
@@ -876,7 +882,7 @@ const DrawingTools = () => {
   };
 
   /**
-   * Function to clear specific drawing types
+   * Clear specific drawing types
    *
    * Removes layers of the specified type from the map and updates state
    *
@@ -1320,10 +1326,20 @@ const DrawingTools = () => {
       layer.feature.properties.coordinates = `[${latlng.lat.toFixed(
         6
       )}, ${latlng.lng.toFixed(6)}]`;
+      
+      // Store the actual coordinates for GeoJSON conversion
+      layer.feature.properties.lat = latlng.lat;
+      layer.feature.properties.long = latlng.lng;
 
       // Ensure marker is properly added to the map
       if (!map.hasLayer(layer)) {
         map.addLayer(layer);
+      }
+      
+      // Explicitly add the marker to the drawnItems layer group
+      if (drawnItemsRef.current && !drawnItemsRef.current.hasLayer(layer)) {
+        drawnItemsRef.current.addLayer(layer);
+        console.log("Marker explicitly added to drawnItems layer group");
       }
 
       // Add to drawnItemsData for tracking
@@ -1821,6 +1837,16 @@ const DrawingTools = () => {
    *
    * @param {L.Layer} layer - Leaflet layer
    * @returns {string} HTML popup content
+   */
+
+
+
+  /**
+   * Create popup content for a layer
+   *
+   * @param {L.Layer} layer - Leaflet layer
+   * @returns {string} HTML popup content
+   * mao ni ang sa drawings
    */
   const createPopupContent = (layer) => {
     // Get feature properties
