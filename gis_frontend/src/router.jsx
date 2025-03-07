@@ -91,7 +91,7 @@ const router = createBrowserRouter([
 
   {
     path: "/activation-pending",
-    element: <ActivationPending />
+    element: <ActivationPending />,
   },
 
   {
@@ -101,7 +101,7 @@ const router = createBrowserRouter([
 
   {
     path: "/reset-password/confirm",
-    element: <ResetPasswordConfirm />
+    element: <ResetPasswordConfirm />,
   },
 
   {
@@ -111,12 +111,12 @@ const router = createBrowserRouter([
 
   {
     path: "/user/edit-profile",
-    element: <EditProfile />
+    element: <EditProfile />,
   },
 
   {
     path: "/logout",
-    element: <Logout />
+    element: <Logout />,
   },
 
   // ADMIN ROUTINGS
@@ -150,7 +150,7 @@ const router = createBrowserRouter([
 
   // {
   //   path: "/admin/shapefile-downloads",
-  //   element: 
+  //   element:
   //     <AdminProtectedRoute>
   //       <ShapefileDownloadsPage />
   //   </AdminProtectedRoute>
@@ -158,15 +158,16 @@ const router = createBrowserRouter([
 
   {
     path: "/staff/homepage",
-    element: 
+    element: (
       <AdminProtectedRoute>
         <AdminHomePage />
-    </AdminProtectedRoute>
+      </AdminProtectedRoute>
+    ),
   },
 
   // {
   //   path: "/staff/shapefile-downloads",
-  //   element: 
+  //   element:
   //     <StaffProtectedRoute>
   //       <ShapefileDownloadsPage />
   //   </StaffProtectedRoute>
@@ -174,7 +175,7 @@ const router = createBrowserRouter([
 
   {
     path: "/staff/register",
-    element: <AdminRegister />
+    element: <AdminRegister />,
   },
 
   {
