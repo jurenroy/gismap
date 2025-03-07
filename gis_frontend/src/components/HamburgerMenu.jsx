@@ -67,7 +67,7 @@ const HamburgerMenu = () => {
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem("userData");
-    navigate("/user/login");
+    navigate("/");
   };
 
   const handleToolClick = (toolId) => {
