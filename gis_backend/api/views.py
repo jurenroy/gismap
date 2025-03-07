@@ -645,8 +645,17 @@ class SavePolygonView(APIView):
                     latitude, longitude = centroid.y, centroid.x  # Extract centroid coordinates
 
                 elif geom.geom_type == "LineString" or geom.geom_type == "MultiLineString":
-                    first_point = geom[0]  # First coordinate of the line
-                    latitude, longitude = first_point.y, first_point.x  
+                    # Fix: Access the first point correctly for LineString
+                    # LineString coordinates are accessed differently than polygon coordinates
+                    if geom.geom_type == "LineString":
+                        # For LineString, get the first coordinate
+                        first_point = geom.coords[0]
+                    else:
+                        # For MultiLineString, get the first coordinate of the first line
+                        first_point = geom[0].coords[0]
+                    
+                    # Extract coordinates from the point tuple (x, y)
+                    longitude, latitude = first_point[0], first_point[1]
 
                 else:
                     return Response({"error": "Invalid geometry type"}, status=status.HTTP_400_BAD_REQUEST)
@@ -663,11 +672,24 @@ class SavePolygonView(APIView):
             shape_area = request.data.get("shape_area", 0)
             shape_length = request.data.get("shape_length", 0)
 
+            # Convert shape_length from meters to kilometers for LineString geometries
+            if (geometry_type == "LineString" or geometry_type == "MultiLineString") and shape_length:
+                # Convert from meters to kilometers
+                shape_length = float(shape_length) / 1000.0
+                print(f"Converting LineString length to km: {shape_length} km")
+
             # Default values for month and year
             month = request.data.get("month", datetime.datetime.now().month)
             year = request.data.get("year", datetime.datetime.now().year)
             
-            index_code = f"IDX-{datetime.datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8]}"
+            # Get index_code and assessed_by directly from request
+            # For index_code, use 'DEFAULT_CODE' if not provided or empty
+            index_code = request.data.get("index_code")
+            if index_code == "" or index_code is None:
+                index_code = 'DEFAULT_CODE'
+                
+            # For assessed_by, use empty string if not provided
+            assessed_by = request.data.get("assessed_by", "")
 
             polygon = Polygons.objects.create(
                 session_id=session_id,
@@ -683,7 +705,7 @@ class SavePolygonView(APIView):
                 year=year,
                 type=polygon_type,
                 index_code=index_code,
-                assessed_by="Web User",
+                assessed_by=assessed_by,
                 geometry_type=geometry_type,
                 latitude=latitude,  # Now saved for ALL geometries
                 longitude=longitude  # Now saved for ALL geometries

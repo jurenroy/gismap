@@ -91,7 +91,7 @@ const router = createBrowserRouter([
 
   {
     path: "/activation-pending",
-    element: <ActivationPending />,
+    element: <ActivationPending />
   },
 
   {
@@ -101,7 +101,7 @@ const router = createBrowserRouter([
 
   {
     path: "/reset-password/confirm",
-    element: <ResetPasswordConfirm />,
+    element: <ResetPasswordConfirm />
   },
 
   {
@@ -111,16 +111,12 @@ const router = createBrowserRouter([
 
   {
     path: "/user/edit-profile",
-    element: <EditProfile />,
+    element: <EditProfile />
   },
 
   {
     path: "/logout",
-    element: (
-      <ProtectedRoute>
-        <Logout />
-      </ProtectedRoute>
-    ),
+    element: <Logout />
   },
 
   // ADMIN ROUTINGS
