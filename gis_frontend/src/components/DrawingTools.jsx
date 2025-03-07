@@ -1692,21 +1692,21 @@ const DrawingTools = () => {
       setTimeout(() => setStatusMessage(""), 5000);
       return;
     }
-
+  
     setStatusMessage("Saving all items to database...");
-
+  
     let successCount = 0;
     let errorCount = 0;
-
+  
     for (const item of drawnItemsData) {
       if (item.type === "polygon" || item.type === "rectangle") {
         try {
           // Skip if already saved
           if (item.saved) continue;
-
+  
           // Get polygon coordinates
           const latlngs = item.layer.getLatLngs()[0];
-
+  
           // Convert to WKT format
           let wkt = "POLYGON((";
           latlngs.forEach((latlng, index) => {
@@ -1715,17 +1715,19 @@ const DrawingTools = () => {
               wkt += ",";
             }
           });
-
+  
           // Close the polygon by repeating the first point
           if (latlngs.length > 0) {
             wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
           }
-
           wkt += "))";
-
+  
+          // Extract geometry type from WKT
+          const geometryType = wkt.split("(")[0].trim(); // Extracts 'POLYGON', 'LINESTRING', etc.
+  
           // Get current date for month and year
           const now = new Date();
-
+  
           // Use form data if available, otherwise use defaults
           const formData = item.data.formData || {
             sitio: "Unknown",
@@ -1733,20 +1735,27 @@ const DrawingTools = () => {
             municipal: "Unknown",
             province: "Unknown",
             proponent: "Unknown",
-            type: "User Submitted",
+            type: "CRT", // Default type (Can be CRT, SLF, GIR)
             assessed_by: "",
             index_code: "",
           };
-
+  
+          // Validate user input type (Ensures only 'CRT', 'SLF', 'GIR' are used)
+          const allowedTypes = ["CRT", "SLF", "GIR"];
+          if (!allowedTypes.includes(formData.type)) {
+            throw new Error(`Invalid type: ${formData.type}. Allowed types are: ${allowedTypes.join(", ")}`);
+          }
+  
           // Prepare data for backend
           const polygonData = {
             geom: wkt,
+            geometry_type: geometryType, // Store the extracted geometry type
             sitio: formData.sitio,
             barangay: formData.barangay,
             municipal: formData.municipal,
             province: formData.province,
             proponent: formData.proponent,
-            type: formData.type,
+            type: formData.type, // User-defined type (CRT, SLF, GIR)
             shape_area: item.data.area,
             shape_perimeter: item.data.perimeter,
             month: now.getMonth() + 1, // JavaScript months are 0-indexed
@@ -1754,15 +1763,13 @@ const DrawingTools = () => {
             assessed_by: formData.assessed_by,
             index_code: formData.index_code,
           };
-
+  
           console.log("Saving polygon data:", polygonData);
-
+  
           // Send data to backend
           setStatusMessage("Saving polygon to database...");
           const response = await fetch(
-            `${
-              import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-            }/api/save-polygon/`,
+            `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/save-polygon/`,
             {
               method: "POST",
               headers: {
@@ -1771,71 +1778,52 @@ const DrawingTools = () => {
               body: JSON.stringify(polygonData),
             }
           );
-
+  
           if (!response.ok) {
             const errorText = await response.text();
             console.error("Error response:", errorText);
             throw new Error(`Failed to save polygon: ${response.statusText}`);
           }
-
+  
           const result = await response.json();
           console.log("Polygon saved successfully:", result);
-
+  
           // Mark as saved
           item.saved = true;
-
+  
           // Update popup with success message
           item.layer.bindPopup(`<div>
             <h4>Saved Successfully</h4>
             <p>Shape Leng: ${item.data.perimeter}</p>
             <p>Shape Area: ${item.data.area}</p>
             <p>Barangay: ${formData.barangay}</p>
-            <p>Municipali: ${formData.municipal}</p>
-            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
+            <p>Municipal: ${formData.municipal}</p>
+            <p>Assessed By: ${formData.assessed_by || "N/A"}</p>
             <p>Index Code: ${formData.index_code || "N/A"}</p>
             <p>Proponent: ${formData.proponent || "N/A"}</p>
-            <p>Prov: ${formData.province}</p>
+            <p>Province: ${formData.province}</p>
             <p>Type: ${formData.type}</p>
+            <p>Geometry Type: ${geometryType}</p>
             <p>Month: ${
-              [
-                "JAN",
-                "FEB",
-                "MAR",
-                "APR",
-                "MAY",
-                "JUN",
-                "JUL",
-                "AUG",
-                "SEP",
-                "OCT",
-                "NOV",
-                "DEC",
-              ][now.getMonth()]
+              ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][now.getMonth()]
             }</p>
             <p>Year: ${now.getFullYear()}</p>
             <p>Lat: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lat.toFixed(11)
-                : "N/A"
+              item.layer.getCenter ? item.layer.getCenter().lat.toFixed(11) : "N/A"
             }</p>
             <p>Long: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lng.toFixed(9)
-                : "N/A"
+              item.layer.getCenter ? item.layer.getCenter().lng.toFixed(9) : "N/A"
             }</p>
             <p>Area: ${item.data.area}</p>
             <p>Perimeter: ${item.data.perimeter}</p>
-            <p>AssessedBy: ${formData.assessed_by || "N/A"}</p>
-            <p>Index Code: ${formData.index_code || "N/A"}</p>
-            <p>Proponent: ${formData.proponent || "N/A"}</p>
             <p>Sitio: ${formData.sitio || "N/A"}</p>
           </div>`);
-
+  
           successCount++;
         } catch (error) {
           console.error("Error saving polygon:", error);
           errorCount++;
-
+  
           // Update popup with error message
           item.layer.bindPopup(`<div>
             <h4>Error Saving Polygon</h4>
@@ -1844,7 +1832,7 @@ const DrawingTools = () => {
         }
       }
     }
-
+  
     // Update status message
     if (successCount > 0 && errorCount === 0) {
       setStatusMessage(`Successfully saved ${successCount} items to database`);
@@ -1855,7 +1843,7 @@ const DrawingTools = () => {
     } else {
       setStatusMessage("No items needed to be saved");
     }
-
+  
     // Clear status message after 5 seconds
     setTimeout(() => {
       setStatusMessage("");
@@ -1914,29 +1902,15 @@ const DrawingTools = () => {
               6
             )}</span></h3>
         </div>
-        <hr class="my-2 border-t border-[#213555]"> <!-- Horizontal line added here -->
+        <hr class="my-2 border-t border-[#213555]">
         <div class="text-justify text-center">
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
-              properties.sitio || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
-              properties.barangay || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
-              properties.municipal || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
-              properties.assessed_by || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
-              properties.index_code || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
-              properties.proponent || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
-              properties.province || "N/A"
-            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
         </div>
         <div class="text-center">
             <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
@@ -1944,39 +1918,9 @@ const DrawingTools = () => {
       </div>`;
     }
 
-    // For markers, only show coordinates and location name
-    if (layer instanceof L.Marker) {
-      const latlng = layer.getLatLng();
-      const locationName = properties.locationName || "Fetching location...";
-      return `
-      <div class="popup-content m-2">
-        <h2 class="mb-5 text-center text-lg font-bold text-[#213555]">${locationName}</h2>
-        <div class="flex justify-center mb-5">
-            <h3 class="text-m mr-4"><strong class="text-[#213555]">Latitude:</strong> <span class="font-medium text-black">${latlng.lat.toFixed(
-              6
-            )}</span></h3>
-            <h3 class="text-m"><strong class="text-[#213555]">Longitude:</strong> <span class="font-medium text-black">${latlng.lng.toFixed(
-              6
-            )}</span></h3>
-        </div>
-      </div>
-    `;
-    }
-
-    // For other shapes (polygons, circles, etc.)
     // Get area and perimeter with proper precision
-    let area =
-      properties.Shape_Area ||
-      properties.SHAPE_AREA ||
-      properties.shape_area ||
-      properties.Area ||
-      "N/A";
-    let perimeter =
-      properties.Shape_Leng ||
-      properties.SHAPE_LENG ||
-      properties.shape_leng ||
-      properties.Perimeter ||
-      "N/A";
+    let area = properties.Shape_Area || properties.shape_area || properties.Area || "N/A";
+    let perimeter = properties.Shape_Leng || properties.shape_leng || properties.Perimeter || "N/A";
 
     // Format area and perimeter
     if (area !== "N/A") {
@@ -1987,66 +1931,33 @@ const DrawingTools = () => {
       perimeter = parseFloat(perimeter).toFixed(8);
     }
 
-    // Get center coordinates - handle circles differently
-    let center;
+    // Get center coordinates
+    let center = layer.getBounds ? layer.getBounds().getCenter() : { lat: 0, lng: 0 };
 
-    if (layer instanceof L.Circle) {
-      // For circles, use getLatLng directly
-      center = layer.getLatLng();
-    } else if (layer.getBounds) {
-      // For polygons and rectangles
-      center = layer.getBounds().getCenter();
-    } else if (layer.getLatLng) {
-      // Fallback for any layer with getLatLng method
-      center = layer.getLatLng();
-    } else {
-      // Default if no method is available
-      center = { lat: 0, lng: 0 };
-    }
 
-    // Create popup content for other shapes
+    // Create popup content for polygons
     return `<div class="popup-content m-2">
-        <h3 class="text-center text-xl font-bold text-[#213555]">${
-          properties.type || "N/A"
-        }</h3>
         <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
         <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
-          properties.sitio || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
-          properties.barangay || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
-          properties.municipal || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
-          properties.assessed_by || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
-          properties.index_code || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
-          properties.proponent || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
-          properties.province || "N/A"
-        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
         ${
           center
-            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
-                6
-              )}</span></p>
-              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
-                6
-              )}</span></p>`
+            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
+              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>`
             : ""
         }
         <p class="mt-4 text-center">
             <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
         </p>
       </div>`;
-  };
+};
 
   /**
    * Add GeoJSON data to the map
