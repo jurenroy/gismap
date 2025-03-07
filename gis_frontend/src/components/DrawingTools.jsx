@@ -443,7 +443,9 @@ const DrawingTools = () => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Error response:", errorText);
-        throw new Error(`Failed to save polygon: ${response.statusText}`);
+        throw new Error(
+          `Failed to save polygon: ${response.status} ${response.statusText}`
+        );
       }
 
       const result = await response.json();
@@ -785,6 +787,10 @@ const DrawingTools = () => {
         // Save popup content if available
         if (layer.getPopup()) {
           const popupContent = layer.getPopup().getContent();
+          geoJson.properties.popupContent = popupContent;
+        } else {
+          // Create a new popup with the standard format
+          const popupContent = createPopupContent(layer);
           geoJson.properties.popupContent = popupContent;
         }
 
@@ -1422,15 +1428,24 @@ const DrawingTools = () => {
       // Store the radius explicitly to ensure it's preserved
       layer.feature.properties._isCircle = true;
       layer.feature.properties._radius = radius;
+      
+      // Store data for saving to backend
+      const data = {
+        area: circleMetrics.area,
+        perimeter: circleMetrics.perimeter,
+        radius: radius,
+        center: center,
+      };
 
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
         {
           id: uniqueId,
-          type: type,
+          type: "circle", // Explicitly set as "circle" to ensure correct handling
           layer: layer,
           saved: false,
+          data: data,
         },
       ]);
 
@@ -1699,11 +1714,11 @@ const DrawingTools = () => {
     let errorCount = 0;
 
     for (const item of drawnItemsData) {
-      if (item.type === "polygon" || item.type === "rectangle") {
-        try {
-          // Skip if already saved
-          if (item.saved) continue;
+      // Skip if already saved
+      if (item.saved) continue;
 
+      try {
+        if (item.type === "polygon" || item.type === "rectangle") {
           // Get polygon coordinates
           const latlngs = item.layer.getLatLngs()[0];
 
@@ -1729,7 +1744,7 @@ const DrawingTools = () => {
           const now = new Date();
 
           // Use form data if available, otherwise use defaults
-          const formData = item.data.formData || {
+          const formData = item.data?.formData || {
             sitio: "Unknown",
             barangay: "Unknown",
             municipal: "Unknown",
@@ -1760,8 +1775,8 @@ const DrawingTools = () => {
             province: formData.province,
             proponent: formData.proponent,
             type: formData.type, // User-defined type (CRT, SLF, GIR)
-            shape_area: item.data.area,
-            shape_perimeter: item.data.perimeter,
+            shape_area: item.data?.area || 0,
+            shape_length: item.data?.perimeter || 0,
             month: now.getMonth() + 1, // JavaScript months are 0-indexed
             year: now.getFullYear(),
             assessed_by: formData.assessed_by,
@@ -1772,87 +1787,501 @@ const DrawingTools = () => {
 
           // Send data to backend
           setStatusMessage("Saving polygon to database...");
-          const response = await fetch(
-            `${
-              import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-            }/api/save-polygon/`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(polygonData),
+          try {
+            const response = await fetch(
+              `${
+                import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+              }/api/save-polygon/`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(polygonData),
+              }
+            );
+
+            // Store the response text before checking if it's ok
+            let responseText;
+            try {
+              responseText = await response.text();
+              console.log("Polygon save response:", responseText);
+            } catch (error) {
+              console.error("Error reading response:", error);
+              responseText = "Could not read response";
             }
-          );
 
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error("Error response:", errorText);
-            throw new Error(`Failed to save polygon: ${response.statusText}`);
+            if (!response.ok) {
+              console.error("Error saving polygon:", responseText);
+              throw new Error(`Failed to save polygon: ${response.status} ${response.statusText}`);
+            }
+
+            // Parse the response if it's valid JSON
+            let result;
+            try {
+              result = JSON.parse(responseText);
+            } catch (error) {
+              console.error("Error parsing response as JSON:", error);
+              result = { message: "Polygon saved but couldn't parse response" };
+            }
+
+            console.log("Polygon saved successfully:", result);
+            setStatusMessage("Polygon saved successfully");
+
+            // Clear status message after 5 seconds
+            setTimeout(() => {
+              setStatusMessage("");
+            }, 5000);
+
+            // Mark as saved
+            item.saved = true;
+
+            // Update popup with success message
+            item.layer.bindPopup(`<div>
+              <h4>Saved Successfully</h4>
+              <p>Shape Leng: ${item.data?.perimeter || "N/A"}</p>
+              <p>Shape Area: ${item.data?.area || "N/A"}</p>
+              <p>Barangay: ${formData.barangay}</p>
+              <p>Municipal: ${formData.municipal}</p>
+              <p>Assessed by: ${formData.assessed_by || "N/A"}</p>
+              <p>Index Code: ${formData.index_code || "N/A"}</p>
+              <p>Proponent: ${formData.proponent || "N/A"}</p>
+              <p>Province: ${formData.province}</p>
+              <p>Type: ${formData.type}</p>
+              <p>Geometry Type: ${geometryType}</p>
+              <p>Month: ${
+                [
+                  "JAN",
+                  "FEB",
+                  "MAR",
+                  "APR",
+                  "MAY",
+                  "JUN",
+                  "JUL",
+                  "AUG",
+                  "SEP",
+                  "OCT",
+                  "NOV",
+                  "DEC",
+                ][now.getMonth()]
+              }</p>
+              <p>Year: ${now.getFullYear()}</p>
+              <p>Lat: ${
+                item.layer.getCenter
+                  ? item.layer.getCenter().lat.toFixed(11)
+                  : "N/A"
+              }</p>
+              <p>Long: ${
+                item.layer.getCenter
+                  ? item.layer.getCenter().lng.toFixed(9)
+                  : "N/A"
+              }</p>
+              <p>Area: ${item.data?.area || "N/A"}</p>
+              <p>Perimeter: ${item.data?.perimeter || "N/A"}</p>
+              <p>Sitio: ${formData.sitio || "N/A"}</p>
+            </div>`);
+
+            successCount++;
+          } catch (error) {
+            console.error(`Error saving ${item.type}:`, error);
+            errorCount++;
+
+            // Update popup with error message
+            item.layer.bindPopup(`<div>
+              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <p>${error.message || "Unknown error"}</p>
+            </div>`);
           }
+        } else if (item.type === "circle") {
+          // Handle circle saving
+          const center = item.layer.getLatLng();
+          const radius = item.layer.getRadius();
+          
+          // Convert circle to polygon WKT
+          // Create a polygon that approximates the circle
+          const points = 32; // Number of points to use for the circle approximation
+          let wkt = "POLYGON((";
+          
+          for (let i = 0; i <= points; i++) {
+            const angle = (i / points) * 2 * Math.PI;
+            const lng = center.lng + (radius * Math.cos(angle) / 111320 * Math.cos(center.lat * Math.PI / 180));
+            const lat = center.lat + (radius * Math.sin(angle) / 110574);
+            wkt += `${lng} ${lat}`;
+            if (i < points) {
+              wkt += ",";
+            }
+          }
+          
+          wkt += "))";
+          
+          // Get circle metrics
+          const circleMetrics = calculateCircleMetrics(item.layer);
+          
+          // Get current date for month and year
+          const now = new Date();
+          
+          // Use form data if available, otherwise use defaults
+          const formData = item.data?.formData || {
+            sitio: "Unknown",
+            barangay: "Unknown",
+            municipal: "Unknown",
+            province: "Unknown",
+            proponent: "Unknown",
+            type: "CRT", // Default type
+            assessed_by: "",
+            index_code: "",
+          };
+          
+          // Prepare data for backend
+          const circleData = {
+            geom: wkt,
+            geometry_type: "Circle", // Explicitly set as Circle
+            latitude: center.lat,
+            longitude: center.lng,
+            sitio: formData.sitio,
+            barangay: formData.barangay,
+            municipal: formData.municipal,
+            province: formData.province,
+            proponent: formData.proponent,
+            type: formData.type,
+            shape_area: circleMetrics.area,
+            shape_length: circleMetrics.perimeter,
+            month: now.getMonth() + 1,
+            year: now.getFullYear(),
+            assessed_by: formData.assessed_by,
+            index_code: formData.index_code,
+            name: `Circle_${center.lat.toFixed(6)}_${center.lng.toFixed(6)}`,
+          };
+          
+          console.log("Saving circle data:", circleData);
+          console.log("Circle geometry_type:", circleData.geometry_type);
+          
+          // Send data to backend
+          setStatusMessage("Saving circle to database...");
+          try {
+            const response = await fetch(
+              `${
+                import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+              }/api/save-polygon/`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(circleData),
+              }
+            );
 
-          const result = await response.json();
-          console.log("Polygon saved successfully:", result);
+            // Store the response text before checking if it's ok
+            let responseText;
+            try {
+              responseText = await response.text();
+              console.log("Circle save response:", responseText);
+            } catch (error) {
+              console.error("Error reading response:", error);
+              responseText = "Could not read response";
+            }
 
-          // Mark as saved
-          item.saved = true;
+            if (!response.ok) {
+              console.error("Error saving circle:", responseText);
+              throw new Error(`Failed to save circle: ${response.status} ${response.statusText}`);
+            }
 
-          // Update popup with success message
-          item.layer.bindPopup(`<div>
-            <h4>Saved Successfully</h4>
-            <p>Shape Leng: ${item.data.perimeter}</p>
-            <p>Shape Area: ${item.data.area}</p>
-            <p>Barangay: ${formData.barangay}</p>
-            <p>Municipal: ${formData.municipal}</p>
-            <p>Assessed by: ${formData.assessed_by || "N/A"}</p>
-            <p>Index Code: ${formData.index_code || "N/A"}</p>
-            <p>Proponent: ${formData.proponent || "N/A"}</p>
-            <p>Province: ${formData.province}</p>
-            <p>Type: ${formData.type}</p>
-            <p>Geometry Type: ${geometryType}</p>
-            <p>Month: ${
-              [
-                "JAN",
-                "FEB",
-                "MAR",
-                "APR",
-                "MAY",
-                "JUN",
-                "JUL",
-                "AUG",
-                "SEP",
-                "OCT",
-                "NOV",
-                "DEC",
-              ][now.getMonth()]
-            }</p>
-            <p>Year: ${now.getFullYear()}</p>
-            <p>Lat: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lat.toFixed(11)
-                : "N/A"
-            }</p>
-            <p>Long: ${
-              item.layer.getCenter
-                ? item.layer.getCenter().lng.toFixed(9)
-                : "N/A"
-            }</p>
-            <p>Area: ${item.data.area}</p>
-            <p>Perimeter: ${item.data.perimeter}</p>
-            <p>Sitio: ${formData.sitio || "N/A"}</p>
-          </div>`);
+            // Parse the response if it's valid JSON
+            let result;
+            try {
+              result = JSON.parse(responseText);
+            } catch (error) {
+              console.error("Error parsing response as JSON:", error);
+              result = { message: "Circle saved but couldn't parse response" };
+            }
 
-          successCount++;
-        } catch (error) {
-          console.error("Error saving polygon:", error);
-          errorCount++;
+            console.log("Circle saved successfully:", result);
+            setStatusMessage("Circle saved successfully");
 
-          // Update popup with error message
-          item.layer.bindPopup(`<div>
-            <h4>Error Saving Polygon</h4>
-            <p>${error.message || "Unknown error"}</p>
-          </div>`);
+            // Clear status message after 5 seconds
+            setTimeout(() => {
+              setStatusMessage("");
+            }, 5000);
+
+            // Mark as saved
+            item.saved = true;
+
+            // Update popup with success message
+            item.layer.bindPopup(`<div>
+              <h4>Circle Saved Successfully</h4>
+              <p>Radius: ${(radius).toFixed(2)} m</p>
+              <p>Shape Leng: ${circleMetrics.perimeter}</p>
+              <p>Shape Area: ${circleMetrics.area}</p>
+              <p>Barangay: ${formData.barangay}</p>
+              <p>Municipal: ${formData.municipal}</p>
+              <p>Assessed by: ${formData.assessed_by || "N/A"}</p>
+              <p>Index Code: ${formData.index_code || "N/A"}</p>
+              <p>Proponent: ${formData.proponent || "N/A"}</p>
+              <p>Province: ${formData.province}</p>
+              <p>Type: ${formData.type}</p>
+              <p>Geometry Type: Circle</p>
+              <p>Month: ${
+                [
+                  "JAN",
+                  "FEB",
+                  "MAR",
+                  "APR",
+                  "MAY",
+                  "JUN",
+                  "JUL",
+                  "AUG",
+                  "SEP",
+                  "OCT",
+                  "NOV",
+                  "DEC",
+                ][now.getMonth()]
+              }</p>
+              <p>Year: ${now.getFullYear()}</p>
+              <p>Center Lat: ${center.lat.toFixed(6)}</p>
+              <p>Center Long: ${center.lng.toFixed(6)}</p>
+            </div>`);
+
+            successCount++;
+          } catch (error) {
+            console.error(`Error saving ${item.type}:`, error);
+            errorCount++;
+
+            // Update popup with error message
+            item.layer.bindPopup(`<div>
+              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <p>${error.message || "Unknown error"}</p>
+            </div>`);
+          }
+        } else if (item.type === "marker") {
+          // Handle marker saving
+          const latlng = item.layer.getLatLng();
+          
+          // Get current date for month and year
+          const now = new Date();
+
+          // Get location name if available
+          const locationName = item.layer.feature?.properties?.locationName || "Unknown Location";
+          
+          // Prepare data for backend
+          const markerData = {
+            geometry_type: "Marker", // Explicitly set as Marker
+            latitude: latlng.lat,
+            longitude: latlng.lng,
+            name: `Marker_${latlng.lat.toFixed(6)}_${latlng.lng.toFixed(6)}`,
+            month: now.getMonth() + 1,
+            year: now.getFullYear(),
+            type: "User Marker",
+          };
+          
+          console.log("Saving marker data:", markerData);
+          console.log("Marker geometry_type:", markerData.geometry_type);
+          
+          // Send data to backend
+          setStatusMessage("Saving marker to database...");
+          try {
+            const response = await fetch(
+              `${
+                import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+              }/api/save-polygon/`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(markerData),
+              }
+            );
+
+            // Store the response text before checking if it's ok
+            let responseText;
+            try {
+              responseText = await response.text();
+              console.log("Marker save response:", responseText);
+            } catch (error) {
+              console.error("Error reading response:", error);
+              responseText = "Could not read response";
+            }
+
+            if (!response.ok) {
+              console.error("Error saving marker:", responseText);
+              throw new Error(`Failed to save marker: ${response.status} ${response.statusText}`);
+            }
+
+            // Parse the response if it's valid JSON
+            let result;
+            try {
+              result = JSON.parse(responseText);
+            } catch (error) {
+              console.error("Error parsing response as JSON:", error);
+              result = { message: "Marker saved but couldn't parse response" };
+            }
+
+            console.log("Marker saved successfully:", result);
+            setStatusMessage("Marker saved successfully");
+
+            // Clear status message after 5 seconds
+            setTimeout(() => {
+              setStatusMessage("");
+            }, 5000);
+
+            // Mark as saved
+            item.saved = true;
+
+            // Update popup with success message
+            item.layer.bindPopup(`<div>
+              <h4>Marker Saved Successfully</h4>
+              <p>Location: ${locationName}</p>
+              <p>Lat: ${latlng.lat.toFixed(6)}</p>
+              <p>Long: ${latlng.lng.toFixed(6)}</p>
+              <p>Saved to database with ID: ${result.id}</p>
+            </div>`);
+
+            successCount++;
+          } catch (error) {
+            console.error(`Error saving ${item.type}:`, error);
+            errorCount++;
+
+            // Update popup with error message
+            item.layer.bindPopup(`<div>
+              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <p>${error.message || "Unknown error"}</p>
+            </div>`);
+          }
+        } else if (item.type === "polyline") {
+          // Handle polyline saving - similar to polygon but with different WKT format
+          const latlngs = item.layer.getLatLngs();
+          
+          // Convert to WKT format
+          let wkt = "LINESTRING(";
+          latlngs.forEach((latlng, index) => {
+            wkt += `${latlng.lng} ${latlng.lat}`;
+            if (index < latlngs.length - 1) {
+              wkt += ",";
+            }
+          });
+          wkt += ")";
+          
+          // Calculate length
+          const length = calculatePolylineLength(item.layer);
+          
+          // Get current date for month and year
+          const now = new Date();
+          
+          // Use form data if available, otherwise use defaults
+          const formData = item.data?.formData || {
+            sitio: "Unknown",
+            barangay: "Unknown",
+            municipal: "Unknown",
+            province: "Unknown",
+            proponent: "Unknown",
+            type: "CRT", // Default type
+            assessed_by: "",
+            index_code: "",
+          };
+          
+          // Prepare data for backend
+          const lineData = {
+            geom: wkt,
+            geometry_type: "LineString",
+            sitio: formData.sitio,
+            barangay: formData.barangay,
+            municipal: formData.municipal,
+            province: formData.province,
+            proponent: formData.proponent,
+            type: formData.type,
+            shape_length: length,
+            month: now.getMonth() + 1,
+            year: now.getFullYear(),
+            assessed_by: formData.assessed_by,
+            index_code: formData.index_code,
+          };
+          
+          console.log("Saving polyline data:", lineData);
+          console.log("Polyline geometry_type:", lineData.geometry_type);
+          
+          // Send data to backend
+          setStatusMessage("Saving polyline to database...");
+          try {
+            const response = await fetch(
+              `${
+                import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+              }/api/save-polygon/`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(lineData),
+              }
+            );
+
+            // Store the response text before checking if it's ok
+            let responseText;
+            try {
+              responseText = await response.text();
+              console.log("Polyline save response:", responseText);
+            } catch (error) {
+              console.error("Error reading response:", error);
+              responseText = "Could not read response";
+            }
+
+            if (!response.ok) {
+              console.error("Error saving polyline:", responseText);
+              throw new Error(`Failed to save polyline: ${response.status} ${response.statusText}`);
+            }
+
+            // Parse the response if it's valid JSON
+            let result;
+            try {
+              result = JSON.parse(responseText);
+            } catch (error) {
+              console.error("Error parsing response as JSON:", error);
+              result = { message: "Polyline saved but couldn't parse response" };
+            }
+
+            console.log("Polyline saved successfully:", result);
+            setStatusMessage("Polyline saved successfully");
+
+            // Clear status message after 5 seconds
+            setTimeout(() => {
+              setStatusMessage("");
+            }, 5000);
+
+            // Mark as saved
+            item.saved = true;
+
+            // Update popup with success message
+            item.layer.bindPopup(`<div>
+              <h4>Polyline Saved Successfully</h4>
+              <p>Length: ${length}</p>
+              <p>Barangay: ${formData.barangay}</p>
+              <p>Municipal: ${formData.municipal}</p>
+              <p>Province: ${formData.province}</p>
+              <p>Saved to database with ID: ${result.id}</p>
+            </div>`);
+
+            successCount++;
+          } catch (error) {
+            console.error(`Error saving ${item.type}:`, error);
+            errorCount++;
+
+            // Update popup with error message
+            item.layer.bindPopup(`<div>
+              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <p>${error.message || "Unknown error"}</p>
+            </div>`);
+          }
         }
+      } catch (error) {
+        console.error(`Error saving ${item.type}:`, error);
+        errorCount++;
+
+        // Update popup with error message
+        item.layer.bindPopup(`<div>
+          <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+          <p>${error.message || "Unknown error"}</p>
+        </div>`);
       }
     }
 
@@ -1925,25 +2354,25 @@ const DrawingTools = () => {
         </div>
         <hr class="my-2 border-t border-[#213555]"> <!-- Horizontal line added here -->
         <div class="text-justify text-center">
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black"> ${
               properties.sitio || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black"> ${
               properties.barangay || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black"> ${
               properties.municipal || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black"> ${
               properties.assessed_by || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black"> ${
               properties.index_code || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black"> ${
               properties.proponent || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
+            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black"> ${
               properties.province || "N/A"
             }</span></p>
             <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
@@ -2170,10 +2599,12 @@ const DrawingTools = () => {
 
       // Get center coordinates based on the shape type
       let center;
+
       if (
         currentPolygon instanceof L.Circle ||
         currentPolygon instanceof L.Marker
       ) {
+        // For circles, use getLatLng directly
         center = currentPolygon.getLatLng();
       } else if (currentPolygon instanceof L.Polyline) {
         // For polylines, use the center of bounds

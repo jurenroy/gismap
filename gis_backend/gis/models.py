@@ -76,6 +76,7 @@ class Polygons(models.Model):
     fid = models.AutoField(primary_key=True, unique=True)
     session_id = models.CharField(max_length=255, default=uuid.uuid4, db_index=True)
     geometry = models.GeometryField(srid=4326)
+    marker = models.PointField(srid=4326, null=True, blank=True)  
     shape_length = models.FloatField(null=True, blank=True)
     shape_area = models.FloatField(null=True, blank=True)
     sitio = models.CharField(max_length=255, blank=True, null=True)
@@ -91,9 +92,9 @@ class Polygons(models.Model):
     longitude = models.FloatField(null=True, blank=True)
     month = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
     year = models.IntegerField(validators=[MinValueValidator(1900), MaxValueValidator(datetime.datetime.now().year)])
-    
-    # Correct way to add created_at
-    created_at = models.DateTimeField(default=now)  # Automatically set when the record is created
+    name = models.CharField(max_length=255, default='Unnamed')  
+    location_name = models.TextField(blank=True, null=True)  
+    created_at = models.DateTimeField(default=now)  
 
     def __str__(self):
         return f"{self.geometry_type} - {self.municipal}, {self.province} ({self.index_code})"

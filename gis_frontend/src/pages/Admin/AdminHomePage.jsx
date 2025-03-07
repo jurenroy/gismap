@@ -147,6 +147,24 @@ const NavBar = () => {
   );
 };
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const AdminHomePage = () => {
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -292,12 +310,12 @@ const AdminHomePage = () => {
               </h2>
             </div>
             <div className="flex space-x-4">
-              <button
+              {/* <button
                 onClick={() => navigate("/admin/shapefile-downloads")}
                 className="bg-[#213555] text-white px-4 py-2 rounded-lg shadow-md hover:bg-[#4F709C] transition-colors flex items-center gap-2"
               >
                 <FaDownload /> Shapefile Downloads
-              </button>
+              </button> */}
             </div>
           </div>
           <ShapefileSubmissionList />

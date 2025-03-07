@@ -12,6 +12,7 @@ from .views import (
     validate_superuser,
     AdminHomePageView,
     ExportPolygonView,
+    PolygonSubmissionsView,
 )
 
 router = DefaultRouter()
@@ -36,6 +37,7 @@ urlpatterns = [
     path('save-polygon/', SavePolygonView.as_view(), name='save-polygon'),
     path("export-polygons/", ExportPolygonView.as_view(), name="export_polygons"),
     path("export-polygons/<uuid:session_id>/", ExportPolygonView.as_view(), name="export_polygons_by_session"),
+    path('polygon-submissions/', PolygonSubmissionsView.as_view(), name='polygon-submissions'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
 ]

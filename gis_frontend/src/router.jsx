@@ -23,7 +23,7 @@ function Logout() {
   } catch (error) {
     console.error("Error during logout:", error);
   }
-  return <Navigate to="/user/login" />;
+  return <Navigate to="/" />;
 }
 
 function AdminLogout() {
@@ -83,7 +83,9 @@ const router = createBrowserRouter([
 
   {
     path: "/user/homepage",
-    element: <UserHomePage />,
+    element: <ProtectedRoute>
+      <UserHomePage />
+    </ProtectedRoute>
   },
 
   {

@@ -13,65 +13,85 @@ const ShapefileSubmissionList = () => {
   }, []);
 
   const fetchSubmissions = async () => {
-    // try {
-    //   setLoading(true);
-    //   const response = await api.get('/shapefile-submissions/', {
-    //     headers: {
-    //       'Authorization': `JWT ${localStorage.getItem('staffAccessToken') || localStorage.getItem('adminAccessToken')}`
-    //     }
-    //   });
-    //   setSubmissions(response.data.results || response.data);
-    //
-    //   // Initialize selected format for each submission
-    //   const initialFormats = {};
-    //   (response.data.results || response.data).forEach(sub => {
-    //     initialFormats[sub.id] = sub.available_formats?.[0] || 'geojson';
-    //   });
-    //   setSelectedFormat(initialFormats);
-    //
-    //   setLoading(false);
-    // } catch (err) {
-    //   console.error('Error fetching shapefile submissions:', err);
-    //   setError('Failed to load submissions. Please try again later.');
-    //   setLoading(false);
-    // }
+    setLoading(true);
+  try {
+    // Fetch submissions data from API
+    const response = await api.get('/polygon-submissions/');
+    
+    // Process the data to match the format we need
+    const processedSubmissions = response.data.map(submission => {
+      return {
+        id: submission.session_id,
+        certificate_id: `CERT-${String(submission.session_id).padStart(2, '0')}`,
+        user_details: { 
+          username: `${submission.user.first_name} ${submission.user.last_name}` 
+        },
+        proponent: submission.proponent || "Not specified",
+        submission_date: submission.created_at,
+        available_formats: ["geojson", "shp", "kml"],
+        file_path: submission.file_path // Make sure this is included for the download function
+      };
+    });
+    
+    // Group submissions by session_id if needed
+    const groupedSubmissions = [];
+    const sessionMap = {};
+    
+    processedSubmissions.forEach(submission => {
+      if (!sessionMap[submission.id]) {
+        sessionMap[submission.id] = true;
+        groupedSubmissions.push(submission);
+      }
+    });
+    
+    setSubmissions(groupedSubmissions);
+  } catch (error) {
+    console.error("Error fetching submissions:", error);
+    setError("Failed to load submissions. Please try again.");
+  } finally {
+    setLoading(false);
+  }
 
     // Mock data for testing styles
-    const mockSubmissions = [
-      {
-        id: 1,
-        certificate_id: "CERT-01",
-        user_details: { username: "Jun Gabriel" },
-        proponent: "Housing",
-        submission_date: "2025-01-01",
-        available_formats: ["geojson", "shp", "kml"],
-      },
-      {
-        id: 2,
-        certificate_id: "CERT-02",
-        user_details: { username: "Go Jumpy" },
-        proponent: "Mining",
-        submission_date: "2025-02-18",
-        available_formats: ["geojson", "shp", "kml"],
-      },
-      {
-        id: 3,
-        certificate_id: "CERT-03",
-        user_details: { username: "Jay Justine Rojo" },
-        proponent: "Sand and Gravel",
-        submission_date: "2025-03-22",
-        available_formats: ["geojson", "shp", "kml"],
-      },
-    ];
-    setSubmissions(mockSubmissions);
-    setLoading(false);
+    // const mockSubmissions = [
+    //   {
+    //     id: 1,
+    //     certificate_id: "CERT-01",
+    //     user_details: { username: "Jun Gabriel" },
+    //     proponent: "Housing",
+    //     submission_date: "2025-01-01",
+    //     available_formats: ["geojson", "shp", "kml"],
+    //   },
+    //   {
+    //     id: 2,
+    //     certificate_id: "CERT-02",
+    //     user_details: { username: "Go Jumpy" },
+    //     proponent: "Mining",
+    //     submission_date: "2025-02-18",
+    //     available_formats: ["geojson", "shp", "kml"],
+    //   },
+    //   {
+    //     id: 3,
+    //     certificate_id: "CERT-03",
+    //     user_details: { username: "Jay Justine Rojo" },
+    //     proponent: "Sand and Gravel",
+    //     submission_date: "2025-03-22",
+    //     available_formats: ["geojson", "shp", "kml"],
+    //   },
+    // ];
+    // setSubmissions(mockSubmissions);
+    // setLoading(false);
   };
 
-  const handleFormatChange = (submissionId, format) => {
-    setSelectedFormat((prev) => ({
-      ...prev,
-      [submissionId]: format,
-    }));
+  const handleFormatChange = (submissionId, value) => {
+    // Call the download function with the selected format
+    handleDownload(submissionId, value);
+    
+    // Update the selected format in state
+    setSelectedFormat({
+      ...selectedFormat,
+      [submissionId]: value,
+    });
   };
 
   const handleDownload = async (submissionId, format) => {
@@ -91,7 +111,7 @@ const ShapefileSubmissionList = () => {
       // Create download URL
       const downloadUrl = `${
         import.meta.env.VITE_API_URL
-      }/download-shapefile/${uuid}/${format}/`;
+      }/api/export-polygons/${uuid}/${format}/`;
 
       // Trigger download
       window.open(downloadUrl, "_blank");
@@ -212,13 +232,15 @@ const ShapefileSubmissionList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <select
-                    value={selectedFormat[submission.id] || "geojson"}
+                    value={selectedFormat[submission.id] || ""}
                     onChange={(e) =>
                       handleFormatChange(submission.id, e.target.value)
                     }
                     className="inline-block w-auto px-3 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#213555] focus:border-[#213555] sm:text-sm"
                   >
-                    <option value="download">Download</option>
+                    <option value="" disabled>
+                      Download
+                    </option>
                     {(
                       submission.available_formats || ["geojson", "shp", "kml"]
                     ).map((format) => (
