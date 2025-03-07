@@ -3,13 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
 import api from "../../api";
+import { jwtDecode } from "jwt-decode"; // Import jwtDecode from v4.0.0
 
 // Simple loading spinner component
 const LoadingSpinner = () => (
   <div className="w-5 h-5 border-2 border-t-transparent border-white rounded-full animate-spin"></div>
 );
 
-export default function StaffLoginPage() {
+export default function AdminLoginPage() {
   // State to store the form data
   const [formData, setFormData] = useState({ username: "", password: "" });
   // State to toggle password visibility
@@ -41,38 +42,82 @@ export default function StaffLoginPage() {
     setError("");
 
     try {
-      console.log("Attempting staff login with:", formData);
+      console.log("Attempting admin login with:", formData.username);
 
-      // Use the staff login endpoint with the correct format
-      const response = await api.post("/staff/login/", formData);
+      const response = await api.post("/auth/jwt/create/", {
+        username: formData.username,
+        password: formData.password,
+        is_admin_login: true
+      });
 
       console.log("Login response:", response.data);
 
       if (response.status === 200) {
         const { access, refresh } = response.data;
-
-        // Store tokens using standard approach
+        
+        // Store tokens first
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
 
-        console.log("Login successful, navigating to staff homepage");
-        navigate("/staff/homepage", { replace: true });
+        // Then verify admin status with backend
+        try {
+          const userResponse = await api.get("/auth/users/me/", {
+            headers: {
+              'Authorization': `Bearer ${access}`
+            }
+          });
+
+          console.log("User data:", userResponse.data);
+          console.log("Is staff flag present:", userResponse.data.hasOwnProperty('is_staff'));
+          console.log("Is staff value:", userResponse.data.is_staff);
+
+          if (!userResponse.data.is_staff) {
+            throw new Error("Not an admin user");
+          }
+
+          // Store admin info
+          localStorage.setItem('isAdmin', 'true');
+          localStorage.setItem('adminUsername', formData.username);
+
+          // Log stored data
+          console.log("Stored auth data:", {
+            access: !!localStorage.getItem(ACCESS_TOKEN),
+            refresh: !!localStorage.getItem(REFRESH_TOKEN),
+            isAdmin: localStorage.getItem('isAdmin'),
+            adminUsername: localStorage.getItem('adminUsername')
+          });
+
+          console.log("Admin login successful, navigating to homepage...");
+          window.location.href = '/admin/homepage';
+          return;
+        } catch (userError) {
+          console.error("Error verifying admin status:", userError);
+          throw new Error("Not an admin user");
+        }
       }
     } catch (error) {
       console.error("Login error:", error);
-      console.error("Error details:", {
-        message: error.message,
-        response: error.response?.data,
-        status: error.response?.status,
-      });
 
-      let errorMessage = "Login failed";
+      let errorMessage = "Invalid username or password";
 
+      // Handle specific error messages from the backend
       if (error.response?.data?.detail) {
         errorMessage = error.response.data.detail;
-      } else if (error.message) {
-        errorMessage = error.message;
+      } else if (error.response?.data?.code === "account_not_activated") {
+        errorMessage = "Your account is not activated";
+      } else if (error.response?.data?.code === "account_deactivated") {
+        errorMessage = "Your account has been deactivated";
+      } else if (error.message === "Network Error") {
+        errorMessage = "Unable to connect to server. Please check your internet connection.";
+      } else if (error.message === "Not an admin user") {
+        errorMessage = "Access denied: Staff privileges required";
       }
+
+      // Clear any tokens that might have been set
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem('isAdmin');
+      localStorage.removeItem('adminUsername');
 
       setError(errorMessage);
     } finally {
@@ -133,7 +178,7 @@ export default function StaffLoginPage() {
               </div>
               {touched.username && !formData.username && (
                 <p className="text-red-500 text-sm mt-1">
-                  Please enter staff username
+                  Please enter admin username
                 </p>
               )}
             </div>

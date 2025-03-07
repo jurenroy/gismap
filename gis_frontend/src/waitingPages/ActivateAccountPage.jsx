@@ -174,7 +174,7 @@ export default function ActivateAccountPage() {
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
           <h2 className="text-lg font-semibold text-green-600 mb-4">Account Activated Successfully!</h2>
-          <p className="text-gray-600">Redirecting you to {username ? 'Homepage' : 'Login'}...</p>
+          <p className="text-gray-600">Logging in your account...</p>
         </div>
       </div>
     );

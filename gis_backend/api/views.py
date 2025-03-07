@@ -6,9 +6,14 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework_simplejwt.views import TokenObtainPairView
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth import get_user_model
-from django.contrib.gis.geos import GEOSGeometry, Polygon
+from django.contrib.gis.geos import GEOSGeometry, Point
+from django.contrib.gis.gdal import DataSource, OGRGeometry
+from django.core.files.storage import default_storage
+from django.core.files.base import ContentFile
+from django.db.models import Q
+from django.http import FileResponse
 import requests
 import logging
 import jwt
@@ -22,7 +27,7 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     PolygonsSerializer
 )
-from gis.models import User, Staff, Polygons, Marker, ShapefileSubmission
+from gis.models import User, Staff, Polygons
 import datetime
 import uuid
 import tempfile
@@ -30,7 +35,7 @@ import zipfile
 import shutil
 import glob
 import geopandas as gpd
-from shapely.geometry import mapping, Point, LineString
+from shapely.geometry import mapping, LineString
 import logging
 import os
 import json
@@ -192,76 +197,6 @@ class PolygonViewSet(viewsets.ModelViewSet):
             'type': 'FeatureCollection',
             'features': serializer.data
         })
-
-class SavePolygonView(APIView):
-    permission_classes = [AllowAny]  # Allow unauthenticated access
-    
-    def post(self, request):
-        try:
-            # Check if the request is for a marker
-            if 'type' in request.data and request.data['type'] == 'marker':
-                # Handle saving marker
-                lat = request.data.get("lat")
-                lng = request.data.get("lng")
-                location_name = request.data.get("locationName", "Unnamed Location")
-                
-                if not lat or not lng:
-                    return Response({"error": "Latitude and longitude are required"}, 
-                                   status=status.HTTP_400_BAD_REQUEST)
-
-                # Create and save the marker instance
-                marker = Marker.objects.create(
-                    location_name=location_name,
-                    latitude=lat,
-                    longitude=lng,
-                    geom=GEOSGeometry(f'POINT({lng} {lat})')  # Create a Point geometry
-                )
-                return Response({"message": "Marker saved", "id": marker.id})
-
-            # Handle saving polygon
-            if "geom" not in request.data:
-                return Response({"error": "Geometry data is required"}, 
-                               status=status.HTTP_400_BAD_REQUEST)
-                
-            # Get required fields with defaults
-            geom = GEOSGeometry(str(request.data["geom"]))
-            barangay = request.data.get("barangay", "Unknown Barangay")
-            municipal = request.data.get("municipal", "Unknown Municipality")
-            province = request.data.get("province", "Unknown Province")
-            
-            # Optional fields with defaults
-            sitio = request.data.get("sitio", "")
-            proponent = request.data.get("proponent", "")
-            polygon_type = request.data.get("type", "User Submitted")
-            shape_area = request.data.get("shape_area", 0)
-            
-            # Current date for month/year if not provided
-            month = request.data.get("month", datetime.datetime.now().month)
-            year = request.data.get("year", datetime.datetime.now().year)
-            
-            # Generate a unique index code
-            index_code = f"IDX-{datetime.datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8]}"
-            
-            polygon = Polygons.objects.create(
-                geometry=geom,  
-                barangay=barangay,
-                municipal=municipal,
-                province=province,
-                sitio=sitio,
-                proponent=proponent,
-                shape_area=float(shape_area),
-                shape_length=0,  # Default value
-                month=month,
-                year=year,
-                type=polygon_type,
-                index_code=index_code,
-                assessed_by="Web User"
-            )
-            return Response({"message": "Polygon saved", "id": polygon.id})
-            
-        except Exception as e:
-            logger.exception("Error saving polygon/marker")
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class GeoServerWFSView(APIView):
@@ -680,297 +615,185 @@ class IsAdmin(BasePermission):
             logger.error(f"Token validation error: {str(e)}")
             return False
 
-class ShapefileSubmissionView(APIView):
-    """
-    API view for submitting shapefiles drawn on the frontend map.
-    """
-    permission_classes = [AllowAny]
-    parser_classes = (JSONParser,)
-    
-    def post(self, request, *args, **kwargs):
-        try:
-            # Extract data from request
-            features = request.data.get('features', [])
-            user_data = request.data.get('userData', {})
-            
-            if not features:
-                return Response(
-                    {"message": "No features provided"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
-            # Get user from token or use anonymous user
-            user = request.user
-            if user.is_anonymous:
-                # Try to get user from userData if available
-                username = user_data.get('username')
-                if username:
-                    try:
-                        user = User.objects.get(username=username)
-                    except User.DoesNotExist:
-                        # Create a temporary path for anonymous submissions
-                        user = None
-            
-            # Create a unique directory for this submission
-            submission_id = str(uuid.uuid4())
-            submission_dir = os.path.join(settings.MEDIA_ROOT, 'shapefile_submissions', submission_id)
-            os.makedirs(submission_dir, exist_ok=True)
-            
-            # Convert features to GeoDataFrame
-            features_list = []
-            for feature in features:
-                # Extract geometry and properties
-                geometry = feature.get('geometry', {})
-                properties = feature.get('properties', {})
-                
-                # Create a GeoJSON feature
-                features_list.append({
-                    'type': 'Feature',
-                    'geometry': geometry,
-                    'properties': properties
-                })
-            
-            # Create a GeoJSON FeatureCollection
-            geojson_data = {
-                'type': 'FeatureCollection',
-                'features': features_list
-            }
-            
-            # Save GeoJSON file
-            geojson_path = os.path.join(submission_dir, 'submission.geojson')
-            with open(geojson_path, 'w') as f:
-                json.dump(geojson_data, f)
-            
-            # Create GeoDataFrame from GeoJSON
-            gdf = gpd.GeoDataFrame.from_features(geojson_data['features'])
-            
-            # Save to different formats
-            available_formats = []
-            
-            # Save as Shapefile
-            try:
-                shapefile_path = os.path.join(submission_dir, 'submission.shp')
-                gdf.to_file(shapefile_path, driver='ESRI Shapefile')
-                available_formats.append('shp')
-            except Exception as e:
-                logger.error(f"Error saving Shapefile: {str(e)}")
-            
-            # Save as KML
-            try:
-                kml_path = os.path.join(submission_dir, 'submission.kml')
-                gdf.to_file(kml_path, driver='KML')
-                available_formats.append('kml')
-            except Exception as e:
-                logger.error(f"Error saving KML: {str(e)}")
-            
-            # Save as GPX - Note: GPX doesn't support polygons
-            # We'll skip GPX for polygon submissions
-            has_polygons = any(feature.get('geometry', {}).get('type') == 'Polygon' for feature in features)
-            if not has_polygons:
-                try:
-                    gpx_path = os.path.join(submission_dir, 'submission.gpx')
-                    gdf.to_file(gpx_path, driver='GPX')
-                    available_formats.append('gpx')
-                except Exception as e:
-                    logger.error(f"Error saving GPX: {str(e)}")
-            
-            # GeoJSON already saved
-            available_formats.append('geojson')
-            
-            # Create database record
-            submission = ShapefileSubmission.objects.create(
-                user=user if user and not user.is_anonymous else None,
-                proponent=user_data.get('name', 'Anonymous'),
-                description=f"Submission with {len(features)} features",
-                file_path=submission_dir,
-                available_formats=available_formats
-            )
-            
-            # Save polygons to the Polygons model for display on the map
-            for feature in features:
-                geometry = feature.get('geometry', {})
-                properties = feature.get('properties', {})
-                
-                if geometry.get('type') == 'Polygon':
-                    # Convert GeoJSON polygon to GEOS Polygon
-                    coords = geometry.get('coordinates', [])[0]  # First ring of coordinates
-                    geom = Polygon(coords)
-                    
-                    # Create Polygons record
-                    Polygons.objects.create(
-                        geometry=geom,
-                        shape_length=properties.get('shape_length', 0),
-                        shape_area=properties.get('shape_area', 0),
-                        sitio=properties.get('sitio', ''),
-                        barangay=properties.get('barangay', ''),
-                        municipal=properties.get('municipal', ''),
-                        assessed_by=properties.get('assessed_by', ''),
-                        index_code=properties.get('index_code', ''),
-                        proponent=properties.get('proponent', ''),
-                        province=properties.get('province', ''),
-                        type=properties.get('type', ''),
-                        month=properties.get('month', datetime.datetime.now().month),
-                        year=properties.get('year', datetime.datetime.now().year)
-                    )
-            
-            return Response({
-                "message": "Shapefile submitted successfully",
-                "submission_id": submission.id,
-                "available_formats": available_formats
-            }, status=status.HTTP_201_CREATED)
-            
-        except Exception as e:
-            logger.error(f"Error in shapefile submission: {str(e)}")
-            return Response(
-                {"message": f"Error processing submission: {str(e)}"}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
 
 
-class DownloadShapefileView(APIView):
-    """
-    API view for downloading shapefiles in various formats.
-    """
-    permission_classes = [AllowAny]
-    
-    def get(self, request, submission_id, format_type):
+# mao ni code ang mag save sa polygon padulong sa backend
+class SavePolygonView(APIView):
+    def post(self, request):
         try:
-            # Get the submission
-            try:
-                submission = ShapefileSubmission.objects.get(id=submission_id)
-            except ShapefileSubmission.DoesNotExist:
-                return Response(
-                    {"message": "Submission not found"}, 
-                    status=status.HTTP_404_NOT_FOUND
-                )
+            session_id = request.data.get("session_id", str(uuid.uuid4()))
             
-            # Check if the requested format is available
-            if format_type not in submission.available_formats:
-                return Response(
-                    {"message": f"Format {format_type} not available for this submission"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
-            # Get the file path
-            if format_type == 'shp':
-                # For shapefiles, we need to zip multiple files
-                temp_dir = tempfile.mkdtemp()
-                zip_path = os.path.join(temp_dir, 'shapefile.zip')
-                
-                # Create a zip file with all shapefile components
-                with zipfile.ZipFile(zip_path, 'w') as zipf:
-                    for ext in ['.shp', '.shx', '.dbf', '.prj', '.cpg']:
-                        file_path = os.path.join(submission.file_path, f'submission{ext}')
-                        if os.path.exists(file_path):
-                            zipf.write(file_path, f'submission{ext}')
-                
-                # Set up response with the zip file
-                with open(zip_path, 'rb') as f:
-                    response = HttpResponse(
-                        f.read(),
-                        content_type='application/zip'
-                    )
-                response['Content-Disposition'] = f'attachment; filename=shapefile.zip'
-                
-                # Clean up temp directory
-                shutil.rmtree(temp_dir)
-                
-                return response
+            if "geom" not in request.data:
+                return Response({"error": "Geometry data is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Get geometry type
+            geometry_type = request.data.get("geometry_type", "Polygon")  # Default is Polygon
+
+            # Convert geometry and extract lat/lng
+            if geometry_type == "Marker":
+                latitude = float(request.data.get("latitude"))
+                longitude = float(request.data.get("longitude"))
+                geom = Point(longitude, latitude, srid=4326)  # Store as Point
+
             else:
-                # For other formats, just return the single file
-                file_path = os.path.join(submission.file_path, f'submission.{format_type}')
+                # Convert to GEOS Geometry
+                geom = GEOSGeometry(str(request.data["geom"]))
+
+                # Extract lat/lng based on geometry type
+                if geom.geom_type == "Polygon" or geom.geom_type == "MultiPolygon":
+                    centroid = geom.centroid
+                    latitude, longitude = centroid.y, centroid.x  # Extract centroid coordinates
+
+                elif geom.geom_type == "LineString" or geom.geom_type == "MultiLineString":
+                    # Fix: Access the first point correctly for LineString
+                    # LineString coordinates are accessed differently than polygon coordinates
+                    if geom.geom_type == "LineString":
+                        # For LineString, get the first coordinate
+                        first_point = geom.coords[0]
+                    else:
+                        # For MultiLineString, get the first coordinate of the first line
+                        first_point = geom[0].coords[0]
+                    
+                    # Extract coordinates from the point tuple (x, y)
+                    longitude, latitude = first_point[0], first_point[1]
+
+                else:
+                    return Response({"error": "Invalid geometry type"}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Required fields
+            barangay = request.data.get("barangay", "Unknown Barangay")
+            municipal = request.data.get("municipal", "Unknown Municipality")
+            province = request.data.get("province", "Unknown Province")
+            polygon_type = request.data.get("type", "User Submitted")
+
+            # Optional fields
+            sitio = request.data.get("sitio", "")
+            proponent = request.data.get("proponent", "")
+            shape_area = request.data.get("shape_area", 0)
+            shape_length = request.data.get("shape_length", 0)
+
+            # Convert shape_length from meters to kilometers for LineString geometries
+            if (geometry_type == "LineString" or geometry_type == "MultiLineString") and shape_length:
+                # Convert from meters to kilometers
+                shape_length = float(shape_length) / 1000.0
+                print(f"Converting LineString length to km: {shape_length} km")
+
+            # Default values for month and year
+            month = request.data.get("month", datetime.datetime.now().month)
+            year = request.data.get("year", datetime.datetime.now().year)
+            
+            # Get index_code and assessed_by directly from request
+            # For index_code, use 'DEFAULT_CODE' if not provided or empty
+            index_code = request.data.get("index_code")
+            if index_code == "" or index_code is None:
+                index_code = 'DEFAULT_CODE'
                 
-                if not os.path.exists(file_path):
-                    return Response(
-                        {"message": f"File not found for format {format_type}"}, 
-                        status=status.HTTP_404_NOT_FOUND
-                    )
-                
-                # Set content type based on format
-                content_types = {
-                    'geojson': 'application/json',
-                    'kml': 'application/vnd.google-earth.kml+xml',
-                    'gpx': 'application/gpx+xml'
-                }
-                
-                # Set up response with the file
-                with open(file_path, 'rb') as f:
-                    response = HttpResponse(
-                        f.read(),
-                        content_type=content_types.get(format_type, 'application/octet-stream')
-                    )
-                response['Content-Disposition'] = f'attachment; filename=submission.{format_type}'
-                
-                return response
-                
-        except Exception as e:
-            logger.error(f"Error downloading shapefile: {str(e)}")
-            return Response(
-                {"message": f"Error downloading shapefile: {str(e)}"}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            # For assessed_by, use empty string if not provided
+            assessed_by = request.data.get("assessed_by", "")
+
+            polygon = Polygons.objects.create(
+                session_id=session_id,
+                geometry=geom,
+                barangay=barangay,
+                municipal=municipal,
+                province=province,
+                sitio=sitio,
+                proponent=proponent,
+                shape_area=float(shape_area),
+                shape_length=float(shape_length),
+                month=month,
+                year=year,
+                type=polygon_type,
+                index_code=index_code,
+                assessed_by=assessed_by,
+                geometry_type=geometry_type,
+                latitude=latitude,  # Now saved for ALL geometries
+                longitude=longitude  # Now saved for ALL geometries
             )
 
+            return Response({"message": f"{geometry_type} saved", "id": polygon.fid, "session_id": session_id})
 
-class GetShapefileSubmissionsView(APIView):
-    """
-    API view for fetching all shapefile submissions from the database.
-    Returns the GeoJSON data for all submissions.
-    """
-    permission_classes = [AllowAny]
-    
-    def get(self, request):
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+# kani na code ang mag export sa polygon as shp, kml, gpx, and geojson data!!!
+class ExportPolygonView(APIView):
+    def get(self, request, *args, **kwargs):
+        # Get the format from query parameters
+        export_format = request.query_params.get("format", "").lower()
+
+        # Supported formats
+        export_formats = ["shp", "kml", "gpx", "geojson"]
+        if export_format not in export_formats:
+            return Response({"error": "Invalid format"}, status=400)
+
+        # Define the output file path
+        output_filename = f"polygons.{export_format}"
+        output_path = os.path.join(settings.MEDIA_ROOT, output_filename)
+
         try:
-            # Get all shapefile submissions
-            submissions = ShapefileSubmission.objects.all().order_by('-submission_date')
-            
-            # Create a GeoJSON feature collection with all features from all submissions
-            all_features = []
-            
-            for submission in submissions:
-                # Get the GeoJSON file path
-                geojson_path = None
-                for format_type in submission.available_formats:
-                    if format_type == 'geojson':
-                        # Construct the path to the GeoJSON file
-                        base_path = submission.file_path
-                        geojson_path = f"{base_path}.geojson"
-                        break
+            # Fetch polygon data - filter by session_id if provided
+            session_id = kwargs.get('session_id')
+            if session_id:
+                polygons = Polygons.objects.filter(session_id=session_id)
+            else:
+                polygons = Polygons.objects.all()
                 
-                if geojson_path and os.path.exists(geojson_path):
-                    try:
-                        # Read the GeoJSON file
-                        with open(geojson_path, 'r') as f:
-                            geojson_data = json.load(f)
-                            
-                        # Add submission metadata to each feature's properties
-                        if 'features' in geojson_data:
-                            for feature in geojson_data['features']:
-                                if 'properties' not in feature:
-                                    feature['properties'] = {}
-                                
-                                # Add submission metadata
-                                feature['properties']['submission_id'] = str(submission.id)
-                                feature['properties']['submission_date'] = submission.submission_date.strftime('%Y-%m-%d %H:%M')
-                                feature['properties']['proponent'] = submission.proponent or ''
-                                feature['properties']['description'] = submission.description or ''
-                                feature['properties']['username'] = submission.user.username
-                                
-                                # Add the feature to our collection
-                                all_features.append(feature)
-                    except Exception as e:
-                        logger.error(f"Error reading GeoJSON file {geojson_path}: {str(e)}")
-            
-            # Create the final GeoJSON feature collection
-            feature_collection = {
-                'type': 'FeatureCollection',
-                'features': all_features
-            }
-            
-            return Response(feature_collection, status=status.HTTP_200_OK)
-            
+            if not polygons.exists():
+                return Response({"error": "No polygons found"}, status=404)
+
+            # Create a new GDAL DataSource for writing
+            if export_format == "shp":
+                driver_name = "ESRI Shapefile"
+            elif export_format == "kml":
+                driver_name = "KML"
+            elif export_format == "gpx":
+                driver_name = "GPX"
+            elif export_format == "geojson":
+                driver_name = "GeoJSON"
+            else:
+                return Response({"error": "Unsupported format"}, status=400)
+                
+            # Import ogr here to avoid potential import issues
+            from osgeo import ogr
+
+            driver = ogr.GetDriverByName(driver_name)
+            if driver is None:
+                return Response({"error": f"Failed to get driver for {driver_name}"}, status=500)
+
+            # Delete file if it exists
+            if os.path.exists(output_path):
+                os.remove(output_path)
+
+            # Create the file and layer
+            ds = driver.CreateDataSource(output_path)
+            if ds is None:
+                return Response({"error": "Failed to create export file"}, status=500)
+
+            layer = ds.CreateLayer("polygons", None, ogr.wkbPolygon)
+
+            # Add fields to layer
+            layer.CreateField(ogr.FieldDefn("name", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("area", ogr.OFTReal))
+
+            # Write features
+            for poly in polygons:
+                feature = ogr.Feature(layer.GetLayerDefn())
+                feature.SetField("name", poly.index_code)
+                feature.SetField("area", poly.shape_area)
+                
+                # Convert Django geometry to OGR geometry
+                geom = ogr.CreateGeometryFromWkt(poly.geometry.wkt)
+                feature.SetGeometry(geom)
+                
+                layer.CreateFeature(feature)
+                feature = None  # Clear memory
+
+            ds = None  # Close dataset
+
+            return FileResponse(open(output_path, "rb"), as_attachment=True, filename=output_filename)
+
         except Exception as e:
-            logger.error(f"Error fetching shapefile submissions: {str(e)}")
-            return Response(
-                {"message": f"Error fetching shapefile submissions: {str(e)}"}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            return Response({"error": str(e)}, status=500)
