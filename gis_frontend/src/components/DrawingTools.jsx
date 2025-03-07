@@ -498,6 +498,8 @@ const DrawingTools = () => {
    * Load GeoJSON data onto the map
    *
    * @param {Object} geojson - GeoJSON data to load
+   * 
+   * THIS IS FOR THE SHP FILE UPLOAD FORMAT
    */
   const loadGeoJSONOnMap = (geojson) => {
     if (!geojson || !map) {
