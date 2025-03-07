@@ -111,8 +111,8 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
         model = User  
-        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated')
-        read_only_fields = ('id', 'is_active', 'is_deactivated')
+        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated', 'is_staff')
+        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff')
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
@@ -231,7 +231,16 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
             # Add custom claims to access token
             token = self.get_token(user)
-            data['access'] = str(token.access_token)
+            
+            # Get the access token and add is_staff claim directly to it
+            from rest_framework_simplejwt.tokens import AccessToken
+            access_token = AccessToken().for_user(user)
+            access_token['is_staff'] = user.is_staff
+            access_token['username'] = user.username
+            access_token['user_id'] = user.id
+            
+            # Replace the access token with our modified one
+            data['access'] = str(access_token)
             data['refresh'] = str(token)
 
             # Add user data to response

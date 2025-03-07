@@ -28,37 +28,14 @@ function Logout() {
 
 function AdminLogout() {
   try {
-    localStorage.removeItem("adminAccessToken");
-    localStorage.removeItem("adminRefreshToken");
-    localStorage.removeItem("adminId");
+    localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem("adminUsername");
-    localStorage.removeItem("adminEmail");
-    localStorage.removeItem("adminName");
     localStorage.removeItem("isAdmin");
   } catch (error) {
     console.error("Error during admin logout:", error);
   }
-  return <Navigate to="/admin/login" />;
-}
-
-function StaffLogout() {
-  try {
-    // Clear staff-specific tokens
-    localStorage.removeItem("staffAccessToken");
-    localStorage.removeItem("staffRefreshToken");
-    localStorage.removeItem("staffId");
-    localStorage.removeItem("staffUsername");
-    localStorage.removeItem("staffEmail");
-    localStorage.removeItem("staffName");
-    localStorage.removeItem("isStaff");
-
-    // Also clear standard tokens for consistency
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
-  } catch (error) {
-    console.error("Error during staff logout:", error);
-  }
-  return <Navigate to="/staff/login" />;
+  return <Navigate to="/admin" />;
 }
 
 function RegisterAndLogout() {
@@ -140,50 +117,6 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/admin/homepage",
-    element: (
-      <AdminProtectedRoute>
-        <AdminHomePage />
-      </AdminProtectedRoute>
-    ),
-  },
-
-  // {
-  //   path: "/admin/shapefile-downloads",
-  //   element:
-  //     <AdminProtectedRoute>
-  //       <ShapefileDownloadsPage />
-  //   </AdminProtectedRoute>
-  // },
-
-  {
-    path: "/staff/homepage",
-    element: (
-      <AdminProtectedRoute>
-        <AdminHomePage />
-      </AdminProtectedRoute>
-    ),
-  },
-
-  // {
-  //   path: "/staff/shapefile-downloads",
-  //   element:
-  //     <StaffProtectedRoute>
-  //       <ShapefileDownloadsPage />
-  //   </StaffProtectedRoute>
-  // },
-
-  {
-    path: "/staff/register",
-    element: <AdminRegister />,
-  },
-
-  {
-    path: "/admin/logout",
-    element: <AdminLogout />,
-  },
-
-  {
     path: "/admin/logout",
     element: <AdminLogout />,
   },
@@ -191,12 +124,6 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundPage />,
-  },
-
-  {
-    future: {
-      v7_startTransition: true,
-    },
   },
 ]);
 

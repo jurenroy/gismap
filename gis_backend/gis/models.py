@@ -41,10 +41,6 @@ class User(AbstractUser):
         if self.email is not None:
             self.email = self.email.strip()
             
-        # Remove superuser and staff flags
-        self.is_superuser = False
-        self.is_staff = False
-            
         # Call parent save
         super().save(*args, **kwargs)
         

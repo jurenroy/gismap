@@ -22,7 +22,7 @@ function StaffProtectedRoute({ children }) {
       
       // Verify with backend
       const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/staff/homepage/`,
+        `${import.meta.env.VITE_API_URL}/admin/homepage`,
         {
           headers: { 
             Authorization: `JWT ${token}`,
@@ -62,7 +62,7 @@ function StaffProtectedRoute({ children }) {
   }
 
   if (!isAuthorized) {
-    return <Navigate to="/staff/login" state={{ from: location }} replace />;
+    return <Navigate to="/admin/homepage" state={{ from: location }} replace />;
   }
 
   return children;
