@@ -672,14 +672,24 @@ class SavePolygonView(APIView):
             shape_area = request.data.get("shape_area", 0)
             shape_length = request.data.get("shape_length", 0)
 
+            # Convert shape_length from meters to kilometers for LineString geometries
+            if (geometry_type == "LineString" or geometry_type == "MultiLineString") and shape_length:
+                # Convert from meters to kilometers
+                shape_length = float(shape_length) / 1000.0
+                print(f"Converting LineString length to km: {shape_length} km")
+
             # Default values for month and year
             month = request.data.get("month", datetime.datetime.now().month)
             year = request.data.get("year", datetime.datetime.now().year)
             
             # Get index_code and assessed_by directly from request
-            # If they're null or not provided, they'll remain null in the database
+            # For index_code, use 'DEFAULT_CODE' if not provided or empty
             index_code = request.data.get("index_code")
-            assessed_by = request.data.get("assessed_by")
+            if index_code == "" or index_code is None:
+                index_code = 'DEFAULT_CODE'
+                
+            # For assessed_by, use empty string if not provided
+            assessed_by = request.data.get("assessed_by", "")
 
             polygon = Polygons.objects.create(
                 session_id=session_id,
