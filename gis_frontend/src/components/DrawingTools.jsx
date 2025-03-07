@@ -1902,25 +1902,68 @@ const DrawingTools = () => {
               6
             )}</span></h3>
         </div>
-        <hr class="my-2 border-t border-[#213555]">
+        <hr class="my-2 border-t border-[#213555]"> <!-- Horizontal line added here -->
         <div class="text-justify text-center">
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
+              properties.sitio || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
+              properties.barangay || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
+              properties.municipal || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
+              properties.assessed_by || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
+              properties.index_code || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
+              properties.proponent || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
+              properties.province || "N/A"
+            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
         </div>
         <div class="text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
+            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#1a2a44]">Add Information</button>
         </div>
       </div>`;
     }
 
+    // For markers, only show coordinates and location name
+    if (layer instanceof L.Marker) {
+      const latlng = layer.getLatLng();
+      const locationName = properties.locationName || "Fetching location...";
+      return `<div class="popup-content m-2">
+        <h2 class="mb-5 text-center text-lg font-bold text-[#213555]">${locationName}</h2>
+        <div class="flex justify-center mb-5">
+            <h3 class="text-m mr-4"><strong class="text-[#213555]">Latitude:</strong> <span class="font-medium text-black">${latlng.lat.toFixed(
+              6
+            )}</span></h3>
+            <h3 class="text-m"><strong class="text-[#213555]">Longitude:</strong> <span class="font-medium text-black">${latlng.lng.toFixed(
+              6
+            )}</span></h3>
+        </div>
+      </div>`;
+    }
+
+    // For other shapes (polygons, circles, etc.)
     // Get area and perimeter with proper precision
-    let area = properties.Shape_Area || properties.shape_area || properties.Area || "N/A";
-    let perimeter = properties.Shape_Leng || properties.shape_leng || properties.Perimeter || "N/A";
+    let area =
+      properties.Shape_Area ||
+      properties.SHAPE_AREA ||
+      properties.shape_area ||
+      properties.Area ||
+      "N/A";
+    let perimeter =
+      properties.Shape_Leng ||
+      properties.SHAPE_LENG ||
+      properties.shape_leng ||
+      properties.Perimeter ||
+      "N/A";
 
     // Format area and perimeter
     if (area !== "N/A") {
@@ -1931,33 +1974,59 @@ const DrawingTools = () => {
       perimeter = parseFloat(perimeter).toFixed(8);
     }
 
-    // Get center coordinates
-    let center = layer.getBounds ? layer.getBounds().getCenter() : { lat: 0, lng: 0 };
+    // Get center coordinates - handle circles differently
+    let center;
 
+    if (layer instanceof L.Circle) {
+      // For circles, use getLatLng directly
+      center = layer.getLatLng();
+    } else if (layer.getBounds) {
+      // For polygons and rectangles
+      center = layer.getBounds().getCenter();
+    } else if (layer.getLatLng) {
+      // Fallback for any layer with getLatLng method
+      center = layer.getLatLng();
+    } else {
+      // Default if no method is available
+      center = { lat: 0, lng: 0 };
+    }
 
-    // Create popup content for polygons
+    // Create popup content for other shapes
     return `<div class="popup-content m-2">
         <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
         <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
+          properties.sitio || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
+          properties.barangay || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
+          properties.municipal || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
+          properties.assessed_by || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
+          properties.index_code || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
+          properties.proponent || "N/A"
+        }</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
+          properties.province || "N/A"
+        }</span></p>
         <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
         ${
-          center
-            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
-              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>`
-            : ""
+          center ?
+        `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>
+            ` : ""
         }
         <p class="mt-4 text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
-        </p>
+            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:hover:bg-[#1a2a44]">Add Information</button>
       </div>`;
-};
+  };
 
   /**
    * Add GeoJSON data to the map
