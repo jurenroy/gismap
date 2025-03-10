@@ -807,7 +807,6 @@ class ExportPolygonView(APIView):
 
 
 
-
 class PolygonSubmissionsView(APIView):
     permission_classes = [AllowAny]  # Change to IsAuthenticated for production
     
