@@ -47,6 +47,7 @@ import json
 import math
 from django.http import HttpResponse
 import time
+from osgeo import ogr, osr
 
 logger = logging.getLogger(__name__)
 
@@ -623,116 +624,66 @@ class IsAdmin(BasePermission):
 
 
 
+
+class PolygonCreateView(generics.CreateAPIView):
+    queryset = Polygons.objects.all()
+    serializer_class = PolygonsSerializer
+    permission_classes = [IsAuthenticated]  # Restrict to authenticated users only
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+
+
+
 # mao ni code ang mag save sa polygon padulong sa backend
 class SavePolygonView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]  # Ensure only authenticated users can create polygons
+
     def get_location_name(self, lat, lng):
-        """
-        Get location name from coordinates using OpenStreetMap Nominatim API
-        """
+        """ Get location name using OpenStreetMap Nominatim API """
         try:
-            # Add a small delay to respect Nominatim usage policy
-            time.sleep(1)
-            
-            # Make request to Nominatim API
+            time.sleep(1)  # Respect API rate limits
             url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&zoom=18&addressdetails=1"
-            headers = {
-                "User-Agent": "DENR-MGB-GIS/1.0"  # Identify your application as per Nominatim usage policy
-            }
+            headers = {"User-Agent": "DENR-MGB-GIS/1.0"}
             response = requests.get(url, headers=headers)
-            
             if response.status_code == 200:
                 data = response.json()
-                # Return the display name or a formatted address
-                if "display_name" in data:
-                    return data["display_name"]
-                elif "address" in data:
-                    # Try to construct a meaningful address from components
-                    addr = data["address"]
-                    components = []
-                    
-                    # Add components in order of specificity
-                    for key in ["road", "suburb", "city", "county", "state", "country"]:
-                        if key in addr and addr[key]:
-                            components.append(addr[key])
-                    
-                    if components:
-                        return ", ".join(components)
-            
-            return "Unknown location"
+                return data.get("display_name", "Unknown location")
         except Exception as e:
             print(f"Error fetching location name: {e}")
-            return "Unknown location"
+        return "Unknown location"
 
     def post(self, request):
         try:
-            # Print the raw request data for debugging
-            print("Raw request data:", request.data)
-            
             session_id = request.data.get("session_id", str(uuid.uuid4()))
-            
-            if "geom" not in request.data and request.data.get("geometry_type") != "Marker":
+            geometry_type = request.data.get("geometry_type", "").lower()
+
+            if "geom" not in request.data and geometry_type != "marker":
                 return Response({"error": "Geometry data is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Get geometry type - this is the key field we need to ensure is set correctly
-            geometry_type = request.data.get("geometry_type", "")
-            print(f"Received geometry_type: {geometry_type}")
-            
-            # Ensure geometry_type is properly capitalized and valid
-            if geometry_type.lower() == "circle":
-                geometry_type = "Circle"
-            elif geometry_type.lower() == "marker":
-                geometry_type = "Marker"
-            elif geometry_type.lower() in ["polygon", "rectangle"]:
-                geometry_type = "Polygon"
-            elif geometry_type.lower() == "polyline":
-                geometry_type = "Polyline"
-            
-            print(f"Normalized geometry_type: {geometry_type}")
-            
-            # Get name for the geometry
+            geometry_type = geometry_type.capitalize()  # Normalize capitalization
             name = request.data.get("name", f"{geometry_type}_{session_id}")
 
-            # Initialize marker as None
             marker_point = None
             location_name = None
-            
-            # Convert geometry and extract lat/lng
+
             if geometry_type == "Marker":
-                latitude = float(request.data.get("latitude"))
-                longitude = float(request.data.get("longitude"))
-                geom = Point(longitude, latitude, srid=4326)  # Store as Point
-                
-                # For markers, the geometry and marker are the same
+                latitude, longitude = float(request.data["latitude"]), float(request.data["longitude"])
+                geom = Point(longitude, latitude, srid=4326)
                 marker_point = geom
-                
-                # Get location name for marker
                 location_name = self.get_location_name(latitude, longitude)
-                
-                # For markers, set these fields to blank
-                barangay = ""
-                municipal = ""
-                province = ""
-                index_code = ""
-                sitio = ""
-                proponent = ""
-                shape_area = 0
-                shape_length = 0
-                
-            elif geometry_type == "Circle":
-                print("Processing Circle geometry")
-                # For circles, we need both the circle geometry and the center point as marker
+                barangay = municipal = province = sitio = proponent = index_code = ""
+                shape_area = shape_length = 0
+            else:
                 geom = GEOSGeometry(str(request.data["geom"]))
-                latitude = float(request.data.get("latitude", 0))
-                longitude = float(request.data.get("longitude", 0))
-                
-                # Create a marker for the center of the circle
+                centroid = geom.centroid
+                latitude, longitude = centroid.y, centroid.x
                 marker_point = Point(longitude, latitude, srid=4326)
-                
-                # # Get location name for circle center
-                # location_name = self.get_location_name(latitude, longitude)
-                
-                # Required fields
+                location_name = self.get_location_name(latitude, longitude)
+
+                # Extract fields with default values
                 barangay = request.data.get("barangay", "Unknown Barangay")
                 municipal = request.data.get("municipal", "Unknown Municipality")
                 province = request.data.get("province", "Unknown Province")
@@ -740,111 +691,32 @@ class SavePolygonView(APIView):
                 proponent = request.data.get("proponent", "")
                 shape_area = float(request.data.get("shape_area", 0))
                 shape_length = float(request.data.get("shape_length", 0))
-                index_code = request.data.get("index_code")
-                if index_code == "" or index_code is None:
-                    index_code = 'DEFAULT_CODE'
-                
-            else:
-                # Convert to GEOS Geometry
-                geom = GEOSGeometry(str(request.data["geom"]))
+                index_code = request.data.get("index_code") or "DEFAULT_CODE"
 
-                # Extract lat/lng based on geometry type
-                if geom.geom_type == "Polygon" or geom.geom_type == "MultiPolygon":
-                    centroid = geom.centroid
-                    latitude, longitude = centroid.y, centroid.x  # Extract centroid coordinates
-                    
-                    # For polygons, we can use the centroid as the marker
-                    marker_point = Point(longitude, latitude, srid=4326)
-                    
-                    # Get location name for polygon centroid
-                    location_name = self.get_location_name(latitude, longitude)
-
-                elif geom.geom_type == "LineString" or geom.geom_type == "MultiLineString":
-                    # Fix: Access the first point correctly for LineString
-                    # LineString coordinates are accessed differently than polygon coordinates
-                    if geom.geom_type == "LineString":
-                        # For LineString, get the first coordinate
-                        first_point = geom.coords[0]
-                    else:
-                        # For MultiLineString, get the first coordinate of the first line
-                        first_point = geom[0].coords[0]
-                    
-                    # Extract coordinates from the point tuple (x, y)
-                    longitude, latitude = first_point[0], first_point[1]
-                    
-                    # For lines, we can use the first point as the marker
-                    marker_point = Point(longitude, latitude, srid=4326)
-                    
-                    # Get location name for the first point of the line
-                    location_name = self.get_location_name(latitude, longitude)
-
-                else:
-                    return Response({"error": "Invalid geometry type"}, status=status.HTTP_400_BAD_REQUEST)
-                
-                # Required fields for non-marker geometries
-                barangay = request.data.get("barangay", "Unknown Barangay")
-                municipal = request.data.get("municipal", "Unknown Municipality")
-                province = request.data.get("province", "Unknown Province")
-                sitio = request.data.get("sitio", "")
-                proponent = request.data.get("proponent", "")
-                shape_area = request.data.get("shape_area", 0)
-                shape_length = request.data.get("shape_length", 0)
-                index_code = request.data.get("index_code")
-                if index_code == "" or index_code is None:
-                    index_code = 'DEFAULT_CODE'
-
-            # Common fields for all geometry types
-            polygon_type = request.data.get("type", "User Submitted")
-            
-            # Default values for month and year
-            month = request.data.get("month", datetime.datetime.now().month)
-            year = request.data.get("year", datetime.datetime.now().year)
-            
-            # For assessed_by, use empty string if not provided
-            assessed_by = request.data.get("assessed_by", "")
-
-            # Print the geometry_type before saving
-            print(f"Saving with geometry_type: {geometry_type}")
-            print(f"Request data type: {type(request.data)}")
-            print(f"All request.data keys: {request.data.keys()}")
-            
-            # Create the polygon object but don't save it yet
             polygon = Polygons(
                 session_id=session_id,
+                user=request.user,  # 🔥 Assign logged-in user (Fixes IntegrityError)
                 geometry=geom,
-                marker=marker_point,  # Save the marker point
+                marker=marker_point,
                 barangay=barangay,
                 municipal=municipal,
                 province=province,
                 sitio=sitio,
                 proponent=proponent,
-                shape_area=float(shape_area),
-                shape_length=float(shape_length),
-                month=month,
-                year=year,
-                type=polygon_type,
+                shape_area=shape_area,
+                shape_length=shape_length,
+                month=request.data.get("month", datetime.datetime.now().month),
+                year=request.data.get("year", datetime.datetime.now().year),
+                type=request.data.get("type", "User Submitted"),
                 index_code=index_code,
-                assessed_by=assessed_by,
-                geometry_type=geometry_type,  # This is the key field we need to ensure is set correctly
+                assessed_by=request.data.get("assessed_by", ""),
+                geometry_type=geometry_type,
                 latitude=latitude,
                 longitude=longitude,
-                name=name,  # Save the name
-                location_name=location_name  # Save the location name
+                name=name,
+                location_name=location_name,
             )
-            
-            # Print the object's geometry_type before saving
-            print(f"Polygon object geometry_type before save: {polygon.geometry_type}")
-            
-            # Save the object
             polygon.save()
-            
-            # Print the object's geometry_type after saving
-            print(f"Polygon object geometry_type after save: {polygon.geometry_type}")
-            print(f"Polygon object ID: {polygon.fid}")
-            
-            # Verify the saved object by retrieving it from the database
-            saved_polygon = Polygons.objects.get(fid=polygon.fid)
-            print(f"Retrieved polygon geometry_type: {saved_polygon.geometry_type}")
 
             return Response({
                 "message": f"{geometry_type} saved", 
@@ -854,81 +726,72 @@ class SavePolygonView(APIView):
             })
 
         except Exception as e:
-            print(f"Error in SavePolygonView: {str(e)}")
+            print(f"Error in SavePolygonView: {e}")
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # kani na code ang mag export sa polygon as shp, kml, gpx, and geojson data!!!
 class ExportPolygonView(APIView):
     permission_classes = [AllowAny]
-    def get(self, request, *args, **kwargs):
-        # Get the format from query parameters
-        export_format = request.query_params.get("format", "").lower()
 
-        # Supported formats
+    def get(self, request, *args, **kwargs):
+        export_format = request.query_params.get("format", "").lower()
         export_formats = ["shp", "kml", "gpx", "geojson"]
+
         if export_format not in export_formats:
             return Response({"error": "Invalid format"}, status=400)
 
-        # Define the output file path
         output_filename = f"polygons.{export_format}"
         output_path = os.path.join(settings.MEDIA_ROOT, output_filename)
 
         try:
-            # Fetch polygon data - filter by session_id if provided
             session_id = kwargs.get('session_id')
-            if session_id:
-                polygons = Polygons.objects.filter(session_id=session_id)
-            else:
-                polygons = Polygons.objects.all()
-                
+            polygons = Polygons.objects.filter(session_id=session_id) if session_id else Polygons.objects.all()
+
             if not polygons.exists():
                 return Response({"error": "No polygons found"}, status=404)
 
-            # Create a new GDAL DataSource for writing
-            if export_format == "shp":
-                driver_name = "ESRI Shapefile"
-            elif export_format == "kml":
-                driver_name = "KML"
-            elif export_format == "gpx":
-                driver_name = "GPX"
-            elif export_format == "geojson":
-                driver_name = "GeoJSON"
-            else:
-                return Response({"error": "Unsupported format"}, status=400)
-                
-            # Import ogr here to avoid potential import issues
-            from osgeo import ogr
-
+            # Select driver based on format
+            driver_mapping = {
+                "shp": "ESRI Shapefile",
+                "kml": "KML",
+                "gpx": "GPX",
+                "geojson": "GeoJSON"
+            }
+            driver_name = driver_mapping.get(export_format)
             driver = ogr.GetDriverByName(driver_name)
             if driver is None:
                 return Response({"error": f"Failed to get driver for {driver_name}"}, status=500)
 
-            # Delete file if it exists
             if os.path.exists(output_path):
                 os.remove(output_path)
 
-            # Create the file and layer
             ds = driver.CreateDataSource(output_path)
             if ds is None:
                 return Response({"error": "Failed to create export file"}, status=500)
 
-            layer = ds.CreateLayer("polygons", None, ogr.wkbPolygon)
+            # Set spatial reference (WGS 84 - EPSG:4326)
+            srs = osr.SpatialReference()
+            srs.ImportFromEPSG(4326)
+            layer = ds.CreateLayer("polygons", srs, ogr.wkbPolygon)
 
-            # Add fields to layer
+            # Add fields
             layer.CreateField(ogr.FieldDefn("name", ogr.OFTString))
             layer.CreateField(ogr.FieldDefn("area", ogr.OFTReal))
 
-            # Write features
             for poly in polygons:
-                feature = ogr.Feature(layer.GetLayerDefn())
-                feature.SetField("name", poly.index_code)
-                feature.SetField("area", poly.shape_area)
-                
-                # Convert Django geometry to OGR geometry
+                if not poly.geometry:
+                    continue  # Skip empty geometry
+
                 geom = ogr.CreateGeometryFromWkt(poly.geometry.wkt)
+                if geom is None:
+                    continue  # Skip invalid geometries
+
+                feature = ogr.Feature(layer.GetLayerDefn())
+                feature.SetField("name", poly.index_code if poly.index_code else "Unknown")
+                feature.SetField("area", poly.shape_area if poly.shape_area else 0.0)
                 feature.SetGeometry(geom)
-                
+
                 layer.CreateFeature(feature)
                 feature = None  # Clear memory
 
@@ -937,7 +800,8 @@ class ExportPolygonView(APIView):
             return FileResponse(open(output_path, "rb"), as_attachment=True, filename=output_filename)
 
         except Exception as e:
-            return Response({"error": str(e)}, status=500)
+            logger.error(f"Error exporting polygons: {str(e)}")
+            return Response({"error": "An unexpected error occurred while exporting."}, status=500)
 
 
 
@@ -945,7 +809,7 @@ class ExportPolygonView(APIView):
 
 
 class PolygonSubmissionsView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny]  # Change to IsAuthenticated for production
     
     def get(self, request):
         try:
@@ -991,10 +855,8 @@ class PolygonSubmissionsView(APIView):
             return Response(submissions_data)
             
         except Exception as e:
-            import traceback
             print(f"Error in PolygonSubmissionsView: {str(e)}")
-            print(traceback.format_exc())  # Print full traceback for debugging
             return Response(
-                {"error": f"Failed to retrieve polygon submissions: {str(e)}"},
+                {"error": "Failed to retrieve polygon submissions"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

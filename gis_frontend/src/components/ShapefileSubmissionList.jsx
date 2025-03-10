@@ -14,43 +14,47 @@ const ShapefileSubmissionList = () => {
 
   const fetchSubmissions = async () => {
     setLoading(true);
-  try {
-    // Fetch submissions data from API
-    const response = await api.get('/polygon-submissions/');
-    
-    // Process the data to match the format we need
-    const processedSubmissions = response.data.map(submission => {
-      return {
-        id: submission.session_id,
-        certificate_id: `CERT-${String(submission.session_id).padStart(2, '0')}`,
-        user_details: { 
-          username: `${submission.user.first_name} ${submission.user.last_name}` 
-        },
-        proponent: submission.proponent || "Not specified",
-        submission_date: submission.created_at,
-        available_formats: ["geojson", "shp", "kml"],
-        file_path: submission.file_path // Make sure this is included for the download function
-      };
-    });
-    
-    // Group submissions by session_id if needed
-    const groupedSubmissions = [];
-    const sessionMap = {};
-    
-    processedSubmissions.forEach(submission => {
-      if (!sessionMap[submission.id]) {
-        sessionMap[submission.id] = true;
-        groupedSubmissions.push(submission);
-      }
-    });
-    
-    setSubmissions(groupedSubmissions);
-  } catch (error) {
-    console.error("Error fetching submissions:", error);
-    setError("Failed to load submissions. Please try again.");
-  } finally {
-    setLoading(false);
-  }
+    try {
+      // Fetch submissions data from API
+      const response = await api.get("/api/polygon-submissions/");
+
+      // Process the data to match the format we need
+      const processedSubmissions = response.data.map((submission) => {
+        return {
+          id: submission.session_id,
+          certificate_id: `CERT-${String(submission.session_id).padStart(
+            2,
+            "0"
+          )}`,
+          user_details: {
+            first_name: submission.user.first_name,
+            last_name: submission.user.last_name,
+          },
+          proponent: submission.proponent || "Not specified",
+          submission_date: submission.created_at,
+          available_formats: ["geojson", "shp", "kml"],
+          file_path: submission.file_path,
+        };
+      });
+
+      // Group submissions by session_id if needed
+      const groupedSubmissions = [];
+      const sessionMap = {};
+
+      processedSubmissions.forEach((submission) => {
+        if (!sessionMap[submission.id]) {
+          sessionMap[submission.id] = true;
+          groupedSubmissions.push(submission);
+        }
+      });
+
+      setSubmissions(groupedSubmissions);
+    } catch (error) {
+      console.error("Error fetching submissions:", error);
+      setError("Failed to load submissions. Please try again.");
+    } finally {
+      setLoading(false);
+    }
 
     // Mock data for testing styles
     // const mockSubmissions = [
@@ -86,7 +90,7 @@ const ShapefileSubmissionList = () => {
   const handleFormatChange = (submissionId, value) => {
     // Call the download function with the selected format
     handleDownload(submissionId, value);
-    
+
     // Update the selected format in state
     setSelectedFormat({
       ...selectedFormat,
@@ -138,7 +142,7 @@ const ShapefileSubmissionList = () => {
     try {
       await api.delete(`/shapefile-submissions/${submissionId}/`, {
         headers: {
-          Authorization: `Bearer ${
+          Authorization: `JWT ${
             localStorage.getItem("staffAccessToken") ||
             localStorage.getItem("adminAccessToken")
           }`,
@@ -217,7 +221,9 @@ const ShapefileSubmissionList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
-                    {submission.user_details?.username || "Unknown User"}
+                    {submission.user_details?.first_name
+                      ? `${submission.user_details.first_name} ${submission.user_details.last_name}`
+                      : "Unknown User"}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">

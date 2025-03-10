@@ -276,3 +276,11 @@ class PolygonsSerializer(serializers.ModelSerializer):
             'geometry': data.pop('geometry'),
             'properties': data
         }
+
+    def create(self, validated_data):
+        """Ensure the user is assigned automatically when creating a polygon"""
+        request = self.context.get('request')  # Get request from context
+        if request and request.user:
+            validated_data['user'] = request.user  # Assign the logged-in user
+        return super().create(validated_data)
+
