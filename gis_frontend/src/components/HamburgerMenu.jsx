@@ -3,11 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useDrawing } from "../context/DrawingContext";
 import api from "../api";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../constants";
-import {
-  IoDownload,
-  IoPerson,
-  IoLogOut,
-} from "react-icons/io5";
+import { IoDownload, IoPerson, IoLogOut } from "react-icons/io5";
 import { TbPolygon, TbLine } from "react-icons/tb";
 
 const HamburgerMenu = () => {
@@ -152,22 +148,13 @@ const HamburgerMenu = () => {
           </div>
 
           {/* Actions Section */}
+          
           <div className="p-4 border-t border-gray-200">
             <div className="space-y-2">
               <div className="mb-8">
                 <div className="text-base font-semibold text-[#213555] mb-4 uppercase">
-                  Certificate
-                </div>
-                <div className="flex flex-col gap-2">
-                  {/* Download button */}
-                  <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
-                    <IoDownload className="text-xl" />
-                    Download Certificate
-                  </button>
-                  {/* Request button */}
-                  <button className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/10 rounded-lg transition-colors text-left">
-                    <IoDownload className="text-xl" />
-                    Request Certificate
+                  <button onClick={() => navigate('/user/certificate')} className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/5 rounded-lg transition-colors text-left">
+                    Certificate
                   </button>
                 </div>
               </div>

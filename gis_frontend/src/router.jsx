@@ -14,6 +14,7 @@ import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
+import CertificatePage from "./components/CertificatePage.jsx";
 
 function Logout() {
   try {
@@ -83,14 +84,21 @@ const router = createBrowserRouter([
 
   {
     path: "/user/homepage",
-    element: <ProtectedRoute>
-      <UserHomePage />
-    </ProtectedRoute>
+    element: (
+      <ProtectedRoute>
+        <UserHomePage />
+      </ProtectedRoute>
+    ),
   },
 
   {
     path: "/user/edit-profile",
     element: <EditProfile />,
+  },
+
+  {
+    path: "/user/certificate",
+    element: <CertificatePage />,
   },
 
   {
