@@ -509,19 +509,19 @@ const DrawingTools = () => {
       setStatusMessage("Error: Invalid GeoJSON data");
       return;
     }
-  
+
     if (!geojson.features) {
       console.error("GeoJSON data missing features array", geojson);
       setStatusMessage("Error: Invalid GeoJSON format (missing features)");
       return;
     }
-  
+
     try {
       // Clear existing GeoServer layers
       if (geoServerLayersRef.current) {
         geoServerLayersRef.current.clearLayers();
       }
-  
+
       // Create GeoJSON layer with styling
       const geoJsonLayer = L.geoJSON(geojson, {
         style: {
@@ -533,7 +533,7 @@ const DrawingTools = () => {
         onEachFeature: (feature, layer) => {
           // Log the feature properties to debug
           console.log("Feature properties:", feature.properties);
-  
+
           // Check for common shape length field names
           const perimeter =
             feature.properties.shape_leng ||
@@ -544,7 +544,7 @@ const DrawingTools = () => {
             feature.properties.Shape_Length ||
             feature.properties.LENGTH ||
             "";
-  
+
           // Check for common area field names
           const area =
             feature.properties.shape_area ||
@@ -554,7 +554,7 @@ const DrawingTools = () => {
             feature.properties.area ||
             feature.properties.AREA ||
             "";
-  
+
           // Store feature properties for the popup
           layer._popupProperties = {
             area,
@@ -563,51 +563,59 @@ const DrawingTools = () => {
           };
         },
       });
-  
+
       // Check if the GeoJSON layer has any layers
       if (geoJsonLayer.getLayers().length === 0) {
         console.warn("GeoJSON data contains no valid geometries");
-        setStatusMessage("Warning: No valid geometries found in the uploaded file");
+        setStatusMessage(
+          "Warning: No valid geometries found in the uploaded file"
+        );
         return;
       }
-  
+
       // Add each feature to the GeoServer layer group
       geoJsonLayer.eachLayer((layer) => {
         // Add area and coordinates for polygons
         if (layer instanceof L.Polygon && layer.feature) {
           // Calculate area if not already present
-          if (!layer.feature.properties.area && !layer.feature.properties.shape_area) {
+          if (
+            !layer.feature.properties.area &&
+            !layer.feature.properties.shape_area
+          ) {
             const area = calculateArea(layer);
             layer.feature.properties.shape_area = area;
           }
-  
+
           // Get coordinates if not already present
           if (!layer.feature.properties.coordinates) {
             const latlngs = layer.getLatLngs()[0];
             layer.feature.properties.coordinates = formatCoordinates(latlngs);
           }
-  
+
           // Calculate perimeter if not already present
-          if (!layer.feature.properties.perimeter && !layer.feature.properties.shape_leng) {
+          if (
+            !layer.feature.properties.perimeter &&
+            !layer.feature.properties.shape_leng
+          ) {
             const perimeter = calculatePerimeter(layer);
             layer.feature.properties.shape_leng = perimeter;
           }
         }
-  
+
         // Add the layer to the GeoServer layers group
         geoServerLayersRef.current.addLayer(layer);
-  
+
         // Now that the layer is added to the map, we can safely get its center and bind the popup
         if (layer._popupProperties) {
           const { area, perimeter, feature } = layer._popupProperties;
-  
+
           // Get center coordinates for the polygon - now safe because layer is added to map
           const center = layer.getCenter
             ? layer.getCenter()
             : layer.getLatLngs && layer.getLatLngs()[0]
             ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
             : { lat: 0, lng: 0 };
-  
+
           // Create popup content with the correct shape length
           const popupContent = `<div class="popup-content m-2">
             <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong>  
@@ -640,6 +648,7 @@ const DrawingTools = () => {
             <p class="mb-2"><strong class="text-[#213555]">Assessed by:</strong> <span class="font-medium text-black"> ${
               feature.properties.AssessedBy ||
               feature.properties.assessed_by ||
+              feature.properties.assessed_b ||
               feature.properties.ASSESSEDBY ||
               "N/A"
             }</span></p>
@@ -675,14 +684,14 @@ const DrawingTools = () => {
               6
             )}</span></p>
           </div>`;
-  
+
           layer.bindPopup(popupContent);
-  
+
           // Clean up the temporary property
           delete layer._popupProperties;
         }
       });
-  
+
       // Fit the map to the GeoJSON bounds if there are features
       if (geojson.features.length > 0) {
         try {
@@ -699,10 +708,11 @@ const DrawingTools = () => {
           }
         }
       }
-  
+
       console.log(`Loaded ${geojson.features.length} features onto the map`);
-      setStatusMessage(`Successfully loaded ${geojson.features.length} features from uploaded file`);
-  
+      setStatusMessage(
+        `Successfully loaded ${geojson.features.length} features from uploaded file`
+      );
     } catch (error) {
       console.error("Error loading GeoJSON on map:", error);
       setStatusMessage(`Error loading data: ${error.message}`);
