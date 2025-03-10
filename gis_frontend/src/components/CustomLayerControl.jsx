@@ -74,9 +74,11 @@ const CustomLayerControl = () => {
    * @param {string} layerName - Name of the layer to switch to
    */
   const handleLayerChange = (layerName) => {
+    console.log(`Switching to layer: ${layerName}`);
+    
     // Remove all existing tile layers first
     map.eachLayer((layer) => {
-      if (layer.options.attribution) {  
+      if (layer.options.attribution || layer instanceof L.TileLayer.WMS) {  
         // Remove existing tile layers to prevent layer duplication
         map.removeLayer(layer);
       }
@@ -84,11 +86,14 @@ const CustomLayerControl = () => {
 
     // Add the newly selected layer
     const selectedLayer = layers[layerName];
+    
+    // For regular tile layers
     L.tileLayer(selectedLayer.url, {
       attribution: selectedLayer.attribution,
       maxZoom: 22,
       maxNativeZoom: 22
     }).addTo(map);
+    
     setActiveLayer(layerName);
   };
 

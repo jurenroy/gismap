@@ -6,6 +6,8 @@ import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
 
+// NARA BOBO NGA GABINAYOT
+
 // UserLoginPage Component
 // Provides a login interface for regular users.
 export default function LoginPage() {
@@ -30,100 +32,6 @@ export default function LoginPage() {
   // Hook for navigation
   const navigate = useNavigate();
 
-  // Load saved accounts on component mount
-  useEffect(() => {
-    try {
-      // Check if localStorage is available
-      if (typeof localStorage === 'undefined') {
-        console.error('localStorage is not available');
-        return;
-      }
-
-      // Get and parse saved accounts
-      const savedAccountsStr = localStorage.getItem('savedAccounts');
-      console.log('Raw saved accounts from localStorage:', savedAccountsStr);
-      
-      if (savedAccountsStr) {
-        const accounts = JSON.parse(savedAccountsStr);
-        console.log('Parsed saved accounts:', accounts);
-        if (accounts && accounts.length > 0) {
-          console.log('Found saved accounts:', accounts.length);
-          setSavedAccounts(accounts);
-        } else {
-          console.log('No saved accounts found');
-        }
-      } else {
-        console.log('No savedAccounts key in localStorage');
-      }
-      
-      // Add back the saved account
-      const savedAccount = {
-        username: 'gabriel0794',
-        password: 'outoforder',
-        lastUsed: new Date().toISOString()
-      };
-      
-      localStorage.setItem('savedAccounts', JSON.stringify([savedAccount]));
-      setSavedAccounts([savedAccount]);
-      
-      console.log('Restored saved account:', savedAccount);
-    } catch (error) {
-      console.error('Error loading saved accounts:', error);
-    }
-  }, []);
-
-  // Save accounts to localStorage
-  const saveAccountToStorage = (accountData) => {
-    try {
-      const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-      console.log('Current accounts before saving:', currentAccounts);
-      
-      const accountExists = currentAccounts.some(acc => acc.username === accountData.username);
-      let updatedAccounts;
-      
-      if (!accountExists) {
-        updatedAccounts = [...currentAccounts, accountData];
-      } else {
-        updatedAccounts = currentAccounts.map(acc => 
-          acc.username === accountData.username 
-            ? { ...accountData, lastUsed: new Date().toISOString() }
-            : acc
-        );
-      }
-      
-      console.log('Saving accounts to localStorage:', updatedAccounts);
-      localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
-      setSavedAccounts(updatedAccounts);
-      
-      // Verify the save
-      const savedData = localStorage.getItem('savedAccounts');
-      console.log('Verified saved data:', savedData);
-    } catch (error) {
-      console.error('Error saving account:', error);
-    }
-  };
-
-  // Handle click outside dropdown to close it
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Handle saved account selection
-  const selectAccount = (account) => {
-    console.log('Selecting account:', account);
-    setUsername(account.username);
-    setPassword(account.password);
-    setRememberMe(true);
-    setShowDropdown(false);
-  };
-
   // Handle form submission for user login
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -136,50 +44,66 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      // Skip superuser validation for now as the endpoint is not available
+      /*
+      try {
+        const validateResponse = await api.post("/api/validate-superuser/", { username });
+        if (validateResponse.data.is_superuser) {
+          setLoading(false);
+          alert("Please use the admin login page if you are a superuser.");
+          return;
+        }
+      } catch (error) {
+        // If user not found or other error, proceed with regular login
+        console.log("User validation error:", error);
+      }
+      */
+
+      // Proceed with regular user login
       const res = await api.post("auth/jwt/create/", {
         username,
         password,
+        is_admin_login: false, // Explicitly indicate this is not an admin login
       });
-      
+
       // Save account if remember me is checked
       if (rememberMe) {
         try {
           const accountData = {
             username,
             password,
-            lastUsed: new Date().toISOString()
+            lastUsed: new Date().toISOString(),
           };
-          
+
           // Get current saved accounts
-          const currentAccounts = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-          console.log('Current saved accounts:', currentAccounts);
-          
+          const currentAccounts = JSON.parse(
+            localStorage.getItem("savedAccounts") || "[]"
+          );
+
           // Check if account already exists
-          const accountExists = currentAccounts.some(acc => acc.username === username);
+          const accountExists = currentAccounts.some(
+            (acc) => acc.username === username
+          );
           let updatedAccounts;
-          
+
           if (!accountExists) {
             updatedAccounts = [...currentAccounts, accountData];
-            console.log('Adding new account to saved accounts');
           } else {
-            updatedAccounts = currentAccounts.map(acc => 
-              acc.username === username 
+            updatedAccounts = currentAccounts.map((acc) =>
+              acc.username === username
                 ? { ...accountData, lastUsed: new Date().toISOString() }
                 : acc
             );
-            console.log('Updating existing account');
           }
-          
+
           // Save updated accounts
-          console.log('Saving accounts:', updatedAccounts);
-          localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
+          localStorage.setItem(
+            "savedAccounts",
+            JSON.stringify(updatedAccounts)
+          );
           setSavedAccounts(updatedAccounts);
-          
-          // Verify save
-          const savedAccountsStr = localStorage.getItem('savedAccounts');
-          console.log('Verified saved accounts:', savedAccountsStr);
         } catch (saveError) {
-          console.error('Error saving account:', saveError);
+          console.error("Error saving account:", saveError);
         }
       }
 
@@ -189,19 +113,22 @@ export default function LoginPage() {
       try {
         const userResponse = await api.get("/auth/users/me/", {
           headers: {
-            'Authorization': `JWT ${res.data.access}`  
-          }
+            Authorization: `JWT ${res.data.access}`,
+          },
         });
-        localStorage.setItem('userData', JSON.stringify(userResponse.data));
+        localStorage.setItem("userData", JSON.stringify(userResponse.data));
       } catch (userError) {
-        console.error('Error fetching user data:', userError);
+        console.error("Error fetching user data:", userError);
       }
 
       navigate("/user/homepage");
     } catch (error) {
-      const errorMessage =
-        error.response?.data?.message || "Invalid username or password";
-      alert("Login failed: " + errorMessage);
+      console.error("Login error:", error);
+      if (error.response?.status === 403) {
+        alert("Please use the admin login page if you are a superuser.");
+      } else {
+        alert(error.response?.data?.detail || "Invalid username or password");
+      }
     } finally {
       setLoading(false);
     }
@@ -227,13 +154,29 @@ export default function LoginPage() {
           <div className="space-y-3 w-full">
             {/* Username Field with Dropdown */}
             <div className="relative" ref={dropdownRef}>
-              <div className={`flex items-center w-full border ${touched.username && !username ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
-                <div className={`px-4 py-3 ${touched.username && !username ? 'text-red-500' : 'text-gray-500'} border-r border-gray-300`}>
+              <div
+                className={`flex items-center w-full border ${
+                  touched.username && !username
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              >
+                <div
+                  className={`px-4 py-3 ${
+                    touched.username && !username
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } border-r border-gray-300`}
+                >
                   <FaUser className="text-lg" />
                 </div>
                 <input
                   type="text"
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${touched.username && !username ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
+                    touched.username && !username
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
@@ -242,74 +185,107 @@ export default function LoginPage() {
                       setShowDropdown(false);
                     }
                   }}
-                  onFocus={() => {
-                    // Only show dropdown if the input is empty
-                    if (!username) {
-                      console.log('Input focused, showing dropdown');
-                      console.log('Current saved accounts:', savedAccounts);
-                      setShowDropdown(true);
-                    }
-                  }}
-                  onBlur={() => setTouched(prev => ({ ...prev, username: true }))}
+                  // onFocus={() => {
+                  //   // Only show dropdown if the input is empty
+                  //   if (!username) {
+                  //     console.log('Input focused, showing dropdown');
+                  //     console.log('Current saved accounts:', savedAccounts);
+                  //     setShowDropdown(true);
+                  //   }
+                  // }}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, username: true }))
+                  }
                   placeholder="Username"
                 />
               </div>
-              
+
               {/* Saved Accounts Dropdown */}
               {showDropdown && savedAccounts.length > 0 && (
                 <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                {savedAccounts
-                  .sort((a, b) => new Date(b.lastUsed) - new Date(a.lastUsed))
-                  .map((account, index) => (
-                    <div
-                      key={index}
-                      className="px-4 py-2 cursor-pointer hover:bg-gray-100 flex items-center justify-between"
-                      onClick={() => selectAccount(account)}
-                      onMouseDown={(e) => e.preventDefault()}
-                    >
-                      <div className="flex items-center">
-                        <FaUser className="mr-2 text-gray-500" />
-                        <span className="text-gray-700">{account.username}</span>
-                      </div>
-                      <button
-                        className="text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const updatedAccounts = savedAccounts.filter(acc => acc.username !== account.username);
-                          localStorage.setItem('savedAccounts', JSON.stringify(updatedAccounts));
-                          setSavedAccounts(updatedAccounts);
-                        }}
+                  {savedAccounts
+                    .sort((a, b) => new Date(b.lastUsed) - new Date(a.lastUsed))
+                    .map((account, index) => (
+                      <div
+                        key={index}
+                        className="px-4 py-2 cursor-pointer hover:bg-gray-100 flex items-center justify-between"
+                        onClick={() => selectAccount(account)}
+                        onMouseDown={(e) => e.preventDefault()}
                       >
-                        <FaEyeSlash className="text-sm" />
-                      </button>
-                    </div>
-                  ))}
-              </div>
+                        <div className="flex items-center">
+                          <FaUser className="mr-2 text-gray-500" />
+                          <span className="text-gray-700">
+                            {account.username}
+                          </span>
+                        </div>
+                        <button
+                          className="text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const updatedAccounts = savedAccounts.filter(
+                              (acc) => acc.username !== account.username
+                            );
+                            localStorage.setItem(
+                              "savedAccounts",
+                              JSON.stringify(updatedAccounts)
+                            );
+                            setSavedAccounts(updatedAccounts);
+                          }}
+                        >
+                          <FaEyeSlash className="text-sm" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
               )}
-              
+
               {touched.username && !username && (
-                <p className="text-red-500 text-sm mt-1">Username is required</p>
+                <p className="text-red-500 text-sm mt-1">
+                  Username is required
+                </p>
               )}
             </div>
 
             {/* Password Field */}
             <div>
-              <div className={`flex items-center w-full border ${touched.password && !password ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
-                <div className={`px-4 py-3 ${touched.password && !password ? 'text-red-500' : 'text-gray-500'} border-r border-gray-300`}>
+              <div
+                className={`flex items-center w-full border ${
+                  touched.password && !password
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              >
+                <div
+                  className={`px-4 py-3 ${
+                    touched.password && !password
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } border-r border-gray-300`}
+                >
                   <FaLock className="text-lg" />
                 </div>
                 <input
                   type={showPassword ? "text" : "password"}
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${touched.password && !password ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
+                    touched.password && !password
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  onBlur={() => setTouched(prev => ({ ...prev, password: true }))}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, password: true }))
+                  }
                   placeholder="Password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className={`px-4 ${touched.password && !password ? 'text-red-500' : 'text-gray-500'} focus:outline-none`}
+                  className={`px-4 ${
+                    touched.password && !password
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } focus:outline-none`}
                 >
                   {showPassword ? (
                     <FaEye className="text-lg" />
@@ -319,23 +295,13 @@ export default function LoginPage() {
                 </button>
               </div>
               {touched.password && !password && (
-                <p className="text-red-500 text-sm mt-1">Password is required</p>
+                <p className="text-red-500 text-sm mt-1">
+                  Password is required
+                </p>
               )}
             </div>
 
-            <div className="text-right text-gray-600 text-sm flex justify-between">
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  id="rememberMe"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <label htmlFor="rememberMe" className="ml-2 font-semibold text-sm text-gray-600">
-                  Remember me
-                </label>
-              </div>
+            <div className="text-right text-gray-600 text-sm">
               <a
                 href="#"
                 className="text-gray-600 font-semibold hover:underline"
@@ -375,15 +341,6 @@ export default function LoginPage() {
             </a>
           </span>
         </p>
-
-        {/* Back Button */}
-        <button
-          onClick={() => navigate("/")} // Goes back to the previous page
-          className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
-          style={{ width: "50px", height: "50px" }} // Square shape
-        >
-          <FaArrowLeft className="text-xl" />
-        </button>
       </div>
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">

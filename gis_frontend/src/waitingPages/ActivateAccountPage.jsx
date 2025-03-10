@@ -4,54 +4,161 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../api";
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "../constants";
 
 export default function ActivateAccountPage() {
-  // Extract uid and token from the URL parameters
   const { uid, token } = useParams();
-  // Hook for navigation
   const navigate = useNavigate();
-  // State to store any activation error messages
+  const [status, setStatus] = useState('loading'); // 'loading', 'success', 'error'
   const [error, setError] = useState(null);
-  // State to track loading status
-  const [loading, setLoading] = useState(true);
-  // State to track if activation was successful
-  const [success, setSuccess] = useState(false);
+  const [username, setUsername] = useState('');
 
-  // Effect to activate the account when component mounts
   useEffect(() => {
+    let isSubscribed = true; // For cleanup
+
     const activateAccount = async () => {
+      if (!uid || !token) {
+        setStatus('error');
+        setError('Invalid activation link');
+        return;
+      }
+
       try {
-        // Send activation request to the server
-        await api.post("/auth/users/activation/", {
-          uid,
-          token,
-        });
-        console.log("Account activated successfully");
-        setSuccess(true);
-        setLoading(false);
-        // Redirect to login page after successful activation
-        setTimeout(() => {
-          navigate("/user/login");
-        }, 2000);
+        // Get username from localStorage (saved during registration)
+        const storedUsername = localStorage.getItem('pendingActivationUsername');
+        const storedPassword = localStorage.getItem('pendingActivationPassword');
+        
+        if (!storedUsername || !storedPassword) {
+          console.error("No stored credentials found");
+          setStatus('error');
+          setError('No stored credentials found. Please try registering again.');
+          return;
+        }
+        
+        setUsername(storedUsername);
+
+        // First attempt at activation
+        try {
+          console.log("Attempting activation with:", { uid, token });
+          await api.post("/auth/users/activation/", { uid, token });
+          
+          // Try to log in automatically
+          try {
+            console.log("Attempting login with stored username");
+            const loginResponse = await api.post("/auth/jwt/create/", {
+              username: storedUsername,
+              password: storedPassword
+            });
+
+            // Store tokens
+            localStorage.setItem(ACCESS_TOKEN, loginResponse.data.access);
+            localStorage.setItem(REFRESH_TOKEN, loginResponse.data.refresh);
+
+            // Configure authorization header for the next request
+            api.defaults.headers.common['Authorization'] = `JWT ${loginResponse.data.access}`;
+
+            // Try to fetch user data immediately
+            try {
+              const userResponse = await api.get("/auth/users/me/");
+              localStorage.setItem('userData', JSON.stringify(userResponse.data));
+            } catch (userError) {
+              console.error("Error fetching initial user data:", userError);
+            }
+            
+            // Clean up stored credentials
+            localStorage.removeItem('pendingActivationUsername');
+            localStorage.removeItem('pendingActivationPassword');
+
+            if (isSubscribed) {
+              setStatus('success');
+              setTimeout(() => navigate("/user/homepage"), 2000);
+            }
+          } catch (loginError) {
+            console.error("Auto-login failed:", loginError);
+            if (isSubscribed) {
+              setStatus('error');
+              setError('Account activated but auto-login failed. Please try logging in manually.');
+              setTimeout(() => navigate("/user/login"), 2000);
+            }
+          }
+        } catch (firstError) {
+          console.error("First activation attempt failed:", firstError);
+          // If first attempt fails with 403, try one more time
+          if (firstError.response?.status === 403) {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            try {
+              await api.post("/auth/users/activation/", { uid, token });
+              // Try login again
+              try {
+                const loginResponse = await api.post("/auth/jwt/create/", {
+                  username: storedUsername,
+                  password: storedPassword
+                });
+
+                localStorage.setItem(ACCESS_TOKEN, loginResponse.data.access);
+                localStorage.setItem(REFRESH_TOKEN, loginResponse.data.refresh);
+
+                // Configure authorization header for the next request
+                api.defaults.headers.common['Authorization'] = `JWT ${loginResponse.data.access}`;
+
+                try {
+                  const userResponse = await api.get("/auth/users/me/");
+                  localStorage.setItem('userData', JSON.stringify(userResponse.data));
+                } catch (userError) {
+                  console.error("Error fetching initial user data:", userError);
+                }
+
+                localStorage.removeItem('pendingActivationUsername');
+                localStorage.removeItem('pendingActivationPassword');
+
+                if (isSubscribed) {
+                  setStatus('success');
+                  setTimeout(() => navigate("/user/homepage"), 2000);
+                }
+              } catch (loginError) {
+                console.error("Auto-login failed after second attempt:", loginError);
+                if (isSubscribed) {
+                  setStatus('error');
+                  setError('Account activated but auto-login failed. Please try logging in manually.');
+                  setTimeout(() => navigate("/user/login"), 2000);
+                }
+              }
+            } catch (secondError) {
+              console.error("Second activation attempt failed:", secondError);
+              throw secondError;
+            }
+          } else {
+            throw firstError;
+          }
+        }
       } catch (error) {
-        console.error("Activation failed:", error.response?.data);
-        setError(error.response?.data?.detail || "Activation failed. Please try again.");
-        setLoading(false);
+        if (!isSubscribed) return;
+        
+        console.error("Activation failed:", error);
+        setStatus('error');
+        setError(
+          error.response?.data?.detail || 
+          error.response?.data?.message || 
+          "Account activation failed. Please try again or contact support."
+        );
+
         // If token is stale, redirect to activation pending page
         if (error.response?.data?.detail?.includes("Stale token")) {
-          setTimeout(() => {
-            navigate("/activation-pending");
-          }, 3000);
+          setTimeout(() => navigate("/activation-pending"), 3000);
         }
       }
     };
 
-    if (uid && token) {
-      activateAccount();
-    }
+    activateAccount();
+
+    // Cleanup function to prevent state updates after unmount
+    return () => {
+      isSubscribed = false;
+    };
   }, [uid, token, navigate]);
 
-  if (loading) {
+  if (status === 'loading') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
@@ -62,32 +169,24 @@ export default function ActivateAccountPage() {
     );
   }
 
-  if (success) {
+  if (status === 'success') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
         <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
           <h2 className="text-lg font-semibold text-green-600 mb-4">Account Activated Successfully!</h2>
-          <p className="text-gray-600">Redirecting you to login...</p>
+          <p className="text-gray-600">Logging in your account...</p>
         </div>
       </div>
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
-        <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
-          <h2 className="text-lg font-semibold text-red-600 mb-4">Activation Failed</h2>
-          <p className="text-gray-600 mb-4">{error}</p>
-          {error.includes("Stale token") && (
-            <p className="text-gray-600">
-              Redirecting you to request a new activation email...
-            </p>
-          )}
-        </div>
+  // Error state
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
+      <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
+        <h2 className="text-lg font-semibold text-red-600 mb-4">Activation Failed</h2>
+        <p className="text-gray-600">{error}</p>
       </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }

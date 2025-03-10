@@ -1,7 +1,18 @@
 from django.db import models
+from django.contrib.gis.db import models
 from django.contrib.auth.models import AbstractUser
 import uuid
 import logging
+from django.core.validators import MinValueValidator, MaxValueValidator
+import datetime
+from django.conf import settings
+
+from django.db.models.functions import Now
+from django.utils.timezone import now
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from django.contrib.gis.geos import GEOSGeometry
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +21,7 @@ class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
-    email = models.EmailField(unique=True)  # Make email field unique
+    email = models.EmailField(unique=True)
 
     def save(self, *args, **kwargs):
         # Log the incoming data
@@ -43,42 +54,49 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"
 
-class Admin(models.Model):
+class Staff(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-
-    def __str__(self):
-        return self.user.get_full_name()
-
-class Proponent(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255, null=True, blank=True)
-
-    def __str__(self):
-        return self.name
-
-class Type(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255, null=True, blank=True)
-
-    def __str__(self):
-        return self.name
-
-class AreaAssessment(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    assessedBy = models.ForeignKey(User, null=True, blank=True,  on_delete=models.CASCADE)
-    proponent = models.ForeignKey(Proponent, null=True, blank=True, on_delete=models.CASCADE)
-    type = models.ForeignKey(Type, on_delete=models.CASCADE)
-
-    shape_length = models.FloatField()
-    shape_area = models.FloatField()
-    sitio = models.CharField(max_length=255, null=True, blank=True)
-    barangay = models.CharField(max_length=255, null=True, blank=True)
-    municipality = models.CharField(max_length=255, null=True, blank=True)
-    index_code = models.CharField(max_length=255, null=True, blank=True)
-    province = models.CharField(max_length=255, null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    username = models.CharField(max_length=150, unique=True)
+    email = models.EmailField(unique=True)
+    password = models.CharField(max_length=128)  # Will store hashed password
+    first_name = models.CharField(max_length=150)
+    middle_name = models.CharField(max_length=150, null=True, blank=True)
+    last_name = models.CharField(max_length=150)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=now)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.proponent.name} - {self.type.name} - {self.sitio} - {self.barangay} - {self.municipality} - {self.province}"
+        return f"{self.first_name} {self.last_name} ({self.username})"
+
+    class Meta:
+        verbose_name = 'Staff User'
+        verbose_name_plural = 'Staff Users'
+
+class Polygons(models.Model):
+    fid = models.AutoField(primary_key=True, unique=True)
+    session_id = models.CharField(max_length=255, default=uuid.uuid4, db_index=True)
+    geometry = models.GeometryField(srid=4326)
+    marker = models.PointField(srid=4326, null=True, blank=True)  
+    shape_length = models.FloatField(null=True, blank=True)
+    shape_area = models.FloatField(null=True, blank=True)
+    sitio = models.CharField(max_length=255, blank=True, null=True)
+    barangay = models.CharField(max_length=255)
+    municipal = models.CharField(max_length=255)
+    assessed_by = models.CharField(max_length=255, blank=True, null=True)
+    index_code = models.CharField(max_length=50, default='DEFAULT_CODE')
+    proponent = models.CharField(max_length=255, blank=True, null=True)
+    province = models.CharField(max_length=255)
+    type = models.CharField(max_length=100)
+    geometry_type = models.CharField(max_length=50, default='Polygon')
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
+    month = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
+    year = models.IntegerField(validators=[MinValueValidator(1900), MaxValueValidator(datetime.datetime.now().year)])
+    name = models.CharField(max_length=255, default='Unnamed')  
+    location_name = models.TextField(blank=True, null=True)  
+    created_at = models.DateTimeField(default=now)  
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.geometry_type} - {self.municipal}, {self.province} ({self.index_code})"

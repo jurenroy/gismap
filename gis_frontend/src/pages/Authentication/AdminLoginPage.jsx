@@ -1,38 +1,125 @@
-// AdminLoginPage Component
-// Provides a login interface for admin users.
-
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
+import api from "../../api";
+import { jwtDecode } from "jwt-decode"; // Import jwtDecode from v4.0.0
+
+// Simple loading spinner component
+const LoadingSpinner = () => (
+  <div className="w-5 h-5 border-2 border-t-transparent border-white rounded-full animate-spin"></div>
+);
 
 export default function AdminLoginPage() {
-  // State to store the admin email
-  const [email, setEmail] = useState("");
-  // State to store the admin password
-  const [password, setPassword] = useState("");
+  // State to store the form data
+  const [formData, setFormData] = useState({ username: "", password: "" });
   // State to toggle password visibility
   const [showPassword, setShowPassword] = useState(false);
   // State to track loading status
   const [loading, setLoading] = useState(false);
+  // State to track error message
+  const [error, setError] = useState("");
+  // State to track if fields have been touched
+  const [touched, setTouched] = useState({ username: false, password: false });
   // Hook for navigation
-  const navigate = useNavigate(); // Hook for navigation
+  const navigate = useNavigate();
 
-  // Handle form submission for admin login
+  // Handle form input change
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setTouched({ username: true, password: true });
+
+    if (!formData.username || !formData.password) {
+      return;
+    }
+
     setLoading(true);
+    setError("");
 
     try {
-      // Send login request to the server
-      const res = await api.post("/admin/login", { username: email, password });
-      // Store access and refresh tokens in localStorage
-      localStorage.setItem(ACCESS_TOKEN, res.data.access);
-      localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
-      // Navigate to the homepage on successful login
-      navigate("/");
+      console.log("Attempting admin login with:", formData.username);
+
+      const response = await api.post("/auth/jwt/create/", {
+        username: formData.username,
+        password: formData.password,
+        is_admin_login: true
+      });
+
+      console.log("Login response:", response.data);
+
+      if (response.status === 200) {
+        const { access, refresh } = response.data;
+        
+        // Store tokens first
+        localStorage.setItem(ACCESS_TOKEN, access);
+        localStorage.setItem(REFRESH_TOKEN, refresh);
+
+        // Then verify admin status with backend
+        try {
+          const userResponse = await api.get("/auth/users/me/", {
+            headers: {
+              'Authorization': `Bearer ${access}`
+            }
+          });
+
+          console.log("User data:", userResponse.data);
+          console.log("Is staff flag present:", userResponse.data.hasOwnProperty('is_staff'));
+          console.log("Is staff value:", userResponse.data.is_staff);
+
+          if (!userResponse.data.is_staff) {
+            throw new Error("Not an admin user");
+          }
+
+          // Store admin info
+          localStorage.setItem('isAdmin', 'true');
+          localStorage.setItem('adminUsername', formData.username);
+
+          // Log stored data
+          console.log("Stored auth data:", {
+            access: !!localStorage.getItem(ACCESS_TOKEN),
+            refresh: !!localStorage.getItem(REFRESH_TOKEN),
+            isAdmin: localStorage.getItem('isAdmin'),
+            adminUsername: localStorage.getItem('adminUsername')
+          });
+
+          console.log("Admin login successful, navigating to homepage...");
+          window.location.href = '/admin/homepage';
+          return;
+        } catch (userError) {
+          console.error("Error verifying admin status:", userError);
+          throw new Error("Not an admin user");
+        }
+      }
     } catch (error) {
-      alert("Login failed: " + error.message);
+      console.error("Login error:", error);
+
+      let errorMessage = "Invalid username or password";
+
+      // Handle specific error messages from the backend
+      if (error.response?.data?.detail) {
+        errorMessage = error.response.data.detail;
+      } else if (error.response?.data?.code === "account_not_activated") {
+        errorMessage = "Your account is not activated";
+      } else if (error.response?.data?.code === "account_deactivated") {
+        errorMessage = "Your account has been deactivated";
+      } else if (error.message === "Network Error") {
+        errorMessage = "Unable to connect to server. Please check your internet connection.";
+      } else if (error.message === "Not an admin user") {
+        errorMessage = "Access denied: Staff privileges required";
+      }
+
+      // Clear any tokens that might have been set
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem('isAdmin');
+      localStorage.removeItem('adminUsername');
+
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -41,75 +128,140 @@ export default function AdminLoginPage() {
   return (
     <div className="flex h-screen">
       {/* Left Panel - Login Form */}
-      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8">
         <img
           src="../src/assets/denr_logo.png" //Logo path here
           alt="DENR Logo"
           className="w-[230px] mb-6"
         />
         <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
-          Welcome!
+          Administrator
         </h1>
         <p className="text-[#213555] font-medium mb-10">
-          Login your admin account.
+          Login your admin account
         </p>
-
-        <div className="space-y-3 w-full">
-          {/* Username Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaUser className="text-lg" />
-            </div>
-            <input
-              type="text"
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0"
-              placeholder="Admin"
-            />
-          </div>
-
-          {/* Password Field */}
-          <div className="flex items-center w-full border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition">
-            {/* Lock Icon */}
-            <div className="px-4 py-3 text-gray-500 border-r border-gray-300">
-              <FaLock className="text-lg" />
-            </div>
-
-            {/* Password Input */}
-            <input
-              type={showPassword ? "text" : "password"}
-              className="w-full px-3 py-2 text-gray-700 bg-white outline-none"
-              placeholder="Admin Password"
-            />
-
-            {/* Toggle Visibility Button */}
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="px-4 text-gray-500 focus:outline-none"
-            >
-              {showPassword ? (
-                <FaEye className="text-lg" />
-              ) : (
-                <FaEyeSlash className="text-lg" />
+        <form onSubmit={handleSubmit} className="space-y-3 w-full">
+          <div className="space-y-3 w-full">
+            {/* Username Field */}
+            <div>
+              <div
+                className={`flex items-center w-full border ${
+                  touched.username && !formData.username
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              >
+                <div
+                  className={`px-4 py-3 ${
+                    touched.username && !formData.username
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } border-r border-gray-300`}
+                >
+                  <FaUser className="text-lg" />
+                </div>
+                <input
+                  type="text"
+                  name="username"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
+                    touched.username && !formData.username
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  value={formData.username}
+                  onChange={handleChange}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, username: true }))
+                  }
+                  placeholder="Admin"
+                />
+              </div>
+              {touched.username && !formData.username && (
+                <p className="text-red-500 text-sm mt-1">
+                  Please enter admin username
+                </p>
               )}
+            </div>
+
+            {/* Password Field */}
+            <div>
+              <div
+                className={`flex items-center w-full border ${
+                  touched.password && !formData.password
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              >
+                <div
+                  className={`px-4 py-3 ${
+                    touched.password && !formData.password
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } border-r border-gray-300`}
+                >
+                  <FaLock className="text-lg" />
+                </div>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
+                    touched.password && !formData.password
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  value={formData.password}
+                  onChange={handleChange}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, password: true }))
+                  }
+                  placeholder="Password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className={`px-4 ${
+                    touched.password && !formData.password
+                      ? "text-red-500"
+                      : "text-gray-500"
+                  } focus:outline-none`}
+                >
+                  {showPassword ? (
+                    <FaEye className="text-lg" />
+                  ) : (
+                    <FaEyeSlash className="text-lg" />
+                  )}
+                </button>
+              </div>
+              {touched.password && !formData.password && (
+                <p className="text-red-500 text-sm mt-1">
+                  Please enter your password
+                </p>
+              )}
+            </div>
+
+            {/* Show loading indicator if loading */}
+            {loading && (
+              <div className="flex justify-center">
+                <LoadingSpinner />
+              </div>
+            )}
+
+            {/* Error Message */}
+            {error && (
+              <p className="text-red-500 text-sm text-center mt-2">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#213555] text-white py-3 rounded-lg hover:bg-[#395886] transition duration-300 flex items-center justify-center"
+            >
+              {loading ? <LoadingSpinner /> : "Login"}
             </button>
           </div>
-
-          <button className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150  text-white mt-10 p-3 rounded-lg shadow-md">
-            Login
-          </button>
-        </div>
-
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(-1)} // Goes back to the previous page
-          className="mt-10 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
-          style={{ width: "50px", height: "50px" }} // Square shape
-        >
-          <FaArrowLeft className="text-xl" />
-        </button>
-
+        </form>
       </div>
+
       {/* Right Panel - Map */}
       <div className="w-2/3 hidden lg:block">
         <iframe

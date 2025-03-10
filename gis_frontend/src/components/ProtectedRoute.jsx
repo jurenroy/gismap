@@ -7,62 +7,100 @@ import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
 import { useState, useEffect } from "react";
 
 function ProtectedRoute({ children }) {
-  // State to track if the user is authorized
   const [isAuthorized, setIsAuthorized] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Effect to check authentication status on mount
-  useEffect(() => {
-    auth().catch((error) => {
-      console.error(error);
-      setIsAuthorized(false);
-    });
-  }, []);
-
-  // mao pud ni ang overall refresh token functions...
-  // dri gikan or ang mag bahala para sa refresh token nato mga sirs
   // Function to refresh the access token using the refresh token
   const refreshToken = async () => {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN);
+    if (!refreshToken) {
+      setIsAuthorized(false);
+      setIsLoading(false);
+      return false;
+    }
+
     try {
-      // Request a new access token from the backend
-      const response = await api.post("/api/token/refresh/", {
+      const response = await api.post("/auth/jwt/refresh/", {
         refresh: refreshToken,
-      }); // mag try siya og send og response sa kani nga route with the refresh token nga maoy mag hatag saatoa og bago nga access token
-      if (response.status === 200) {
-        // Store the new access token in localStorage
-        localStorage.setItem(ACCESS_TOKEN, response.data.access); // kung successful ang pag send sa refresh token, i store ang bago na access token sa local storage
-      } else {
-        setIsAuthorized(false);
+      });
+      
+      if (response.status === 200 && response.data.access) {
+        localStorage.setItem(ACCESS_TOKEN, response.data.access);
+        return true;
       }
+      
+      throw new Error('Invalid refresh response');
     } catch (error) {
-      console.error(error);
+      console.error('Token refresh failed:', error);
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem('userData');
       setIsAuthorized(false);
+      setIsLoading(false);
+      return false;
     }
   };
 
-  // Function to check if the access token is valid and refresh if needed
-  const auth = async () => {
-    const token = localStorage.getItem(ACCESS_TOKEN);
-    if (!token) {
-      setIsAuthorized(false);
-      return;
-    }
-    const decoded = jwtDecode(token);
-    const tokenExpiration = decoded.exp;
-    const now = Date.now() / 1000; // para ang date in seconds
-
-    if (tokenExpiration < now) {
-      await refreshToken();
-    } else {
-      setIsAuthorized(true);
+  // Function to check token validity
+  const isTokenValid = (token) => {
+    try {
+      const decoded = jwtDecode(token);
+      const now = Date.now() / 1000;
+      return decoded.exp > now;
+    } catch (error) {
+      console.error('Token validation failed:', error);
+      return false;
     }
   };
 
-  if (isAuthorized === null) {
-    return <div>Loading...</div>;
+  // Function to check authentication status
+  const checkAuth = async () => {
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      
+      if (!token) {
+        setIsAuthorized(false);
+        setIsLoading(false);
+        return;
+      }
+
+      if (isTokenValid(token)) {
+        setIsAuthorized(true);
+        setIsLoading(false);
+        return;
+      }
+
+      // Token is expired, try to refresh
+      const refreshSuccessful = await refreshToken();
+      setIsAuthorized(refreshSuccessful);
+      setIsLoading(false);
+    } catch (error) {
+      console.error('Auth check failed:', error);
+      setIsAuthorized(false);
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
   }
 
-  return isAuthorized ? children : <Navigate to="/user/login" />;
+  // Redirect to login if not authorized
+  if (!isAuthorized) {
+    return <Navigate to="/" replace />;
+  }
+
+  // Render protected content
+  return children;
 }
 
 export default ProtectedRoute;
