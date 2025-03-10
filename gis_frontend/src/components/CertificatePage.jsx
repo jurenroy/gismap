@@ -10,7 +10,7 @@ export default function Dashboard() {
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar */}
       <aside
-        className={`bg-white w-64 p-5 border-r shadow-lg transition-transform ${
+        className={`bg-white w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-64"
         } md:translate-x-0 fixed md:relative h-full`}
       >
@@ -22,17 +22,27 @@ export default function Dashboard() {
               className="h-[50px] w-auto"
             />
           </div>
-          <button className="md:hidden" onClick={() => setIsSidebarOpen(false)}>
-            <X size={24} />
-          </button>
         </div>
-        <div className="mb-8">
-          <div className="text-base font-semibold text-[#213555] mb-4 uppercase">
+        <div className="w-full h-[2px] bg-[#213555] mt-2 border-b border-[#213555]"></div>
+        <div className="mt-2">
+          <div className="text-base font-semibold text-[#213555] uppercase">
+            <button
+              onClick={() => navigate("/user/homepage")}
+              className="flex items-center gap-3 w-full p-2 text-[#213555] hover:bg-[#213555] hover:text-white rounded-lg transition duration-300 text-left"
+            >
+              Homepage
+            </button>
             <button
               onClick={() => navigate("/user/certificate")}
-              className="flex items-center gap-3 w-full px-3 py-2 text-[#213555] hover:bg-[#213555]/5 rounded-lg transition-colors text-left"
+              className="flex items-center gap-3 w-full p-2 text-[#213555] hover:bg-[#213555] hover:text-white rounded-lg transition duration-300 text-left"
             >
               Certificate
+            </button>
+            <button
+              onClick={() => navigate("/user/settings")}
+              className="flex items-center gap-3 w-full p-2 text-[#213555] hover:bg-[#213555] hover:text-white rounded-lg transition duration-300 text-left"
+            >
+              Settings
             </button>
           </div>
         </div>
@@ -40,20 +50,73 @@ export default function Dashboard() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col">
-        {/* Navbar */}
-        <header className="bg-white p-4 shadow-md flex items-center justify-between md:hidden">
-          <button className="p-2" onClick={() => setIsSidebarOpen(true)}>
-            <Menu size={24} />
-          </button>
-          <h2 className="text-lg font-semibold">Dashboard</h2>
-        </header>
-
         {/* Content Area */}
-        <main className="p-6 flex-1 overflow-y-auto">
-          <h1 className="text-2xl font-bold mb-4">Welcome to the Dashboard</h1>
-          <p className="text-gray-600">
-            This is where your content will be displayed.
-          </p>
+        <main className="text-white p-6 flex-1 overflow-y-auto bg-[#213555]">
+          <h1 className="text-4xl font-bold mx-10 my-4">Certificate</h1>
+          <div className="overflow-x-auto mt-10 mx-10">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    ID
+                  </th>
+                  <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Assessor
+                  </th>
+                  <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                <tr className="hover:bg-gray-50">
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                      Approved
+                    </div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm font-medium text-gray-900">
+                      CERT-01
+                    </div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">John Doe</div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <a
+                      href={``} // Replace with the actual path to the PDF
+                      className="text-sm text-blue-600 hover:underline"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Download PDF
+                    </a>
+                  </td>
+                </tr>
+                {/* Add more sample rows as needed */}
+                <tr className="hover:bg-gray-50">
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
+                      For Review
+                    </div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm font-medium text-gray-900">
+                      CERT-02
+                    </div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">Jane Smith</div>
+                  </td>
+                  <td className="border px-6 py-4 whitespace-nowrap text-center">
+                    <span className="text-sm text-gray-400">Not Approved</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </main>
       </div>
     </div>
