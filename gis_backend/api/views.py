@@ -639,33 +639,40 @@ class PolygonCreateView(generics.CreateAPIView):
 
 # mao ni code ang mag save sa polygon padulong sa backend
 class SavePolygonView(APIView):
-    permission_classes = [IsAuthenticated]  # Ensure only authenticated users can create polygons
+    permission_classes = [IsAuthenticated]
 
-    def get_location_name(self, lat, lng):
-        """ Get location name using OpenStreetMap Nominatim API """
-        try:
-            time.sleep(1)  # Respect API rate limits
-            url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&zoom=18&addressdetails=1"
-            headers = {"User-Agent": "DENR-MGB-GIS/1.0"}
-            response = requests.get(url, headers=headers)
-            if response.status_code == 200:
-                data = response.json()
-                return data.get("display_name", "Unknown location")
-        except Exception as e:
-            print(f"Error fetching location name: {e}")
+    def get_location_name(self, lat, lng, retries=3):
+        """ Get location name from OpenStreetMap API with retries. """
+        url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&zoom=18&addressdetails=1"
+        headers = {"User-Agent": "DENR-MGB-GIS/1.0"}
+
+        for _ in range(retries):
+            try:
+                response = requests.get(url, headers=headers, timeout=5)
+                if response.status_code == 200:
+                    return response.json().get("display_name", "Unknown location")
+            except requests.RequestException as e:
+                print(f"Retrying due to error: {e}")
+
         return "Unknown location"
+
+    def validate_geometry(self, geojson):
+        """Validate GeoJSON format before saving."""
+        try:
+            return GEOSGeometry(str(geojson))
+        except GEOSException as e:
+            print(f"Invalid geometry: {e}")
+            return None
 
     def post(self, request):
         try:
-            session_id = request.data.get("session_id", str(uuid.uuid4()))
-            geometry_type = request.data.get("geometry_type", "").lower()
+            session_id = request.data.get("session_id") or str(uuid.uuid4())
+            geometry_type = request.data.get("geometry_type", "").capitalize()
 
-            if "geom" not in request.data and geometry_type != "marker":
+            if "geom" not in request.data and geometry_type != "Marker":
                 return Response({"error": "Geometry data is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-            geometry_type = geometry_type.capitalize()  # Normalize capitalization
             name = request.data.get("name", f"{geometry_type}_{session_id}")
-
             marker_point = None
             location_name = None
 
@@ -677,13 +684,15 @@ class SavePolygonView(APIView):
                 barangay = municipal = province = sitio = proponent = index_code = ""
                 shape_area = shape_length = 0
             else:
-                geom = GEOSGeometry(str(request.data["geom"]))
+                geom = self.validate_geometry(request.data["geom"])
+                if geom is None:
+                    return Response({"error": "Invalid geometry format"}, status=status.HTTP_400_BAD_REQUEST)
+
                 centroid = geom.centroid
                 latitude, longitude = centroid.y, centroid.x
                 marker_point = Point(longitude, latitude, srid=4326)
                 location_name = self.get_location_name(latitude, longitude)
 
-                # Extract fields with default values
                 barangay = request.data.get("barangay", "Unknown Barangay")
                 municipal = request.data.get("municipal", "Unknown Municipality")
                 province = request.data.get("province", "Unknown Province")
@@ -695,7 +704,7 @@ class SavePolygonView(APIView):
 
             polygon = Polygons(
                 session_id=session_id,
-                user=request.user,  # 🔥 Assign logged-in user (Fixes IntegrityError)
+                user=request.user,
                 geometry=geom,
                 marker=marker_point,
                 barangay=barangay,
@@ -718,97 +727,178 @@ class SavePolygonView(APIView):
             )
             polygon.save()
 
-            return Response({
-                "message": f"{geometry_type} saved", 
-                "id": polygon.fid, 
-                "session_id": session_id,
-                "location_name": location_name
-            })
+            return Response({"message": f"{geometry_type} saved", "id": polygon.fid, "session_id": session_id})
 
         except Exception as e:
-            print(f"Error in SavePolygonView: {e}")
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # kani na code ang mag export sa polygon as shp, kml, gpx, and geojson data!!!
 class ExportPolygonView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = []
 
     def get(self, request, *args, **kwargs):
-        export_format = request.query_params.get("format", "").lower()
+        export_format = kwargs.get("export_format", "").lower()
+        print(f"Received format: {export_format}")
         export_formats = ["shp", "kml", "gpx", "geojson"]
+        print(f"Valid formats: {export_formats}")
 
         if export_format not in export_formats:
             return Response({"error": "Invalid format"}, status=400)
 
-        output_filename = f"polygons.{export_format}"
-        output_path = os.path.join(settings.MEDIA_ROOT, output_filename)
+        session_id = kwargs.get("session_id")
+        polygons = Polygons.objects.filter(session_id=session_id) if session_id else Polygons.objects.all()
 
-        try:
-            session_id = kwargs.get('session_id')
-            polygons = Polygons.objects.filter(session_id=session_id) if session_id else Polygons.objects.all()
+        if not polygons.exists():
+            return Response({"error": "No polygons found"}, status=404)
 
-            if not polygons.exists():
-                return Response({"error": "No polygons found"}, status=404)
+        output_dir = os.path.join(settings.MEDIA_ROOT, "exports")
+        os.makedirs(output_dir, exist_ok=True)
 
-            # Select driver based on format
-            driver_mapping = {
-                "shp": "ESRI Shapefile",
-                "kml": "KML",
-                "gpx": "GPX",
-                "geojson": "GeoJSON"
-            }
-            driver_name = driver_mapping.get(export_format)
-            driver = ogr.GetDriverByName(driver_name)
-            if driver is None:
-                return Response({"error": f"Failed to get driver for {driver_name}"}, status=500)
+        if export_format == "shp":
+            # Create SHP files inside a directory
+            shp_dir = os.path.join(output_dir, f"polygons_{session_id}")
+            os.makedirs(shp_dir, exist_ok=True)
 
-            if os.path.exists(output_path):
-                os.remove(output_path)
+            shapefile_path = os.path.join(shp_dir, "polygons.shp")
 
-            ds = driver.CreateDataSource(output_path)
+            driver = ogr.GetDriverByName("ESRI Shapefile")
+            ds = driver.CreateDataSource(shapefile_path)
             if ds is None:
-                return Response({"error": "Failed to create export file"}, status=500)
+                return Response({"error": "Failed to create SHP file"}, status=500)
 
-            # Set spatial reference (WGS 84 - EPSG:4326)
             srs = osr.SpatialReference()
-            srs.ImportFromEPSG(4326)
+            srs.ImportFromEPSG(4326)  # Set projection to WGS84 (EPSG:4326)
             layer = ds.CreateLayer("polygons", srs, ogr.wkbPolygon)
 
-            # Add fields
-            layer.CreateField(ogr.FieldDefn("name", ogr.OFTString))
-            layer.CreateField(ogr.FieldDefn("area", ogr.OFTReal))
+            # Create fields with GDAL's laundered names
+            layer.CreateField(ogr.FieldDefn("shape_leng", ogr.OFTReal))  # Match GDAL's renaming
+            layer.CreateField(ogr.FieldDefn("shape_area", ogr.OFTReal))
+            layer.CreateField(ogr.FieldDefn("sitio", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("barangay", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("municipal", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("assessed_b", ogr.OFTString))  # Match GDAL's renaming
+            layer.CreateField(ogr.FieldDefn("index_code", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("proponent", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("province", ogr.OFTString))  # "prov"
+            layer.CreateField(ogr.FieldDefn("type", ogr.OFTString))
+            layer.CreateField(ogr.FieldDefn("latitude", ogr.OFTReal))
+            layer.CreateField(ogr.FieldDefn("longitude", ogr.OFTReal))
 
             for poly in polygons:
+                print(f"DEBUG: ID: {poly.fid}, Shape Length: {poly.shape_length}, Assessed By: {poly.assessed_by}")  
+
                 if not poly.geometry:
                     continue  # Skip empty geometry
 
-                geom = ogr.CreateGeometryFromWkt(poly.geometry.wkt)
-                if geom is None:
-                    continue  # Skip invalid geometries
-
                 feature = ogr.Feature(layer.GetLayerDefn())
-                feature.SetField("name", poly.index_code if poly.index_code else "Unknown")
-                feature.SetField("area", poly.shape_area if poly.shape_area else 0.0)
-                feature.SetGeometry(geom)
 
+                # Force values to avoid missing data
+                feature.SetField("shape_leng", float(poly.shape_length) if poly.shape_length else 0.0)  # Ensure float
+                feature.SetField("shape_area", float(poly.shape_area) if poly.shape_area else 0.0)
+                feature.SetField("sitio", poly.sitio if poly.sitio else "N/A")
+                feature.SetField("barangay", poly.barangay if poly.barangay else "N/A")
+                feature.SetField("municipal", poly.municipal if poly.municipal else "N/A")
+                feature.SetField("assessed_b", poly.assessed_by if poly.assessed_by else "N/A")  
+                feature.SetField("index_code", poly.index_code if poly.index_code else "N/A")
+                feature.SetField("proponent", poly.proponent if poly.proponent else "N/A")
+                feature.SetField("province", poly.province if poly.province else "N/A")  
+                feature.SetField("type", poly.type if poly.type else "N/A")
+                feature.SetField("latitude", float(poly.latitude) if poly.latitude else 0.0)
+                feature.SetField("longitude", float(poly.longitude) if poly.longitude else 0.0)
+
+                geom = ogr.CreateGeometryFromWkt(poly.geometry.wkt)
+                feature.SetGeometry(geom)
                 layer.CreateFeature(feature)
-                feature = None  # Clear memory
+                
 
             ds = None  # Close dataset
 
-            return FileResponse(open(output_path, "rb"), as_attachment=True, filename=output_filename)
+            # Create ZIP file
+            zip_filename = f"polygons_{session_id}.zip"
+            zip_path = os.path.join(output_dir, zip_filename)
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+                for file in os.listdir(shp_dir):
+                    zipf.write(os.path.join(shp_dir, file), file)
 
-        except Exception as e:
-            logger.error(f"Error exporting polygons: {str(e)}")
-            return Response({"error": "An unexpected error occurred while exporting."}, status=500)
+            # Clean up the extracted files
+            for file in os.listdir(shp_dir):
+                os.remove(os.path.join(shp_dir, file))
+            os.rmdir(shp_dir)
+            print(f"Exporting polygon ID: {poly.fid}, Shape Length: {poly.shape_length}")
+            return FileResponse(open(zip_path, "rb"), as_attachment=True, filename=zip_filename)
+
+        # Other formats (KML, GPX, GeoJSON)
+        driver_mapping = {
+            "kml": "KML",
+            "gpx": "GPX",
+            "geojson": "GeoJSON",
+        }
+
+        driver_name = driver_mapping.get(export_format)
+        output_filename = f"polygons.{export_format}"
+        output_path = os.path.join(output_dir, output_filename)
+
+        driver = ogr.GetDriverByName(driver_name)
+        if driver is None:
+            return Response({"error": f"Failed to get driver for {driver_name}"}, status=500)
+
+        if os.path.exists(output_path):
+            os.remove(output_path)
+
+        ds = driver.CreateDataSource(output_path)
+        if ds is None:
+            return Response({"error": "Failed to create export file"}, status=500)
+
+        srs = osr.SpatialReference()
+        srs.ImportFromEPSG(4326)
+        layer = ds.CreateLayer("polygons", srs, ogr.wkbPolygon)
+
+        layer.CreateField(ogr.FieldDefn("shape_leng", ogr.OFTReal))  # Match GDAL's renaming
+        layer.CreateField(ogr.FieldDefn("shape_area", ogr.OFTReal))
+        layer.CreateField(ogr.FieldDefn("sitio", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("barangay", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("municipal", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("assessed_b", ogr.OFTString))  # Match GDAL's renaming
+        layer.CreateField(ogr.FieldDefn("index_code", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("proponent", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("province", ogr.OFTString))  # "prov"
+        layer.CreateField(ogr.FieldDefn("type", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("latitude", ogr.OFTReal))
+        layer.CreateField(ogr.FieldDefn("longitude", ogr.OFTReal))
+
+        for poly in polygons:
+            if not poly.geometry:
+                continue
+
+            feature = ogr.Feature(layer.GetLayerDefn())
+            feature.SetField("shape_leng", float(poly.shape_length) if poly.shape_length else 0.0)  # Ensure float
+            feature.SetField("shape_area", float(poly.shape_area) if poly.shape_area else 0.0)
+            feature.SetField("sitio", poly.sitio if poly.sitio else "N/A")
+            feature.SetField("barangay", poly.barangay if poly.barangay else "N/A")
+            feature.SetField("municipal", poly.municipal if poly.municipal else "N/A")
+            feature.SetField("assessed_b", poly.assessed_by if poly.assessed_by else "N/A")  
+            feature.SetField("index_code", poly.index_code if poly.index_code else "N/A")
+            feature.SetField("proponent", poly.proponent if poly.proponent else "N/A")
+            feature.SetField("province", poly.province if poly.province else "N/A")  
+            feature.SetField("type", poly.type if poly.type else "N/A")
+            feature.SetField("latitude", float(poly.latitude) if poly.latitude else 0.0)
+            feature.SetField("longitude", float(poly.longitude) if poly.longitude else 0.0)
+
+            geom = ogr.CreateGeometryFromWkt(poly.geometry.wkt)
+            feature.SetGeometry(geom)
+            layer.CreateFeature(feature)
+
+        ds = None  # Close dataset
+
+        return FileResponse(open(output_path, "rb"), as_attachment=True, filename=output_filename)
 
 
 
 
 
 class PolygonSubmissionsView(APIView):
-    permission_classes = [AllowAny]  # Change to IsAuthenticated for production
+    permission_classes = [IsAuthenticated]  # Change to IsAuthenticated for production
     
     def get(self, request):
         try:

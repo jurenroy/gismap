@@ -55,36 +55,6 @@ const ShapefileSubmissionList = () => {
     } finally {
       setLoading(false);
     }
-
-    // Mock data for testing styles
-    // const mockSubmissions = [
-    //   {
-    //     id: 1,
-    //     certificate_id: "CERT-01",
-    //     user_details: { username: "Jun Gabriel" },
-    //     proponent: "Housing",
-    //     submission_date: "2025-01-01",
-    //     available_formats: ["geojson", "shp", "kml"],
-    //   },
-    //   {
-    //     id: 2,
-    //     certificate_id: "CERT-02",
-    //     user_details: { username: "Go Jumpy" },
-    //     proponent: "Mining",
-    //     submission_date: "2025-02-18",
-    //     available_formats: ["geojson", "shp", "kml"],
-    //   },
-    //   {
-    //     id: 3,
-    //     certificate_id: "CERT-03",
-    //     user_details: { username: "Jay Justine Rojo" },
-    //     proponent: "Sand and Gravel",
-    //     submission_date: "2025-03-22",
-    //     available_formats: ["geojson", "shp", "kml"],
-    //   },
-    // ];
-    // setSubmissions(mockSubmissions);
-    // setLoading(false);
   };
 
   const handleFormatChange = (submissionId, value) => {
@@ -101,24 +71,26 @@ const ShapefileSubmissionList = () => {
   const handleDownload = async (submissionId, format) => {
     try {
       // Get the file path from the submission ID
-      const submissionPath = submissions.find(
-        (s) => s.id === submissionId
-      )?.file_path;
+      const submissionPath = submissions.find((s) => s.id === submissionId)?.file_path;
       if (!submissionPath) {
         throw new Error("Submission path not found");
       }
-
+  
       // Extract the UUID from the file path
       const pathParts = submissionPath.split("/");
       const uuid = pathParts[pathParts.length - 1];
-
-      // Create download URL
-      const downloadUrl = `${
-        import.meta.env.VITE_API_URL
-      }/api/export-polygons/${uuid}/${format}/`;
-
+  
+      // Create download URL using session_id
+      const downloadUrl = `${import.meta.env.VITE_API_URL}/api/export-polygons/${uuid}/${format}/`;
+  
       // Trigger download
-      window.open(downloadUrl, "_blank");
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.target = "_blank"; // Optional: If you want to open in a new tab
+      a.download = `submission_${uuid}.${format}`; // Set the filename
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     } catch (err) {
       console.error("Error downloading file:", err);
       alert("Failed to download file. Please try again.");
@@ -195,7 +167,7 @@ const ShapefileSubmissionList = () => {
                 Client
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Proponent
+                Email Address
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                 Date
@@ -228,7 +200,7 @@ const ShapefileSubmissionList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
-                    {submission.proponent || "Not specified"}
+                    {submission.email || "Not specified"}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
