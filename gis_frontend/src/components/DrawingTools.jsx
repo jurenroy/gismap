@@ -509,19 +509,19 @@ const DrawingTools = () => {
       setStatusMessage("Error: Invalid GeoJSON data");
       return;
     }
-
+  
     if (!geojson.features) {
       console.error("GeoJSON data missing features array", geojson);
       setStatusMessage("Error: Invalid GeoJSON format (missing features)");
       return;
     }
-
+  
     try {
       // Clear existing GeoServer layers
       if (geoServerLayersRef.current) {
         geoServerLayersRef.current.clearLayers();
       }
-
+  
       // Create GeoJSON layer with styling
       const geoJsonLayer = L.geoJSON(geojson, {
         style: {
@@ -531,114 +531,90 @@ const DrawingTools = () => {
           weight: 3,
         },
         onEachFeature: (feature, layer) => {
-          // Add popups with properties
-          if (feature.properties) {
-            // Log the feature properties to see what's available
-            console.log("Feature properties:", feature.properties);
-
-            // Get area and perimeter for formatting - check for common field names in shapefiles
-            const area =
-              feature.properties.Area ||
-              feature.properties.area ||
-              feature.properties.SHAPE_AREA ||
-              feature.properties.Shape_Area ||
-              feature.properties.shape_area ||
-              feature.properties.AREA ||
-              "";
-
-            const perimeter =
-              feature.properties.Perimeter ||
-              feature.properties.perimeter ||
-              feature.properties.SHAPE_LEN ||
-              feature.properties.SHAPE_LENGTH ||
-              feature.properties.Shape_Leng ||
-              feature.properties.shape_length ||
-              feature.properties.LENGTH ||
-              "";
-
-            // We'll bind the popup after the layer is added to the map to avoid the getCenter error
-            // Store the feature properties to use later
-            layer._popupProperties = {
-              area,
-              perimeter,
-              feature,
-            };
-          }
+          // Log the feature properties to debug
+          console.log("Feature properties:", feature.properties);
+  
+          // Check for common shape length field names
+          const perimeter =
+            feature.properties.shape_leng ||
+            feature.properties.shape_length ||
+            feature.properties.SHAPE_LENG ||
+            feature.properties.SHAPE_LENGTH ||
+            feature.properties.Shape_Leng ||
+            feature.properties.Shape_Length ||
+            feature.properties.LENGTH ||
+            "";
+  
+          // Check for common area field names
+          const area =
+            feature.properties.shape_area ||
+            feature.properties.SHAPE_AREA ||
+            feature.properties.Shape_Area ||
+            feature.properties.Area ||
+            feature.properties.area ||
+            feature.properties.AREA ||
+            "";
+  
+          // Store feature properties for the popup
+          layer._popupProperties = {
+            area,
+            perimeter,
+            feature,
+          };
         },
       });
-
+  
       // Check if the GeoJSON layer has any layers
       if (geoJsonLayer.getLayers().length === 0) {
         console.warn("GeoJSON data contains no valid geometries");
-        setStatusMessage(
-          "Warning: No valid geometries found in the uploaded file"
-        );
+        setStatusMessage("Warning: No valid geometries found in the uploaded file");
         return;
       }
-
+  
       // Add each feature to the GeoServer layer group
       geoJsonLayer.eachLayer((layer) => {
         // Add area and coordinates for polygons
         if (layer instanceof L.Polygon && layer.feature) {
           // Calculate area if not already present
-          if (
-            !layer.feature.properties.area &&
-            !layer.feature.properties.Area &&
-            !layer.feature.properties.SHAPE_AREA &&
-            !layer.feature.properties.Shape_Area &&
-            !layer.feature.properties.shape_area &&
-            !layer.feature.properties.AREA
-          ) {
+          if (!layer.feature.properties.area && !layer.feature.properties.shape_area) {
             const area = calculateArea(layer);
-            layer.feature.properties.Area = area;
+            layer.feature.properties.shape_area = area;
           }
-
+  
           // Get coordinates if not already present
           if (!layer.feature.properties.coordinates) {
             const latlngs = layer.getLatLngs()[0];
             layer.feature.properties.coordinates = formatCoordinates(latlngs);
           }
-
+  
           // Calculate perimeter if not already present
-          if (
-            !layer.feature.properties.perimeter &&
-            !layer.feature.properties.Perimeter &&
-            !layer.feature.properties.SHAPE_LEN &&
-            !layer.feature.properties.SHAPE_LENGTH &&
-            !layer.feature.properties.Shape_Leng &&
-            !layer.feature.properties.shape_length &&
-            !layer.feature.properties.LENGTH
-          ) {
+          if (!layer.feature.properties.perimeter && !layer.feature.properties.shape_leng) {
             const perimeter = calculatePerimeter(layer);
-            layer.feature.properties.Perimeter = perimeter;
+            layer.feature.properties.shape_leng = perimeter;
           }
         }
-
+  
         // Add the layer to the GeoServer layers group
         geoServerLayersRef.current.addLayer(layer);
-
+  
         // Now that the layer is added to the map, we can safely get its center and bind the popup
         if (layer._popupProperties) {
           const { area, perimeter, feature } = layer._popupProperties;
-
+  
           // Get center coordinates for the polygon - now safe because layer is added to map
           const center = layer.getCenter
             ? layer.getCenter()
             : layer.getLatLngs && layer.getLatLngs()[0]
             ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
             : { lat: 0, lng: 0 };
-
-          // Create popup content with the exact format requested
+  
+          // Create popup content with the correct shape length
           const popupContent = `<div class="popup-content m-2">
-            <h3 class="text-center text-xl font-bold text-[#213555]">${
-              feature.properties.Type ||
-              feature.properties.type ||
-              feature.properties.TYPE ||
-              "N/A"
-            }</h3>
-            <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black"> ${
-              perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"
-            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong>  
+            <span class="font-medium text-black">
+              ${perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"}
+            </span>
+            </p>
             <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black"> ${
               area ? parseFloat(area).toFixed(7) : "N/A"
             }</span></p>
@@ -699,21 +675,20 @@ const DrawingTools = () => {
               6
             )}</span></p>
           </div>`;
-
+  
           layer.bindPopup(popupContent);
-
+  
           // Clean up the temporary property
           delete layer._popupProperties;
         }
       });
-
+  
       // Fit the map to the GeoJSON bounds if there are features
       if (geojson.features.length > 0) {
         try {
           map.fitBounds(geoServerLayersRef.current.getBounds());
         } catch (e) {
           console.warn("Could not fit bounds to features:", e);
-          // If fitting bounds fails, try to center on the first feature
           if (geoJsonLayer.getLayers()[0]) {
             const firstLayer = geoJsonLayer.getLayers()[0];
             if (firstLayer.getLatLng) {
@@ -724,24 +699,13 @@ const DrawingTools = () => {
           }
         }
       }
-
+  
       console.log(`Loaded ${geojson.features.length} features onto the map`);
-      setStatusMessage(
-        `Successfully loaded ${geojson.features.length} features from uploaded file`
-      );
-
-      // Clear status message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
+      setStatusMessage(`Successfully loaded ${geojson.features.length} features from uploaded file`);
+  
     } catch (error) {
       console.error("Error loading GeoJSON on map:", error);
       setStatusMessage(`Error loading data: ${error.message}`);
-
-      // Clear status message after 10 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 10000);
     }
   };
 
@@ -1428,7 +1392,7 @@ const DrawingTools = () => {
       // Store the radius explicitly to ensure it's preserved
       layer.feature.properties._isCircle = true;
       layer.feature.properties._radius = radius;
-      
+
       // Store data for saving to backend
       const data = {
         area: circleMetrics.area,
@@ -1813,7 +1777,9 @@ const DrawingTools = () => {
 
             if (!response.ok) {
               console.error("Error saving polygon:", responseText);
-              throw new Error(`Failed to save polygon: ${response.status} ${response.statusText}`);
+              throw new Error(
+                `Failed to save polygon: ${response.status} ${response.statusText}`
+              );
             }
 
             // Parse the response if it's valid JSON
@@ -1888,7 +1854,9 @@ const DrawingTools = () => {
 
             // Update popup with error message
             item.layer.bindPopup(`<div>
-              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <h4>Error Saving ${
+                item.type.charAt(0).toUpperCase() + item.type.slice(1)
+              }</h4>
               <p>${error.message || "Unknown error"}</p>
             </div>`);
           }
@@ -1896,30 +1864,33 @@ const DrawingTools = () => {
           // Handle circle saving
           const center = item.layer.getLatLng();
           const radius = item.layer.getRadius();
-          
+
           // Convert circle to polygon WKT
           // Create a polygon that approximates the circle
           const points = 32; // Number of points to use for the circle approximation
           let wkt = "POLYGON((";
-          
+
           for (let i = 0; i <= points; i++) {
             const angle = (i / points) * 2 * Math.PI;
-            const lng = center.lng + (radius * Math.cos(angle) / 111320 * Math.cos(center.lat * Math.PI / 180));
-            const lat = center.lat + (radius * Math.sin(angle) / 110574);
+            const lng =
+              center.lng +
+              ((radius * Math.cos(angle)) / 111320) *
+                Math.cos((center.lat * Math.PI) / 180);
+            const lat = center.lat + (radius * Math.sin(angle)) / 110574;
             wkt += `${lng} ${lat}`;
             if (i < points) {
               wkt += ",";
             }
           }
-          
+
           wkt += "))";
-          
+
           // Get circle metrics
           const circleMetrics = calculateCircleMetrics(item.layer);
-          
+
           // Get current date for month and year
           const now = new Date();
-          
+
           // Use form data if available, otherwise use defaults
           const formData = item.data?.formData || {
             sitio: "Unknown",
@@ -1931,7 +1902,7 @@ const DrawingTools = () => {
             assessed_by: "",
             index_code: "",
           };
-          
+
           // Prepare data for backend
           const circleData = {
             geom: wkt,
@@ -1952,10 +1923,10 @@ const DrawingTools = () => {
             index_code: formData.index_code,
             name: `Circle_${center.lat.toFixed(6)}_${center.lng.toFixed(6)}`,
           };
-          
+
           console.log("Saving circle data:", circleData);
           console.log("Circle geometry_type:", circleData.geometry_type);
-          
+
           // Send data to backend
           setStatusMessage("Saving circle to database...");
           try {
@@ -1984,7 +1955,9 @@ const DrawingTools = () => {
 
             if (!response.ok) {
               console.error("Error saving circle:", responseText);
-              throw new Error(`Failed to save circle: ${response.status} ${response.statusText}`);
+              throw new Error(
+                `Failed to save circle: ${response.status} ${response.statusText}`
+              );
             }
 
             // Parse the response if it's valid JSON
@@ -2010,7 +1983,7 @@ const DrawingTools = () => {
             // Update popup with success message
             item.layer.bindPopup(`<div>
               <h4>Circle Saved Successfully</h4>
-              <p>Radius: ${(radius).toFixed(2)} m</p>
+              <p>Radius: ${radius.toFixed(2)} m</p>
               <p>Shape Leng: ${circleMetrics.perimeter}</p>
               <p>Shape Area: ${circleMetrics.area}</p>
               <p>Barangay: ${formData.barangay}</p>
@@ -2049,20 +2022,23 @@ const DrawingTools = () => {
 
             // Update popup with error message
             item.layer.bindPopup(`<div>
-              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <h4>Error Saving ${
+                item.type.charAt(0).toUpperCase() + item.type.slice(1)
+              }</h4>
               <p>${error.message || "Unknown error"}</p>
             </div>`);
           }
         } else if (item.type === "marker") {
           // Handle marker saving
           const latlng = item.layer.getLatLng();
-          
+
           // Get current date for month and year
           const now = new Date();
 
           // Get location name if available
-          const locationName = item.layer.feature?.properties?.locationName || "Unknown Location";
-          
+          const locationName =
+            item.layer.feature?.properties?.locationName || "Unknown Location";
+
           // Prepare data for backend
           const markerData = {
             geometry_type: "Marker", // Explicitly set as Marker
@@ -2073,10 +2049,10 @@ const DrawingTools = () => {
             year: now.getFullYear(),
             type: "User Marker",
           };
-          
+
           console.log("Saving marker data:", markerData);
           console.log("Marker geometry_type:", markerData.geometry_type);
-          
+
           // Send data to backend
           setStatusMessage("Saving marker to database...");
           try {
@@ -2105,7 +2081,9 @@ const DrawingTools = () => {
 
             if (!response.ok) {
               console.error("Error saving marker:", responseText);
-              throw new Error(`Failed to save marker: ${response.status} ${response.statusText}`);
+              throw new Error(
+                `Failed to save marker: ${response.status} ${response.statusText}`
+              );
             }
 
             // Parse the response if it's valid JSON
@@ -2144,14 +2122,16 @@ const DrawingTools = () => {
 
             // Update popup with error message
             item.layer.bindPopup(`<div>
-              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <h4>Error Saving ${
+                item.type.charAt(0).toUpperCase() + item.type.slice(1)
+              }</h4>
               <p>${error.message || "Unknown error"}</p>
             </div>`);
           }
         } else if (item.type === "polyline") {
           // Handle polyline saving - similar to polygon but with different WKT format
           const latlngs = item.layer.getLatLngs();
-          
+
           // Convert to WKT format
           let wkt = "LINESTRING(";
           latlngs.forEach((latlng, index) => {
@@ -2161,13 +2141,13 @@ const DrawingTools = () => {
             }
           });
           wkt += ")";
-          
+
           // Calculate length
           const length = calculatePolylineLength(item.layer);
-          
+
           // Get current date for month and year
           const now = new Date();
-          
+
           // Use form data if available, otherwise use defaults
           const formData = item.data?.formData || {
             sitio: "Unknown",
@@ -2179,7 +2159,7 @@ const DrawingTools = () => {
             assessed_by: "",
             index_code: "",
           };
-          
+
           // Prepare data for backend
           const lineData = {
             geom: wkt,
@@ -2196,10 +2176,10 @@ const DrawingTools = () => {
             assessed_by: formData.assessed_by,
             index_code: formData.index_code,
           };
-          
+
           console.log("Saving polyline data:", lineData);
           console.log("Polyline geometry_type:", lineData.geometry_type);
-          
+
           // Send data to backend
           setStatusMessage("Saving polyline to database...");
           try {
@@ -2228,7 +2208,9 @@ const DrawingTools = () => {
 
             if (!response.ok) {
               console.error("Error saving polyline:", responseText);
-              throw new Error(`Failed to save polyline: ${response.status} ${response.statusText}`);
+              throw new Error(
+                `Failed to save polyline: ${response.status} ${response.statusText}`
+              );
             }
 
             // Parse the response if it's valid JSON
@@ -2237,7 +2219,9 @@ const DrawingTools = () => {
               result = JSON.parse(responseText);
             } catch (error) {
               console.error("Error parsing response as JSON:", error);
-              result = { message: "Polyline saved but couldn't parse response" };
+              result = {
+                message: "Polyline saved but couldn't parse response",
+              };
             }
 
             console.log("Polyline saved successfully:", result);
@@ -2268,7 +2252,9 @@ const DrawingTools = () => {
 
             // Update popup with error message
             item.layer.bindPopup(`<div>
-              <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+              <h4>Error Saving ${
+                item.type.charAt(0).toUpperCase() + item.type.slice(1)
+              }</h4>
               <p>${error.message || "Unknown error"}</p>
             </div>`);
           }
@@ -2279,7 +2265,9 @@ const DrawingTools = () => {
 
         // Update popup with error message
         item.layer.bindPopup(`<div>
-          <h4>Error Saving ${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</h4>
+          <h4>Error Saving ${
+            item.type.charAt(0).toUpperCase() + item.type.slice(1)
+          }</h4>
           <p>${error.message || "Unknown error"}</p>
         </div>`);
       }
@@ -2375,7 +2363,9 @@ const DrawingTools = () => {
             <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black"> ${
               properties.province || "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${
+              properties.type || "N/A"
+            }</span></p>
         </div>
         <div class="text-center">
             <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#1a2a44]">Add Information</button>
@@ -2466,12 +2456,19 @@ const DrawingTools = () => {
         <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
           properties.province || "N/A"
         }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${
+          properties.type || "N/A"
+        }</span></p>
         ${
-          center ?
-        `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>
-            ` : ""
+          center
+            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
+                6
+              )}</span></p>
+        <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
+          6
+        )}</span></p>
+            `
+            : ""
         }
         <p class="mt-4 text-center">
             <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:hover:bg-[#1a2a44]">Add Information</button>
@@ -2824,7 +2821,9 @@ const DrawingTools = () => {
                         >
                           <option value="">Select Province</option>
                           <option value="Abra">Abra</option>
-                          <option value="Agusan del Norte">Agusan del Norte</option>
+                          <option value="Agusan del Norte">
+                            Agusan del Norte
+                          </option>
                           <option value="Agusan del Sur">Agusan del Sur</option>
                           <option value="Aklan">Aklan</option>
                           <option value="Albay">Albay</option>
@@ -2841,20 +2840,28 @@ const DrawingTools = () => {
                           <option value="Bukidnon">Bukidnon</option>
                           <option value="Bulacan">Bulacan</option>
                           <option value="Cagayan">Cagayan</option>
-                          <option value="Camarines Norte">Camarines Norte</option>
+                          <option value="Camarines Norte">
+                            Camarines Norte
+                          </option>
                           <option value="Camarines Sur">Camarines Sur</option>
                           <option value="Camiguin">Camiguin</option>
                           <option value="Capiz">Capiz</option>
                           <option value="Catanduanes">Catanduanes</option>
                           <option value="Cavite">Cavite</option>
                           <option value="Cebu">Cebu</option>
-                          <option value="Compostela Valley">Compostela Valley</option>
+                          <option value="Compostela Valley">
+                            Compostela Valley
+                          </option>
                           <option value="Cotabato">Cotabato</option>
                           <option value="Davao de Oro">Davao de Oro</option>
-                          <option value="Davao del Norte">Davao del Norte</option>
+                          <option value="Davao del Norte">
+                            Davao del Norte
+                          </option>
                           <option value="Davao del Sur">Davao del Sur</option>
                           <option value="Davao Oriental">Davao Oriental</option>
-                          <option value="Dinagat Islands">Dinagat Islands</option>
+                          <option value="Dinagat Islands">
+                            Dinagat Islands
+                          </option>
                           <option value="Eastern Samar">Eastern Samar</option>
                           <option value="Guimaras">Guimaras</option>
                           <option value="Ifugao">Ifugao</option>
@@ -2865,22 +2872,38 @@ const DrawingTools = () => {
                           <option value="Kalinga">Kalinga</option>
                           <option value="La Union">La Union</option>
                           <option value="Laguna">Laguna</option>
-                          <option value="Lanao del Norte">Lanao del Norte</option>
+                          <option value="Lanao del Norte">
+                            Lanao del Norte
+                          </option>
                           <option value="Lanao del Sur">Lanao del Sur</option>
                           <option value="Leyte">Leyte</option>
                           <option value="Maguindanao">Maguindanao</option>
                           <option value="Marinduque">Marinduque</option>
                           <option value="Masbate">Masbate</option>
-                          <option value="Misamis Occidental">Misamis Occidental</option>
-                          <option value="Misamis Oriental">Misamis Oriental</option>
-                          <option value="Mountain Province">Mountain Province</option>
-                          <option value="Negros Occidental">Negros Occidental</option>
-                          <option value="Negros Oriental">Negros Oriental</option>
+                          <option value="Misamis Occidental">
+                            Misamis Occidental
+                          </option>
+                          <option value="Misamis Oriental">
+                            Misamis Oriental
+                          </option>
+                          <option value="Mountain Province">
+                            Mountain Province
+                          </option>
+                          <option value="Negros Occidental">
+                            Negros Occidental
+                          </option>
+                          <option value="Negros Oriental">
+                            Negros Oriental
+                          </option>
                           <option value="Northern Samar">Northern Samar</option>
                           <option value="Nueva Ecija">Nueva Ecija</option>
                           <option value="Nueva Vizcaya">Nueva Vizcaya</option>
-                          <option value="Occidental Mindoro">Occidental Mindoro</option>
-                          <option value="Oriental Mindoro">Oriental Mindoro</option>
+                          <option value="Occidental Mindoro">
+                            Occidental Mindoro
+                          </option>
+                          <option value="Oriental Mindoro">
+                            Oriental Mindoro
+                          </option>
                           <option value="Palawan">Palawan</option>
                           <option value="Pampanga">Pampanga</option>
                           <option value="Pangasinan">Pangasinan</option>
@@ -2896,14 +2919,24 @@ const DrawingTools = () => {
                           <option value="Southern Leyte">Southern Leyte</option>
                           <option value="Sultan Kudarat">Sultan Kudarat</option>
                           <option value="Sulu">Sulu</option>
-                          <option value="Surigao del Norte">Surigao del Norte</option>
-                          <option value="Surigao del Sur">Surigao del Sur</option>
+                          <option value="Surigao del Norte">
+                            Surigao del Norte
+                          </option>
+                          <option value="Surigao del Sur">
+                            Surigao del Sur
+                          </option>
                           <option value="Tarlac">Tarlac</option>
                           <option value="Tawi-Tawi">Tawi-Tawi</option>
                           <option value="Zambales">Zambales</option>
-                          <option value="Zamboanga del Norte">Zamboanga del Norte</option>
-                          <option value="Zamboanga del Sur">Zamboanga del Sur</option>
-                          <option value="Zamboanga Sibugay">Zamboanga Sibugay</option>
+                          <option value="Zamboanga del Norte">
+                            Zamboanga del Norte
+                          </option>
+                          <option value="Zamboanga del Sur">
+                            Zamboanga del Sur
+                          </option>
+                          <option value="Zamboanga Sibugay">
+                            Zamboanga Sibugay
+                          </option>
                         </select>
                       </label>
                     ) : (
