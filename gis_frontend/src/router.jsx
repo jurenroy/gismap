@@ -1,11 +1,12 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import UserHomePage from "./pages/Home/UserHomePage.jsx";
+import UserMapPage from "./pages/User/UserMapPage.jsx";
+import Dashboard from "./pages/User/UserDashboard.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
 import AdminRegister from "./pages/Admin/AdminRegister.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
-import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
+import UserRegistrationPage from "./pages/Registration/UserRegistrationPage.jsx";
 import EditProfile from "./components/EditProfile.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
@@ -14,7 +15,6 @@ import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
-import CertificatePage from "./components/CertificatePage.jsx";
 
 function Logout() {
   try {
@@ -47,7 +47,7 @@ function RegisterAndLogout() {
   } catch (error) {
     console.error("Error during register logout:", error);
   }
-  return <RegisterPage />;
+  return <UserRegistrationPage />;
 }
 
 const router = createBrowserRouter([
@@ -86,7 +86,7 @@ const router = createBrowserRouter([
     path: "/user/homepage",
     element: (
       <ProtectedRoute>
-        <UserHomePage />
+        <Dashboard />
       </ProtectedRoute>
     ),
   },
@@ -97,8 +97,8 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/user/certificate",
-    element: <CertificatePage />,
+    path: "/user/map",
+    element: <UserMapPage />,
   },
 
   {

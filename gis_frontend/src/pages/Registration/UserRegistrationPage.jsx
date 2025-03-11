@@ -13,7 +13,7 @@ import api from "../../api";
 
 // RegistrationPage Component
 // Provides a registration interface for new users.
-export default function RegisterPage() {
+export default function UserRegistrationPage() {
   // State to store the first name
   const [first_name, setFirstname] = useState("");
   // State to store the middle name
