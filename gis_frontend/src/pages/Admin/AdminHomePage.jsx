@@ -147,24 +147,6 @@ const NavBar = () => {
   );
 };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 const AdminHomePage = () => {
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState(false);

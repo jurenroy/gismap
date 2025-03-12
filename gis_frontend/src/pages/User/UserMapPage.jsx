@@ -40,9 +40,9 @@ const customIcon = new L.Icon({
   popupAnchor: [1, -34],
 });
 
-// UserHomePage component function
-// This function returns the JSX elements that make up the UserHomePage component
-const UserHomePage = () => {
+// UserMapPage component function
+// This function returns the JSX elements that make up the UserMapPage component
+const UserMapPage = () => {
   return (
     // DrawingProvider component
     // This component provides the drawing context to its child components
@@ -80,4 +80,4 @@ const UserHomePage = () => {
 };
 
 // Exports the UserHomePage component as the default export
-export default UserHomePage;
+export default UserMapPage;
