@@ -2,7 +2,14 @@ import api from "../../api";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import { IoDownload, IoPerson, IoLogOut } from "react-icons/io5";
+import {
+  IoDownload,
+  IoPerson,
+  IoLogOut,
+  IoArrowDown,
+  IoChevronDown,
+  IoChevronUp,
+} from "react-icons/io5";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 
 export default function UserDashboard() {
@@ -16,6 +23,9 @@ export default function UserDashboard() {
   const [locationRemark, setLocationRemark] = useState("");
   const [fileUpload, setFileUpload] = useState("");
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [proponent, setProponent] = useState("");
+  const [indexCode, setIndexCode] = useState("");
+  const [type, setType] = useState("");
 
   useEffect(() => {
     const storedUserData = localStorage.getItem("userData");
@@ -68,32 +78,32 @@ export default function UserDashboard() {
     const errorMessages = [];
 
     if (!sitio) {
-      errorMessages.push('Please enter Sitio.');
+      errorMessages.push("Please enter Sitio.");
       isValid = false;
     }
     if (!barangay) {
-      errorMessages.push('Please enter Barangay.');
+      errorMessages.push("Please enter Barangay.");
       isValid = false;
     }
     if (!province) {
-      errorMessages.push('Please enter Province.');
+      errorMessages.push("Please enter Province.");
       isValid = false;
     }
     if (!municipality) {
-      errorMessages.push('Please enter Municipality.');
+      errorMessages.push("Please enter Municipality.");
       isValid = false;
     }
     if (!locationRemark) {
-      errorMessages.push('Please enter Location Remark.');
+      errorMessages.push("Please enter Location Remark.");
       isValid = false;
     }
     if (!fileUpload) {
-      errorMessages.push('Please upload a file.');
+      errorMessages.push("Please upload a file.");
       isValid = false;
     }
 
     if (!isValid) {
-      alert(errorMessages.join('\n'));
+      alert(errorMessages.join("\n"));
     }
 
     return isValid;
@@ -111,7 +121,7 @@ export default function UserDashboard() {
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar */}
       <aside
-        className={`bg-white w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
+        className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-64"
         } md:translate-x-0 fixed md:relative h-full`}
       >
@@ -124,18 +134,18 @@ export default function UserDashboard() {
             />
           </div>
         </div>
-        <div className="w-full h-[2px] bg-[#213555] mt-2 border-b border-[#213555]"></div>
+        <div className="w-full h-[2px] bg-white mt-2 border-b border-[#213555]"></div>
         <div className="mt-2">
-          <div className="text-base font-semibold text-[#213555] uppercase">
+          <div className="text-base font-semibold uppercase">
             <button
               onClick={() => navigate("/user/homepage")}
-              className="flex items-center gap-3 w-full p-3 text-[#213555] hover:bg-[#213555] hover:text-white rounded-lg transition duration-300 text-left"
+              className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
             >
               Homepage
             </button>
             <button
               onClick={() => navigate("/user/settings")}
-              className="flex items-center gap-3 w-full p-3 text-[#213555] hover:bg-[#213555] hover:text-white rounded-lg transition duration-300 text-left"
+              className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
             >
               Settings
             </button>
@@ -144,7 +154,7 @@ export default function UserDashboard() {
         {/* Logout Button */}
         <div className="absolute bottom-5 left-5 right-5">
           <button
-            className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#213555] text-white rounded-lg hover:bg-[#1a2a44] transition-colors font-medium"
+            className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-white text-[#213555] rounded-lg hover:bg-gray-800 hover:text-white transition-colors font-medium"
             onClick={handleLogout}
           >
             <IoLogOut className="text-xl" />
@@ -154,8 +164,10 @@ export default function UserDashboard() {
       </aside>
 
       {/* Right Panel with Table and Form */}
-      <div className="flex-1 flex flex-col p-6 overflow-y-auto bg-[#213555]">
-        <h1 className="text-4xl font-bold mx-10 mt-5 text-white">Dashboard</h1>
+      <div className="flex-1 flex flex-col p-6 overflow-y-auto bg-white">
+        <h1 className="text-4xl font-bold mx-10 mt-5 text-[#213555]">
+          Dashboard
+        </h1>
         <div className="mt-8 mx-10">
           <table className="h-full w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
@@ -196,6 +208,9 @@ export default function UserDashboard() {
                   >
                     Download PDF
                   </a>
+                  <span className="m-4 text-gray-500">
+                    (Last Opened: 2025-03-12 10:00 AM)
+                  </span>
                 </td>
               </tr>
               {/* Add more sample rows as needed */}
@@ -241,128 +256,254 @@ export default function UserDashboard() {
 
         {/* FORMS SECTIONS */}
         <div className="mt-10 mx-10">
-          <h3 className="text-xl font-bold mb-3 text-white">Certificate</h3>
+          <h3 className="text-xl font-bold mb-3 text-[#213555]">Certificate</h3>
         </div>
         <button
-          className={`dropdown-button flex items-center justify-between px-4 py-2 mx-10 text-[#213555] bg-white ${
+          className={`dropdown-button flex items-center justify-between px-4 py-2 mx-10 text-[#213555] bg-[#213555] text-white ${
             isDropdownOpen ? "rounded-t-lg" : "rounded-lg"
-          } hover:bg-[#f0f0f0] hover:text-[#000] transition-all duration-200`}
+          } hover:bg-gray-500 hover:text-white transition-all duration-200`}
           onClick={toggleDropdown}
         >
           Request Form
+          {isDropdownOpen ? (
+            <IoChevronUp className="text-xl" />
+          ) : (
+            <IoChevronDown className="text-xl" />
+          )}
         </button>
         <div
-          className={`h-full dropdown-form shadow-lg p-4 bg-white text-black transition-all duration-300 ease-in-out ${
+          className={`dropdown-form shadow-lg p-4 bg-white text-black transition-all duration-300 ease-in-out ${
             isDropdownOpen
               ? "mx-10 opacity-100 rounded-b-lg"
               : "mx-10 opacity-0 overflow-hidden"
           }`}
         >
           <form onSubmit={handleSubmit}>
-            <div
-              className={`flex items-center w-full border ${
-                (formSubmitted && !sitio) ? "border-red-500" : "border-gray-300"
-              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-            >
-              <input
-                type="text"
-                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                  (formSubmitted && !sitio) ? "placeholder-red-400" : "placeholder-gray-400"
-                }`}
-                id="sitio"
-                name="sitio"
-                value={sitio}
-                onChange={(e) => setSitio(e.target.value)}
-                placeholder="Sitio"
-                required
-              />
+            <div className="flex flex-wrap">
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !sitio ? "border-red-500" : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !sitio
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="sitio"
+                  name="sitio"
+                  value={sitio}
+                  onChange={(e) => setSitio(e.target.value)}
+                  placeholder="Sitio"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !barangay
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !barangay
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="barangay"
+                  name="barangay"
+                  value={barangay}
+                  onChange={(e) => setBarangay(e.target.value)}
+                  placeholder="Barangay"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !municipality
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !municipality
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="municipality"
+                  name="municipality"
+                  value={municipality}
+                  onChange={(e) => setMunicipality(e.target.value)}
+                  placeholder="Municipality"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !province
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !province
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="province"
+                  name="province"
+                  value={province}
+                  onChange={(e) => setProvince(e.target.value)}
+                  placeholder="Province"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !proponent
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !proponent
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="proponent"
+                  name="proponent"
+                  value={proponent}
+                  onChange={(e) => setProponent(e.target.value)}
+                  placeholder="Proponent"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-1/2 border ${
+                  formSubmitted && !indexCode
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !indexCode
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="indexCode"
+                  name="indexCode"
+                  value={indexCode}
+                  onChange={(e) => setIndexCode(e.target.value)}
+                  placeholder="Index Code"
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div
+                className={`flex items-center w-full border ${
+                  formSubmitted && !type ? "border-red-500" : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <select
+                  name="type"
+                  value={type}
+                  onChange={(e) => setType(e.target.value)}
+                  className={`w-full rounded-lg border ${
+                    formSubmitted && !type
+                      ? "border-red-500"
+                      : "border-gray-300"
+                  } shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200`}
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                >
+                  <option value="">Select type of request</option>
+                  <option value="CRT">CRT</option>
+                  <option value="GIR">GIR</option>
+                  <option value="SLF">SLF</option>
+                </select>
+              </div>
+              <div
+                className={`flex items-center w-full border ${
+                  formSubmitted && !locationRemark
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+              >
+                <textarea
+                  id="locationRemark"
+                  name="locationRemark"
+                  rows="4"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !locationRemark
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  value={locationRemark}
+                  onChange={(e) => setLocationRemark(e.target.value)}
+                  placeholder="Other Remarks"
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
+              <div className="flex items-center w-full mx-2">
+                <label htmlFor="fileUpload">Upload File Attachments:</label>
+                <input
+                  type="file"
+                  id="fileUpload"
+                  name="fileUpload"
+                  className={`mt-2 ml-4 border ${
+                    formSubmitted && !fileUpload
+                      ? "border-red-500"
+                      : "border-gray-300"
+                  } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none`}
+                  multiple
+                  required
+                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                />
+              </div>
             </div>
             <div
-              className={`flex items-center w-full border ${
-                (formSubmitted && !barangay) ? "border-red-500" : "border-gray-300"
-              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mt-4 rounded-lg"
+              role="alert"
             >
-              <input
-                type="text"
-                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                  (formSubmitted && !barangay) ? "placeholder-red-400" : "placeholder-gray-400"
-                }`}
-                id="barangay"
-                name="barangay"
-                value={barangay}
-                onChange={(e) => setBarangay(e.target.value)}
-                placeholder="Barangay"
-                required
-              />
+              <p className="font-bold">Note:</p>
+              <p>
+                If you do not have a map attachment file yet, you can create one
+                on your own. Just click the button below to go to the map page.
+              </p>
+              <button
+                type="button"
+                className="mt-2 bg-green-500 text-white rounded-lg px-4 py-2 hover:bg-green-600 transition-all duration-200"
+                onClick={() => {
+                  if (!fileUpload) {
+                    // Redirect to the map page
+                    window.location.href = "/user/map";
+                  }
+                }}
+              >
+                Go to Map Page
+              </button>
             </div>
-            <div
-              className={`flex items-center w-full border ${
-                (formSubmitted && !province) ? "border-red-500" : "border-gray-300"
-              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-            >
-              <input
-                type="text"
-                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                  (formSubmitted && !province) ? "placeholder-red-400" : "placeholder-gray-400"
-                }`}
-                id="province"
-                name="province"
-                value={province}
-                onChange={(e) => setProvince(e.target.value)}
-                placeholder="Province"
-                required
-              />
-            </div>
-            <div
-              className={`flex items-center w-full border ${
-                (formSubmitted && !municipality) ? "border-red-500" : "border-gray-300"
-              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-            >
-              <input
-                type="text"
-                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                  (formSubmitted && !municipality) ? "placeholder-red-400" : "placeholder-gray-400"
-                }`}
-                id="municipality"
-                name="municipality"
-                value={municipality}
-                onChange={(e) => setMunicipality(e.target.value)}
-                placeholder="Municipality"
-                required
-              />
-            </div>
-            <div
-              className={`flex items-center w-full border ${
-                (formSubmitted && !locationRemark) ? "border-red-500" : "border-gray-300"
-              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-            >
-              <textarea
-                id="locationRemark"
-                name="locationRemark"
-                rows="4"
-                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                  (formSubmitted && !locationRemark) ? "placeholder-red-400" : "placeholder-gray-400"
-                }`}
-                value={locationRemark}
-                onChange={(e) => setLocationRemark(e.target.value)}
-                placeholder="Other Remarks"
-              />
-            </div>
-            <label htmlFor="fileUpload">Upload File Attachments:</label>
-            <input
-              type="file"
-              id="fileUpload"
-              name="fileUpload"
-              className={`mt-2 border ${
-                (formSubmitted && !fileUpload) ? 'border-red-500' : 'border-gray-300'
-              } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none`}
-              multiple
-              required
-            />
             <div className="flex items-center justify-end">
               <button
                 type="submit"
-                className="mt-2 bg-blue-500 text-white rounded-lg px-4 py-2 hover:bg-blue-600 transition-all duration-200"
+                className="mt-8 bg-blue-500 text-white rounded-lg px-4 py-2 hover:bg-blue-600 transition-all duration-200"
               >
                 Submit
               </button>
