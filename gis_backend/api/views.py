@@ -14,6 +14,8 @@ from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.db.models import Q
 from django.http import FileResponse
+from django.contrib.auth.decorators import login_required
+
 
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -48,6 +50,13 @@ import math
 from django.http import HttpResponse
 import time
 from osgeo import ogr, osr
+from rest_framework import viewsets
+
+
+from gis.models import RequestForm, generate_index_code, Polygons, RequestForm, RequestFile
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.http import JsonResponse
 
 logger = logging.getLogger(__name__)
 
@@ -635,108 +644,10 @@ class PolygonCreateView(generics.CreateAPIView):
 
 
 
-
-
-# mao ni code ang mag save sa polygon padulong sa backend
-class SavePolygonView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get_location_name(self, lat, lng, retries=3):
-        """ Get location name from OpenStreetMap API with retries. """
-        url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&zoom=18&addressdetails=1"
-        headers = {"User-Agent": "DENR-MGB-GIS/1.0"}
-
-        for _ in range(retries):
-            try:
-                response = requests.get(url, headers=headers, timeout=5)
-                if response.status_code == 200:
-                    return response.json().get("display_name", "Unknown location")
-            except requests.RequestException as e:
-                print(f"Retrying due to error: {e}")
-
-        return "Unknown location"
-
-    def validate_geometry(self, geojson):
-        """Validate GeoJSON format before saving."""
-        try:
-            return GEOSGeometry(str(geojson))
-        except GEOSException as e:
-            print(f"Invalid geometry: {e}")
-            return None
-
-    def post(self, request):
-        try:
-            session_id = request.data.get("session_id") or str(uuid.uuid4())
-            geometry_type = request.data.get("geometry_type", "").capitalize()
-
-            if "geom" not in request.data and geometry_type != "Marker":
-                return Response({"error": "Geometry data is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-            name = request.data.get("name", f"{geometry_type}_{session_id}")
-            marker_point = None
-            location_name = None
-
-            if geometry_type == "Marker":
-                latitude, longitude = float(request.data["latitude"]), float(request.data["longitude"])
-                geom = Point(longitude, latitude, srid=4326)
-                marker_point = geom
-                location_name = self.get_location_name(latitude, longitude)
-                barangay = municipal = province = sitio = proponent = index_code = ""
-                shape_area = shape_length = 0
-            else:
-                geom = self.validate_geometry(request.data["geom"])
-                if geom is None:
-                    return Response({"error": "Invalid geometry format"}, status=status.HTTP_400_BAD_REQUEST)
-
-                centroid = geom.centroid
-                latitude, longitude = centroid.y, centroid.x
-                marker_point = Point(longitude, latitude, srid=4326)
-                location_name = self.get_location_name(latitude, longitude)
-
-                barangay = request.data.get("barangay", "Unknown Barangay")
-                municipal = request.data.get("municipal", "Unknown Municipality")
-                province = request.data.get("province", "Unknown Province")
-                sitio = request.data.get("sitio", "")
-                proponent = request.data.get("proponent", "")
-                shape_area = float(request.data.get("shape_area", 0))
-                shape_length = float(request.data.get("shape_length", 0))
-                index_code = request.data.get("index_code") or "DEFAULT_CODE"
-
-            polygon = Polygons(
-                session_id=session_id,
-                user=request.user,
-                geometry=geom,
-                marker=marker_point,
-                barangay=barangay,
-                municipal=municipal,
-                province=province,
-                sitio=sitio,
-                proponent=proponent,
-                shape_area=shape_area,
-                shape_length=shape_length,
-                month=request.data.get("month", datetime.datetime.now().month),
-                year=request.data.get("year", datetime.datetime.now().year),
-                type=request.data.get("type", "User Submitted"),
-                index_code=index_code,
-                assessed_by=request.data.get("assessed_by", ""),
-                geometry_type=geometry_type,
-                latitude=latitude,
-                longitude=longitude,
-                name=name,
-                location_name=location_name,
-            )
-            polygon.save()
-
-            return Response({"message": f"{geometry_type} saved", "id": polygon.fid, "session_id": session_id})
-
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
 # kani na code ang mag export sa polygon as shp, kml, gpx, and geojson data!!!
 class ExportPolygonView(APIView):
     permission_classes = []
-
+    
     def get(self, request, *args, **kwargs):
         export_format = kwargs.get("export_format", "").lower()
         print(f"Received format: {export_format}")
@@ -746,8 +657,8 @@ class ExportPolygonView(APIView):
         if export_format not in export_formats:
             return Response({"error": "Invalid format"}, status=400)
 
-        session_id = kwargs.get("session_id")
-        polygons = Polygons.objects.filter(session_id=session_id) if session_id else Polygons.objects.all()
+        transaction_id = kwargs.get("transaction_id")
+        polygons = Polygons.objects.filter(transaction_id=transaction_id) if transaction_id else Polygons.objects.all()
 
         if not polygons.exists():
             return Response({"error": "No polygons found"}, status=404)
@@ -757,7 +668,7 @@ class ExportPolygonView(APIView):
 
         if export_format == "shp":
             # Create SHP files inside a directory
-            shp_dir = os.path.join(output_dir, f"polygons_{session_id}")
+            shp_dir = os.path.join(output_dir, f"polygons_{transaction_id}")
             os.makedirs(shp_dir, exist_ok=True)
 
             shapefile_path = os.path.join(shp_dir, "polygons.shp")
@@ -815,7 +726,7 @@ class ExportPolygonView(APIView):
             ds = None  # Close dataset
 
             # Create ZIP file
-            zip_filename = f"polygons_{session_id}.zip"
+            zip_filename = f"polygons_{transaction_id}.zip"
             zip_path = os.path.join(output_dir, zip_filename)
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 for file in os.listdir(shp_dir):
@@ -908,15 +819,15 @@ class PolygonSubmissionsView(APIView):
             
             print("Fetching polygon submissions...")
             
-            # Get all unique session_ids
-            session_ids = Polygons.objects.values_list('session_id', flat=True).distinct()
-            print(f"Found {len(session_ids)} unique session IDs")
+            # Get all unique transaction_ids
+            transaction_ids = Polygons.objects.values_list('transaction_id', flat=True).distinct()
+            print(f"Found {len(transaction_ids)} unique transaction IDs")
             
             submissions_data = []
-            for session_id in session_ids:
+            for transaction_id in transaction_ids:
                 try:
-                    # Get the first polygon for this session
-                    polygon = Polygons.objects.filter(session_id=session_id).first()
+                    # Get the first polygon for this transaction
+                    polygon = Polygons.objects.filter(transaction_id=transaction_id).first()
                     
                     if polygon:
                         # Get user details
@@ -926,20 +837,20 @@ class PolygonSubmissionsView(APIView):
                         
                         # Create submission data with safe fallbacks
                         submission = {
-                            'session_id': session_id,
+                            'transaction_id': transaction_id,
                             'user': {
                                 'first_name': user.first_name if user else 'Unknown',
                                 'last_name': user.last_name if user else 'User',
                             },
                             'proponent': getattr(polygon, 'proponent', 'Not specified'),
                             'created_at': polygon.created_at.strftime('%Y-%m-%d') if hasattr(polygon, 'created_at') else 'Unknown date',
-                            'file_path': f"/media/uploads/{session_id}"
+                            'file_path': f"/media/uploads/{transaction_id}"
                         }
                         
                         submissions_data.append(submission)
                 except Exception as inner_e:
-                    print(f"Error processing session {session_id}: {str(inner_e)}")
-                    # Continue with next session instead of failing completely
+                    print(f"Error processing transaction {transaction_id}: {str(inner_e)}")
+                    # Continue with next transaction instead of failing completely
             
             return Response(submissions_data)
             
@@ -949,3 +860,82 @@ class PolygonSubmissionsView(APIView):
                 {"error": "Failed to retrieve polygon submissions"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+@api_view(['POST'])
+@login_required
+def create_request_form(request):
+    if request.method == "POST":
+        transaction_type = request.POST.get("transaction_type")
+        barangay = request.POST.get("barangay")
+        municipal = request.POST.get("municipal")
+        province = request.POST.get("province")
+        sitio = request.POST.get("sitio", "")
+        proponent = request.POST.get("proponent", "")
+        
+        index_code = generate_index_code(transaction_type)
+        
+        # Create the RequestForm instance
+        request_form = RequestForm.objects.create(
+            user=request.user,
+            transaction_type=transaction_type,
+            index_code=index_code,
+            barangay=barangay,
+            municipal=municipal,
+            province=province,
+            sitio=sitio,
+            proponent=proponent
+        )
+        
+        return redirect('request_form_detail', pk=request_form.pk)  # Redirect to a detail view or confirmation page
+
+    return render(request, 'create_request_form.html')
+
+@api_view(['POST'])
+@login_required
+def upload_request_file(request, request_form_id):
+    if request.method == 'POST' and request.FILES['file']:
+        file = request.FILES['file']
+        file_type = request.POST.get("file_type")
+        
+        # Assuming the file type is correctly passed in the request
+        request_form = RequestForm.objects.get(id=request_form_id)
+
+        # Save the uploaded file
+        request_file = RequestFile.objects.create(
+            request_form=request_form,
+            file=file,
+            file_type=file_type
+        )
+        
+        return JsonResponse({'message': 'File uploaded successfully!', 'file_name': request_file.file.name})
+    
+    return render(request, 'upload_request_file.html')
+
+@api_view(['POST'])
+@login_required
+def create_polygon(request, request_form_id):
+    if request.method == 'POST':
+        # Assuming the client sends polygon data in a geojson-like format
+        polygon_geometry = request.POST.get("geometry")  # The geometry is expected as WKT or GeoJSON
+        shape_area = float(request.POST.get("shape_area", 0))
+        shape_length = float(request.POST.get("shape_length", 0))
+        latitude = float(request.POST.get("latitude", 0))
+        longitude = float(request.POST.get("longitude", 0))
+        
+        request_form = RequestForm.objects.get(id=request_form_id)
+        
+        polygon = Polygons.objects.create(
+            request_form=request_form,
+            geometry=polygon_geometry,  # You may need to process geometry
+            shape_area=shape_area,
+            shape_length=shape_length,
+            latitude=latitude,
+            longitude=longitude
+        )
+
+        return JsonResponse({'message': 'Polygon created successfully!', 'polygon_id': polygon.id})
+    
+    return render(request, 'create_polygon.html')
+
+

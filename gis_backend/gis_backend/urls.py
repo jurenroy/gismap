@@ -20,8 +20,6 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from api.views import (
     CustomTokenObtainPairView, 
     CustomUserViewSet, 
-    AdminHomePageView,
-    SavePolygonView,
     PolygonViewSet,
     StaffLoginView,
     StaffDashboardView
@@ -68,9 +66,6 @@ urlpatterns = [
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
 
-    # This saves polygons from React Leaflet into PostGIS using Django REST API.
-    path("save_polygon/", SavePolygonView.as_view(), name="save_polygon"),
-    
     # API Documentation
     path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

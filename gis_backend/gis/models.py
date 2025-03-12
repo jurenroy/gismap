@@ -72,31 +72,85 @@ class Staff(models.Model):
     class Meta:
         verbose_name = 'Staff User'
         verbose_name_plural = 'Staff Users'
+        
+        
+        
+        
+        
+class RequestForm(models.Model):
+    TRANSACTION_TYPES = [
+        ('CERT', 'CERT'),
+        ('GIR', 'GIR'),
+        ('SLF', 'SLF'),
+    ]
+    
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('on_process', 'On Process'),
+        ('approved', 'Approved'),
+    ]
 
-class Polygons(models.Model):
-    fid = models.AutoField(primary_key=True, unique=True)
-    session_id = models.CharField(max_length=255, default=uuid.uuid4, db_index=True)
-    geometry = models.GeometryField(srid=4326)
-    marker = models.PointField(srid=4326, null=True, blank=True)  
-    shape_length = models.FloatField(null=True, blank=True)
-    shape_area = models.FloatField(null=True, blank=True)
-    sitio = models.CharField(max_length=255, blank=True, null=True)
+    transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requests")
+    transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPES)
+    index_code = models.CharField(max_length=50, unique=True)  # Auto-generated
     barangay = models.CharField(max_length=255)
     municipal = models.CharField(max_length=255)
-    assessed_by = models.CharField(max_length=255, blank=True, null=True)
-    index_code = models.CharField(max_length=50, default='DEFAULT_CODE')
-    proponent = models.CharField(max_length=255, blank=True, null=True)
     province = models.CharField(max_length=255)
-    type = models.CharField(max_length=100)
-    geometry_type = models.CharField(max_length=50, default='Polygon')
-    latitude = models.FloatField(null=True, blank=True)
-    longitude = models.FloatField(null=True, blank=True)
-    month = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
-    year = models.IntegerField(validators=[MinValueValidator(1900), MaxValueValidator(datetime.datetime.now().year)])
-    name = models.CharField(max_length=255, default='Unnamed')  
-    location_name = models.TextField(blank=True, null=True)  
-    created_at = models.DateTimeField(default=now)  
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    sitio = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    proponent = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
 
     def __str__(self):
-        return f"{self.geometry_type} - {self.municipal}, {self.province} ({self.index_code})"
+        return f"{self.transaction_type} - {self.index_code}"
+
+
+def upload_to(instance, filename):
+    """Organizes file uploads into folders based on request ID"""
+    return f"request_files/{instance.request_form.transaction_id}/{filename}"
+
+
+class RequestFile(models.Model):
+    FILE_TYPES = [
+        ('pdf', 'PDF'),
+        ('shp', 'SHP'),
+        ('kml', 'KML'),
+        ('gpx', 'GPX'),
+        ('jpeg', 'JPEG'),
+        ('png', 'PNG'),
+    ]
+
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField(upload_to=upload_to)
+    file_type = models.CharField(max_length=10, choices=FILE_TYPES)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.file_type} - {self.file.name}"
+    
+
+class Polygons(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, blank=True)
+    transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, null=True, blank=True)
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)  
+    geometry = models.GeometryField(srid=4326)  # Stores actual polygon shape
+    shape_length = models.FloatField(null=True, blank=True)
+    shape_area = models.FloatField(null=True, blank=True)
+    latitude = models.FloatField(null=True, blank=True)  # Centroid latitude
+    longitude = models.FloatField(null=True, blank=True)  # Centroid longitude
+
+    def __str__(self):
+        return f"Polygon for {self.request_form.index_code}"
+    
+    
+
+
+def generate_index_code(transaction_type):
+    """Auto-generate index code based on transaction type and date."""
+    from datetime import datetime
+    year_month = datetime.now().strftime("%Y/%m")
+    count = RequestForm.objects.filter(transaction_type=transaction_type).count() + 1
+    prefix = "CERT" if transaction_type == "CERT" else "LD" if transaction_type == "GIR" else "SLF"
+    return f"{prefix}-{year_month}/{count:04d}"  # Example: CERT-2025/03/0001

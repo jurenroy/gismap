@@ -7,6 +7,7 @@ import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
 import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
 import UserRegistrationPage from "./pages/Registration/UserRegistrationPage.jsx";
+import UserProfile from "./pages/User/UserProfilePage.jsx";
 import EditProfile from "./components/EditProfile.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
@@ -92,13 +93,30 @@ const router = createBrowserRouter([
   },
 
   {
+    path: "/user/profile",
+    element: (
+      <ProtectedRoute>
+        <UserProfile />
+      </ProtectedRoute>
+    ),
+  },
+
+  {
     path: "/user/edit-profile",
-    element: <EditProfile />,
+    element: (
+      <ProtectedRoute>
+        <EditProfile />
+      </ProtectedRoute>
+    ),
   },
 
   {
     path: "/user/map",
-    element: <UserMapPage />,
+    element: (
+      <ProtectedRoute>
+        <UserMapPage />
+      </ProtectedRoute>
+    ),
   },
 
   {

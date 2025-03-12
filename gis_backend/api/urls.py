@@ -6,13 +6,15 @@ from .views import (
     check_username_exists,
     home,
     PolygonViewSet,
-    SavePolygonView,
     GeoServerWFSView,
     GeoUploadView,
     validate_superuser,
     AdminHomePageView,
     ExportPolygonView,
     PolygonSubmissionsView,
+    create_request_form,
+    upload_request_file,
+    create_polygon
 )
 
 router = DefaultRouter()
@@ -34,10 +36,23 @@ urlpatterns = [
     path('home/', home, name='home'),
     
     # GIS endpoints
-    path('save-polygon/', SavePolygonView.as_view(), name='save-polygon'),
-    # path("export-polygons/", ExportPolygonView.as_view(), name="export_polygons"),
     path('export-polygons/<uuid:session_id>/<str:export_format>/', ExportPolygonView.as_view(), name='export_polygons'),
     path('polygon-submissions/', PolygonSubmissionsView.as_view(), name='polygon-submissions'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
+
+    # 🔹 NEW: Polygon Status Management
+    path('polygons/<int:fid>/update-status/', PolygonViewSet.as_view({'patch': 'update_status'}), name='update-polygon-status'),
+    path('polygons/status/<str:status>/', PolygonViewSet.as_view({'get': 'list_by_status'}), name='polygons-by-status'),
+    path('polygons/user-submissions/', PolygonViewSet.as_view({'get': 'user_submissions'}), name='user-submitted-polygons'),
+    
+    
+    # Create request form
+    path('request-forms/', create_request_form, name='create-request-form'),
+
+    # Upload request file (PDF, SHP, KML, GPX, etc.)
+    path('request-forms/<int:request_form_id>/upload/', upload_request_file, name='upload-request-file'),
+
+    # Create a polygon for a request form
+    path('request-forms/<int:request_form_id>/polygons/', create_polygon, name='create-polygon'),
 ]

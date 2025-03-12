@@ -171,24 +171,20 @@ const DrawingTools = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
-  const [sessionId, setSessionId] = useState(() => {
-    // Check if session_id exists in localStorage; if not, generate a new one
-    const storedSession = localStorage.getItem("session_id");
-    return storedSession ? storedSession : uuidv4();
+  const [transactionId, setTransactionId] = useState(() => {
+    // Check if transaction_id exists in localStorage; if not, generate a new one
+    const storedTransaction = localStorage.getItem("transaction_id");
+    return storedTransaction ? storedTransaction : uuidv4();
   });
 
   // State for polygon form popup
   const [showPolygonForm, setShowPolygonForm] = useState(false);
   const [currentPolygon, setCurrentPolygon] = useState(null);
   const [polygonFormData, setPolygonFormData] = useState({
-    sitio: "",
-    barangay: "",
-    municipal: "",
-    province: "",
-    proponent: "",
-    type: "User Submitted",
-    assessed_by: "",
-    index_code: "",
+    shape_area: 0,
+    shape_length: 0,
+    latitude: 0,
+    longitude: 0,
   });
 
   // State for storing all drawn items with their data
@@ -1218,7 +1214,11 @@ const DrawingTools = () => {
         });
       }
 
-      if (hasUnsavedChanges || hasDrawings) {
+      // Check if the polygon submission was completed
+      const isSubmissionCompleted = localStorage.getItem("polygon_submission_completed") === "true";
+      
+      // Only show warning if there are unsaved changes and submission is not completed
+      if ((hasUnsavedChanges || hasDrawings) && !isSubmissionCompleted) {
         // Standard way of showing a confirmation dialog
         const message =
           "You have unsaved changes or drawings on the map. If you leave, your changes will be lost.";
@@ -2350,36 +2350,6 @@ const DrawingTools = () => {
               6
             )}</span></h3>
         </div>
-        <hr class="my-2 border-t border-[#213555]"> <!-- Horizontal line added here -->
-        <div class="text-justify text-center">
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black"> ${
-              properties.sitio || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black"> ${
-              properties.barangay || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black"> ${
-              properties.municipal || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black"> ${
-              properties.assessed_by || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black"> ${
-              properties.index_code || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black"> ${
-              properties.proponent || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black"> ${
-              properties.province || "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${
-              properties.type || "N/A"
-            }</span></p>
-        </div>
-        <div class="text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#1a2a44]">Add Information</button>
-        </div>
       </div>`;
     }
 
@@ -2445,30 +2415,6 @@ const DrawingTools = () => {
     return `<div class="popup-content m-2">
         <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
         <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${
-          properties.sitio || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${
-          properties.barangay || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${
-          properties.municipal || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${
-          properties.assessed_by || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${
-          properties.index_code || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${
-          properties.proponent || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${
-          properties.province || "N/A"
-        }</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${
-          properties.type || "N/A"
-        }</span></p>
         ${
           center
             ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
@@ -2480,8 +2426,6 @@ const DrawingTools = () => {
             `
             : ""
         }
-        <p class="mt-4 text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:hover:bg-[#1a2a44]">Add Information</button>
       </div>`;
   };
 

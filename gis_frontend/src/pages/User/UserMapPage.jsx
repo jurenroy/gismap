@@ -1,9 +1,9 @@
 /**
  * UserHomePage Component
- * 
+ *
  * Main component that renders the GIS map interface with all its controls and tools.
  * The map is centered on coordinates [8.48222, 124.64722] with a default zoom level of 13.
- * 
+ *
  * Features:
  * - Interactive map with custom zoom controls
  * - Search functionality
@@ -15,26 +15,26 @@
  */
 
 import React from "react";
-import "../../assets/styles.css"
+import "../../assets/styles.css";
 import CustomZoomControl from "../../components/CustomZoomControl";
 import MapSearch from "../../components/MapSearch";
-import HamburgerMenu from "../../components/HamburgerMenu";
+import CloseMap from "../../components/CloseMap";
 import CustomLayerControl from "../../components/CustomLayerControl";
 import GeoUploadButton from "../../components/GeoUploadButton";
 import DrawingTools from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
 import PolygonSubmitButton from "../../components/PolygonSubmitButton";
 import { DrawingProvider } from "../../context/DrawingContext";
-import {
-  MapContainer
-} from "react-leaflet";
+import { MapContainer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
+import { FaArrowLeft } from "react-icons/fa";
 
 // Custom Marker Icon configuration for map markers
 // This icon is used to display markers on the map
 const customIcon = new L.Icon({
-  iconUrl: "https://cdn.jsdelivr.net/npm/leaflet@1.7.1/dist/images/marker-icon.png",
+  iconUrl:
+    "https://cdn.jsdelivr.net/npm/leaflet@1.7.1/dist/images/marker-icon.png",
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
@@ -54,7 +54,7 @@ const UserMapPage = () => {
         This component renders the map and its controls */}
         <MapContainer
           // Centers the map on specified coordinates
-          center={[8.48222, 124.64722]} 
+          center={[8.48222, 124.64722]}
           // Sets the default zoom level to 13
           zoom={13}
           // Sets the maximum zoom level to 22
@@ -67,7 +67,7 @@ const UserMapPage = () => {
           {/* Map Controls */}
           <CustomZoomControl />
           <MapSearch />
-          <HamburgerMenu />
+          <CloseMap />
           <CustomLayerControl />
           <PolygonSubmitButton />
           <GeoUploadButton />
