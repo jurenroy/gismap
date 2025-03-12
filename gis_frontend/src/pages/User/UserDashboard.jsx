@@ -1,12 +1,8 @@
 import api from "../../api";
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
-  IoDownload,
-  IoPerson,
   IoLogOut,
-  IoArrowDown,
   IoChevronDown,
   IoChevronUp,
 } from "react-icons/io5";
@@ -123,7 +119,7 @@ export default function UserDashboard() {
       <aside
         className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-64"
-        } md:translate-x-0 fixed md:relative h-full`}
+        } md:translate-x-0 fixed md:relative h-full md:w-64`} // Updated for responsiveness
       >
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center">
@@ -144,10 +140,10 @@ export default function UserDashboard() {
               Homepage
             </button>
             <button
-              onClick={() => navigate("/user/settings")}
+              onClick={() => navigate("/user/profile")}
               className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
             >
-              Settings
+              Profile
             </button>
           </div>
         </div>
@@ -168,7 +164,9 @@ export default function UserDashboard() {
         <h1 className="text-4xl font-bold mx-10 mt-5 text-[#213555]">
           Dashboard
         </h1>
-        <div className="mt-8 mx-10">
+        <div className="mt-5 mx-10">
+          {" "}
+          {/* Set your desired height here, e.g., h-96 for 24rem */}
           <table className="h-full w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -235,7 +233,7 @@ export default function UserDashboard() {
               <tr className="hover:bg-gray-50">
                 <td className="border px-6 py-4 whitespace-nowrap text-center">
                   <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
-                    Review
+                    For Review
                   </div>
                 </td>
                 <td className="border px-6 py-4 whitespace-nowrap text-center">
@@ -255,13 +253,15 @@ export default function UserDashboard() {
         </div>
 
         {/* FORMS SECTIONS */}
-        <div className="mt-10 mx-10">
+        <div className="mt-10 mx-10 flex flex-col space-y-4">
+          {" "}
+          {/* Updated for vertical stacking */}
           <h3 className="text-xl font-bold mb-3 text-[#213555]">Certificate</h3>
         </div>
         <button
           className={`dropdown-button flex items-center justify-between px-4 py-2 mx-10 text-[#213555] bg-[#213555] text-white ${
             isDropdownOpen ? "rounded-t-lg" : "rounded-lg"
-          } hover:bg-gray-500 hover:text-white transition-all duration-200`}
+          } hover:bg-gray-800 hover:text-white transition-all duration-200`}
           onClick={toggleDropdown}
         >
           Request Form
@@ -279,11 +279,11 @@ export default function UserDashboard() {
           }`}
         >
           <form onSubmit={handleSubmit}>
-            <div className="flex flex-wrap">
+            <div className="grid grid-cols-2 gap-4">
               <div
-                className={`flex items-center w-1/2 border ${
+                className={`border ${
                   formSubmitted && !sitio ? "border-red-500" : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <input
                   type="text"
@@ -298,15 +298,15 @@ export default function UserDashboard() {
                   onChange={(e) => setSitio(e.target.value)}
                   placeholder="Sitio"
                   required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
               <div
-                className={`flex items-center w-1/2 border ${
+                className={`border ${
                   formSubmitted && !barangay
                     ? "border-red-500"
                     : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <input
                   type="text"
@@ -321,15 +321,15 @@ export default function UserDashboard() {
                   onChange={(e) => setBarangay(e.target.value)}
                   placeholder="Barangay"
                   required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
               <div
-                className={`flex items-center w-1/2 border ${
+                className={`border ${
                   formSubmitted && !municipality
                     ? "border-red-500"
                     : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <input
                   type="text"
@@ -344,15 +344,15 @@ export default function UserDashboard() {
                   onChange={(e) => setMunicipality(e.target.value)}
                   placeholder="Municipality"
                   required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
               <div
-                className={`flex items-center w-1/2 border ${
+                className={`border ${
                   formSubmitted && !province
                     ? "border-red-500"
                     : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <input
                   type="text"
@@ -367,15 +367,15 @@ export default function UserDashboard() {
                   onChange={(e) => setProvince(e.target.value)}
                   placeholder="Province"
                   required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
               <div
-                className={`flex items-center w-1/2 border ${
+                className={`border ${
                   formSubmitted && !proponent
                     ? "border-red-500"
                     : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <input
                   type="text"
@@ -390,61 +390,74 @@ export default function UserDashboard() {
                   onChange={(e) => setProponent(e.target.value)}
                   placeholder="Proponent"
                   required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
-              <div
-                className={`flex items-center w-1/2 border ${
-                  formSubmitted && !indexCode
-                    ? "border-red-500"
-                    : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
-              >
-                <input
-                  type="text"
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                    formSubmitted && !indexCode
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  id="indexCode"
-                  name="indexCode"
-                  value={indexCode}
-                  onChange={(e) => setIndexCode(e.target.value)}
-                  placeholder="Index Code"
-                  required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
-                />
-              </div>
-              <div
-                className={`flex items-center w-full border ${
-                  formSubmitted && !type ? "border-red-500" : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
-              >
-                <select
-                  name="type"
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className={`w-full rounded-lg border ${
+              <div className="flex space-x-4">
+                <div
+                  className={`border ${
                     formSubmitted && !type
                       ? "border-red-500"
                       : "border-gray-300"
-                  } shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200`}
-                  required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition flex-1`}
                 >
-                  <option value="">Select type of request</option>
-                  <option value="CRT">CRT</option>
-                  <option value="GIR">GIR</option>
-                  <option value="SLF">SLF</option>
-                </select>
+                  <select
+                    name="type"
+                    value={type}
+                    onChange={(e) => setType(e.target.value)}
+                    className={`w-full rounded-lg border ${
+                      formSubmitted && !type
+                        ? "border-red-500"
+                        : "border-gray-300"
+                    } shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200 ${
+                      type ? "text-black" : "text-gray-500"
+                    }`}
+                    required
+                    disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  >
+                    <option value="" className="text-gray-500">
+                      Select type of request
+                    </option>
+                    <option value="CRT">CRT</option>
+                    <option value="GIR">GIR</option>
+                    <option value="SLF">SLF</option>
+                  </select>
+                </div>
+
+                <div
+                  className={`border ${
+                    formSubmitted && !newFieldValue
+                      ? "border-red-500"
+                      : "border-gray-300"
+                  } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition flex-1`}
+                >
+                  <input
+                    type="text"
+                    className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                      formSubmitted && !newFieldValue
+                        ? "placeholder-red-400"
+                        : "placeholder-gray-400"
+                    }`}
+                    id="indexCode"
+                    name="indexCode"
+                    value={indexCode}
+                    onChange={(e) => setIndexCode(e.target.value)}
+                    placeholder="Index Code"
+                    required
+                    disabled={!isDropdownOpen}
+                  />
+                </div>
               </div>
+            </div>
+
+            {/* Flex layout for remarks and file upload */}
+            <div className="flex flex-col space-y-4">
               <div
-                className={`flex items-center w-full border ${
+                className={`flex items-center w-full border mt-4 ${
                   formSubmitted && !locationRemark
                     ? "border-red-500"
                     : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition mb-4`}
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <textarea
                   id="locationRemark"
@@ -461,13 +474,13 @@ export default function UserDashboard() {
                   disabled={!isDropdownOpen} // Disable when dropdown is closed
                 />
               </div>
-              <div className="flex items-center w-full mx-2">
+              <div className="flex items-center w-full mx-2 text-[#213555]">
                 <label htmlFor="fileUpload">Upload File Attachments:</label>
                 <input
                   type="file"
                   id="fileUpload"
                   name="fileUpload"
-                  className={`mt-2 ml-4 border ${
+                  className={`mt-2 ml-4 mb-2 border ${
                     formSubmitted && !fileUpload
                       ? "border-red-500"
                       : "border-gray-300"
@@ -476,8 +489,12 @@ export default function UserDashboard() {
                   required
                   disabled={!isDropdownOpen} // Disable when dropdown is closed
                 />
+                <p className="text-sm text-gray-500 ml-5 mt-1">
+                  Note: Please upload only PDF or image files (max size: 5MB).
+                </p>
               </div>
             </div>
+
             <div
               className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mt-4 rounded-lg"
               role="alert"
