@@ -1,11 +1,7 @@
 import api from "../../api";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  IoLogOut,
-  IoChevronDown,
-  IoChevronUp,
-} from "react-icons/io5";
+import { IoLogOut, IoChevronDown, IoChevronUp } from "react-icons/io5";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 
 export default function UserDashboard() {
@@ -22,8 +18,10 @@ export default function UserDashboard() {
   const [proponent, setProponent] = useState("");
   const [indexCode, setIndexCode] = useState("");
   const [type, setType] = useState("");
+  const [usingDrawnPolygon, setUsingDrawnPolygon] = useState(false);
 
   useEffect(() => {
+    // Load user data from localStorage
     const storedUserData = localStorage.getItem("userData");
     if (storedUserData) {
       try {
@@ -33,6 +31,13 @@ export default function UserDashboard() {
       }
     }
 
+    // Check if we have polygon data from the map
+    const hasPolygonData = localStorage.getItem("polygonCompleted") === "true";
+    if (hasPolygonData) {
+      setUsingDrawnPolygon(true);
+    }
+
+    // Fetch user data from API
     const fetchUserData = async () => {
       const token = localStorage.getItem(ACCESS_TOKEN);
       if (!token) {
@@ -105,12 +110,171 @@ export default function UserDashboard() {
     return isValid;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!validateForm()) return;
 
-    // Proceed with form submission logic here
+    try {
+      // Check if we have polygon data from the map
+      const hasPolygonData =
+        localStorage.getItem("polygonCompleted") === "true";
+      const coordinates = localStorage.getItem("coordinates");
+      const shapeArea = localStorage.getItem("shape_area");
+      const shapeLength = localStorage.getItem("shape_length");
+      const latitude = localStorage.getItem("latitude");
+      const longitude = localStorage.getItem("longitude");
+      const geometryType = localStorage.getItem("geometry_type") || "Polygon";
+
+      // Create the request form data
+      const requestFormData = {
+        sitio: sitio,
+        barangay: barangay,
+        municipality: municipality,
+        province: province,
+        location_remark: locationRemark,
+        proponent: proponent,
+        index_code: indexCode,
+        type: type,
+      };
+
+      // Submit the request form first
+      const requestFormResponse = await api.post(
+        "/api/v1/request-forms/",
+        requestFormData
+      );
+
+      if (
+        requestFormResponse.status === 201 ||
+        requestFormResponse.status === 200
+      ) {
+        const requestFormId = requestFormResponse.data.id;
+
+        // Store the request form ID in localStorage for future use
+        localStorage.setItem("request_form_id", requestFormId);
+
+        // If we have polygon data, submit it as well
+        if (
+          hasPolygonData &&
+          coordinates &&
+          shapeArea &&
+          shapeLength &&
+          latitude &&
+          longitude
+        ) {
+          // Parse the coordinates from localStorage
+          const parsedCoordinates = JSON.parse(coordinates);
+
+          // Convert to WKT format for Django GeoDjango
+          const geometryWKT = `${geometryType.toUpperCase()}((${parsedCoordinates
+            .map((coord) => `${coord[0]} ${coord[1]}`)
+            .join(", ")}))`;
+
+          // Create the polygon data object
+          const polygonData = {
+            geometry: geometryWKT,
+            shape_area: parseFloat(shapeArea),
+            shape_length: parseFloat(shapeLength),
+            latitude: parseFloat(latitude),
+            longitude: parseFloat(longitude),
+            transaction_id: requestFormId,
+            // Include additional fields from the form
+            sitio: sitio,
+            barangay: barangay,
+            municipal: municipality,
+            province: province,
+            proponent: proponent,
+            type: type,
+            index_code: indexCode,
+          };
+
+          // Submit the polygon data
+          const polygonResponse = await api.post(
+            `/api/v1/request-forms/${requestFormId}/polygons/`,
+            polygonData
+          );
+
+          if (
+            polygonResponse.status === 201 ||
+            polygonResponse.status === 200
+          ) {
+            // Successfully saved polygon
+            alert("Request form and polygon data submitted successfully!");
+
+            // Clear the localStorage polygon data
+            localStorage.removeItem("polygonCompleted");
+            localStorage.removeItem("coordinates");
+            localStorage.removeItem("shape_area");
+            localStorage.removeItem("shape_length");
+            localStorage.removeItem("latitude");
+            localStorage.removeItem("longitude");
+            localStorage.removeItem("geometry_type");
+
+            // Reset form
+            resetForm();
+          } else {
+            alert(
+              "Request form created but there was an error saving the polygon data."
+            );
+          }
+        } else {
+          // Handle file upload if no polygon data
+          if (fileUpload) {
+            // Create a FormData object for file upload
+            const formData = new FormData();
+            formData.append("request_form_id", requestFormId);
+
+            // Append each file to the FormData
+            for (let i = 0; i < fileUpload.files.length; i++) {
+              formData.append("files", fileUpload.files[i]);
+            }
+
+            // Upload the files
+            const fileResponse = await api.post(
+              "/api/v1/file-uploads/",
+              formData,
+              {
+                headers: {
+                  "Content-Type": "multipart/form-data",
+                },
+              }
+            );
+
+            if (fileResponse.status === 201 || fileResponse.status === 200) {
+              alert("Request form and files submitted successfully!");
+              resetForm();
+            } else {
+              alert(
+                "Request form created but there was an error uploading the files."
+              );
+            }
+          } else {
+            alert("Request form submitted successfully!");
+            resetForm();
+          }
+        }
+      } else {
+        alert("Error creating request form. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error submitting form:", error);
+      alert(`Error: ${error.message || "Unknown error occurred"}`);
+    }
+  };
+
+  // Add a resetForm function to clear the form after submission
+  const resetForm = () => {
+    setSitio("");
+    setBarangay("");
+    setMunicipality("");
+    setProvince("");
+    setLocationRemark("");
+    setFileUpload("");
+    setProponent("");
+    setIndexCode("");
+    setType("");
+    setFormSubmitted(false);
+    setIsDropdownOpen(false);
   };
 
   return (
@@ -486,8 +650,9 @@ export default function UserDashboard() {
                       : "border-gray-300"
                   } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none`}
                   multiple
-                  required
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  required={!usingDrawnPolygon}
+                  disabled={!isDropdownOpen || usingDrawnPolygon}
+                  onChange={(e) => setFileUpload(e.target)}
                 />
                 <p className="text-sm text-gray-500 ml-5 mt-1">
                   Note: Please upload only PDF or image files (max size: 5MB).

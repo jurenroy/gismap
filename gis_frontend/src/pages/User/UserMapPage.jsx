@@ -21,7 +21,7 @@ import MapSearch from "../../components/MapSearch";
 import CloseMap from "../../components/CloseMap";
 import CustomLayerControl from "../../components/CustomLayerControl";
 import GeoUploadButton from "../../components/GeoUploadButton";
-import DrawingTools from "../../components/DrawingTools";
+import DrawingTools  from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
 import PolygonSubmitButton from "../../components/PolygonSubmitButton";
 import { DrawingProvider } from "../../context/DrawingContext";
