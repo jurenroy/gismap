@@ -16,30 +16,58 @@ export default function UserDashboard() {
   const [fileUpload, setFileUpload] = useState("");
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [proponent, setProponent] = useState("");
-  const [indexCode, setIndexCode] = useState("");
   const [type, setType] = useState("");
   const [usingDrawnPolygon, setUsingDrawnPolygon] = useState(false);
   const [polygonSubmitted, setPolygonSubmitted] = useState(false);
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDrawingInstructions, setShowDrawingInstructions] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: "", message: "" });
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [submissions, setSubmissions] = useState([]);
 
   useEffect(() => {
     // Check if we have polygon data from the map
-    const hasPolygonData = localStorage.getItem("polygonCompleted") === "true";
-    if (hasPolygonData) {
-      setUsingDrawnPolygon(true);
+    const polygonGeometry = localStorage.getItem("polygon_geometry");
+    const polygonReady = localStorage.getItem("polygon_ready") === "true";
+    
+    if (polygonGeometry && polygonReady) {
+      console.log("Polygon data found in localStorage");
+    } else {
+      console.log("No polygon data found in localStorage");
+      
+      // Clear polygon data if there's no request form ID
+      // This ensures we start fresh when creating a new form
+      const requestFormId = localStorage.getItem("request_form_id");
+      if (!requestFormId) {
+        localStorage.removeItem("polygon_geometry");
+        localStorage.removeItem("polygon_ready");
+        localStorage.removeItem("shape_area");
+        localStorage.removeItem("shape_length");
+        localStorage.removeItem("latitude");
+        localStorage.removeItem("longitude");
+      }
     }
   }, []);
 
   useEffect(() => {
-    const polygonReady = localStorage.getItem("polygon_ready") === "true";
-    if (polygonReady) {
-      setPolygonSubmitted(true);
-    }
+    // Fetch user's submissions
+    const fetchSubmissions = async () => {
+      try {
+        setLoadingSubmissions(true);
+        const response = await api.get("/api/polygon-submissions/");
+        setSubmissions(response.data);
+        setLoadingSubmissions(false);
+      } catch (error) {
+        console.error("Error fetching submissions:", error);
+        setLoadingSubmissions(false);
+      }
+    };
+    
+    fetchSubmissions();
   }, []);
 
   useEffect(() => {
@@ -57,10 +85,17 @@ export default function UserDashboard() {
     }
   }, []);
 
+  useEffect(() => {
+    const polygonReady = localStorage.getItem("polygon_ready") === "true";
+    if (polygonReady) {
+      setPolygonSubmitted(true);
+    }
+  }, []);
+
   const handleLogout = () => {
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem("userData");
-    navigate("/");
+    navigate("/login");
   };
 
   const toggleDropdown = () => {
@@ -95,10 +130,6 @@ export default function UserDashboard() {
       errorMessages.push("Please upload a file.");
       isValid = false;
     }
-    if (!indexCode) {
-      errorMessages.push("Please enter Index Code.");
-      isValid = false;
-    }
 
     if (!isValid) {
       alert(errorMessages.join("\n"));
@@ -131,7 +162,6 @@ export default function UserDashboard() {
       formData.append("municipal", municipality || "");
       formData.append("province", province || "");
       formData.append("proponent", proponent || "");
-      formData.append("index_code", indexCode || "");
 
       console.log(
         "Submitting request form data:",
@@ -203,6 +233,27 @@ export default function UserDashboard() {
       }
 
       console.log("Polygon data submitted successfully");
+
+      // Clear form data
+      setType("");
+      setSitio("");
+      setBarangay("");
+      setMunicipality("");
+      setProvince("");
+      setProponent("");
+      setFormSubmitted(false);
+      setPolygonSubmitted(true);
+
+      // Clear localStorage
+      localStorage.removeItem("polygon_geometry");
+      localStorage.removeItem("polygon_ready");
+      localStorage.removeItem("shape_area");
+      localStorage.removeItem("shape_length");
+      localStorage.removeItem("latitude");
+      localStorage.removeItem("longitude");
+      localStorage.removeItem("request_form_id");
+
+      // Show success message
       setStatusMessage({
         type: "success",
         message: "Form submitted successfully!",
@@ -239,7 +290,6 @@ export default function UserDashboard() {
     setLocationRemark("");
     setFileUpload("");
     setProponent("");
-    setIndexCode("");
     setType("");
     setFormSubmitted(false);
     setIsDropdownOpen(false);
@@ -277,16 +327,17 @@ export default function UserDashboard() {
         const isReady =
           localStorage.getItem("polygon_ready") === "true" &&
           !!localStorage.getItem("polygon_geometry");
-        console.log("Checking polygon status:", isReady);
-        console.log(
-          "polygon_ready value:",
-          localStorage.getItem("polygon_ready")
-        );
-        console.log(
-          "polygon_geometry exists:",
-          !!localStorage.getItem("polygon_geometry")
-        );
-        setPolygonReady(isReady);
+        
+        if (isReady) {
+          // Only update the UI to show the polygon is ready
+          setPolygonSubmitted(true);
+          setPolygonReady(true);
+          
+          // Log for debugging
+          console.log("Polygon is ready, UI updated to show polygon is submitted");
+          console.log("polygon_ready value:", localStorage.getItem("polygon_ready"));
+          console.log("polygon_geometry exists:", !!localStorage.getItem("polygon_geometry"));
+        }
       };
 
       // Check immediately
@@ -667,30 +718,6 @@ export default function UserDashboard() {
                     <option value="SLF">SLF</option>
                   </select>
                 </div>
-
-                <div
-                  className={`border ${
-                    formSubmitted && !indexCode
-                      ? "border-red-500"
-                      : "border-gray-300"
-                  } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition flex-1`}
-                >
-                  <input
-                    type="text"
-                    className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                      formSubmitted && !indexCode
-                        ? "placeholder-red-400"
-                        : "placeholder-gray-400"
-                    }`}
-                    id="indexCode"
-                    name="indexCode"
-                    value={indexCode}
-                    onChange={(e) => setIndexCode(e.target.value)}
-                    placeholder="Index Code"
-                    required
-                    disabled={!isDropdownOpen}
-                  />
-                </div>
               </div>
             </div>
 
@@ -771,6 +798,7 @@ export default function UserDashboard() {
                   Reset Polygon
                 </button>
                 <button
+                  type="button"
                   className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded"
                   onClick={() => {
                     // Simply open the map page in a new tab

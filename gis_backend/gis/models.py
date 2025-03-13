@@ -78,12 +78,13 @@ class Staff(models.Model):
         
         
 class RequestForm(models.Model):
+    """Model for request forms submitted by users."""
     TRANSACTION_TYPES = [
-        ('CERT', 'CERT'),
+        ('CRT', 'CRT'),
         ('GIR', 'GIR'),
         ('SLF', 'SLF'),
     ]
-    
+
     STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('on_process', 'On Process'),
@@ -93,7 +94,7 @@ class RequestForm(models.Model):
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requests")
     transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPES)
-    index_code = models.CharField(max_length=50, unique=True)  # Auto-generated
+    index_code = models.CharField(max_length=50, unique=True, blank=True)  # Auto-generated
     barangay = models.CharField(max_length=255)
     municipal = models.CharField(max_length=255)
     province = models.CharField(max_length=255)
@@ -102,6 +103,12 @@ class RequestForm(models.Model):
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
+
+    def save(self, *args, **kwargs):
+        # Auto-generate index_code if not provided
+        if not self.index_code:
+            self.index_code = generate_index_code(self.transaction_type)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.transaction_type} - {self.index_code}"
@@ -150,7 +157,7 @@ class Polygons(models.Model):
 def generate_index_code(transaction_type):
     """Auto-generate index code based on transaction type and date."""
     from datetime import datetime
-    year_month = datetime.now().strftime("%Y/%m")
+    year_month = datetime.now().strftime("%Y%m")  # Format as YYYYMM without slashes
     count = RequestForm.objects.filter(transaction_type=transaction_type).count() + 1
-    prefix = "CERT" if transaction_type == "CERT" else "LD" if transaction_type == "GIR" else "SLF"
-    return f"{prefix}-{year_month}/{count:04d}"  # Example: CERT-2025/03/0001
+    # Use the transaction_type directly as the prefix
+    return f"{transaction_type}-{year_month}{count:04d}"  # Example: CRT-2025030001
