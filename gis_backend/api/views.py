@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
+from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission, IsAdminUser
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth import get_user_model
@@ -13,7 +13,7 @@ from django.contrib.gis.gdal import DataSource, OGRGeometry
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import JsonResponse, FileResponse
 from django.contrib.auth.decorators import login_required
 
 
@@ -916,21 +916,308 @@ class UploadRequestFileView(APIView):
 
 class CreatePolygonView(APIView):
     def post(self, request, request_form_id):
-        polygon_geometry = request.POST.get("geometry")
-        shape_area = float(request.POST.get("shape_area", 0))
-        shape_length = float(request.POST.get("shape_length", 0))
-        latitude = float(request.POST.get("latitude", 0))
-        longitude = float(request.POST.get("longitude", 0))
+        try:
+            # Get the request form
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Check if the user owns this request form
+            if request_form.user != request.user:
+                return JsonResponse({
+                    'error': 'You do not have permission to add polygons to this request form'
+                }, status=403)
+            
+            # Extract polygon data
+            geometry = request.POST.get("geometry")
+            shape_area = request.POST.get("shape_area", 0)
+            shape_length = request.POST.get("shape_length", 0)
+            latitude = request.POST.get("latitude", 0)
+            longitude = request.POST.get("longitude", 0)
+            
+            # Create the polygon
+            polygon = Polygons.objects.create(
+                request_form=request_form,
+                geometry=GEOSGeometry(geometry),
+                shape_area=shape_area,
+                shape_length=shape_length,
+                latitude=latitude,
+                longitude=longitude
+            )
+            
+            return JsonResponse({
+                'id': polygon.id,
+                'message': 'Polygon created successfully!'
+            }, status=201)
+            
+        except RequestForm.DoesNotExist:
+            return JsonResponse({
+                'error': 'Request form not found'
+            }, status=404)
+        except Exception as e:
+            print(f"Error creating polygon: {str(e)}")
+            return JsonResponse({
+                'error': f'Failed to create polygon: {str(e)}'
+            }, status=400)
 
-        request_form = RequestForm.objects.get(id=request_form_id)
+
+class UserRequestFormsView(APIView):
+    """API view to fetch the user's request forms."""
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        try:
+            print(f"Fetching request forms for user: {request.user.username} (ID: {request.user.id})")
+            
+            # Debug: Check all request forms in the system
+            all_forms = RequestForm.objects.all()
+            print(f"Total request forms in system: {all_forms.count()}")
+            
+            # Debug: Print details of each form
+            for form in all_forms:
+                print(f"Form ID: {form.id}, User: {form.user.username} (ID: {form.user.id}), Transaction: {form.transaction_type}")
+            
+            # Check if a specific user_id is provided (for admin users)
+            user_id = request.query_params.get('user_id')
+            if user_id and request.user.is_staff:
+                try:
+                    target_user = User.objects.get(id=user_id)
+                    request_forms = RequestForm.objects.filter(user=target_user).order_by('-created_at')
+                    print(f"Admin fetching forms for user {target_user.username} (ID: {user_id}). Found {request_forms.count()} forms.")
+                except User.DoesNotExist:
+                    return Response({
+                        'error': f'User with ID {user_id} not found'
+                    }, status=404)
+            else:
+                # Get all request forms for the current user
+                request_forms = RequestForm.objects.filter(user=request.user).order_by('-created_at')
+                print(f"Found {request_forms.count()} request forms for user {request.user.username}")
+            
+            # Prepare the response data
+            response_data = {
+                "request_forms": []
+            }
+            
+            for form in request_forms:
+                # Get the assessor's name if available
+                assessor_name = None
+                if form.approved_by:
+                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                
+                # Get the PDF file if available
+                pdf_file = None
+                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+                if request_files.exists():
+                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
+                
+                # Format the created_at date and time
+                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                
+                # Add the form data to the response
+                response_data["request_forms"].append({
+                    "id": form.id,
+                    "index_code": form.index_code,
+                    "transaction_type": form.transaction_type,
+                    "status": form.status,
+                    "created_at": form.created_at,
+                    "date_submitted": date_submitted,
+                    "assessor": assessor_name,
+                    "pdf_file": pdf_file,
+                    "barangay": form.barangay,
+                    "municipal": form.municipal,
+                    "province": form.province,
+                    "sitio": form.sitio,
+                    "proponent": form.proponent
+                })
+            
+            print(f"Returning {len(response_data['request_forms'])} request forms to user {request.user.username}")
+            return Response(response_data)
+            
+        except Exception as e:
+            print(f"Error fetching request forms: {str(e)}")
+            return Response({
+                'error': f'Failed to fetch request forms: {str(e)}'
+            }, status=400)
+
+class UserFormsByUserIdView(APIView):
+    """API view to fetch forms by user ID."""
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, user_id):
+        try:
+            # Get the user
+            user = User.objects.get(id=user_id)
+            
+            # Get all request forms for the user
+            request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
+            print(f"Found {request_forms.count()} request forms for user {user.username}")
+            
+            # Prepare the response data
+            response_data = {
+                "request_forms": []
+            }
+            
+            for form in request_forms:
+                # Get the assessor's name if available
+                assessor_name = None
+                if form.approved_by:
+                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                
+                # Get the PDF file if available
+                pdf_file = None
+                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+                if request_files.exists():
+                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
+                
+                # Format the created_at date and time
+                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                
+                # Add the form data to the response
+                response_data["request_forms"].append({
+                    "id": form.id,
+                    "index_code": form.index_code,
+                    "transaction_type": form.transaction_type,
+                    "status": form.status,
+                    "created_at": form.created_at,
+                    "date_submitted": date_submitted,
+                    "assessor": assessor_name,
+                    "pdf_file": pdf_file,
+                    "barangay": form.barangay,
+                    "municipal": form.municipal,
+                    "province": form.province,
+                    "sitio": form.sitio,
+                    "proponent": form.proponent
+                })
+            
+            print(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
+            return Response(response_data)
+            
+        except User.DoesNotExist:
+            return Response({
+                'error': f'User with ID {user_id} not found'
+            }, status=404)
+        except Exception as e:
+            print(f"Error fetching request forms: {str(e)}")
+            return Response({
+                'error': f'Failed to fetch request forms: {str(e)}'
+            }, status=400)
+
+class AdminRequestFormsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        # Check if a user_id query parameter is provided
+        user_id = request.query_params.get('user_id')
         
-        polygon = Polygons.objects.create(
-            request_form=request_form,
-            geometry=polygon_geometry,
-            shape_area=shape_area,
-            shape_length=shape_length,
-            latitude=latitude,
-            longitude=longitude
-        )
+        # Fetch request forms based on user_id if provided, otherwise fetch all
+        if user_id:
+            try:
+                user = User.objects.get(id=user_id)
+                print(f"Filtering request forms for user: {user.username} (ID: {user_id})")
+                request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
+                print(f"Found {request_forms.count()} request forms for user {user.username}")
+            except User.DoesNotExist:
+                print(f"User with ID {user_id} not found")
+                return Response({
+                    'error': f'User with ID {user_id} not found'
+                }, status=404)
+        else:
+            # Fetch all request forms for admin review
+            request_forms = RequestForm.objects.all().order_by('-created_at')
+            print(f"Fetching all request forms. Found {request_forms.count()} forms")
+        
+        # Prepare the response data
+        response_data = {
+            "request_forms": []
+        }
+        
+        for form in request_forms:
+            # Get the user's name
+            user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
+            
+            # Get the assessor's name if available
+            assessor_name = None
+            if form.approved_by:
+                assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+            
+            # Get the PDF file if available
+            pdf_file = None
+            request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+            if request_files.exists():
+                pdf_file = request.build_absolute_uri(request_files.first().file.url)
+            
+            # Format the created_at date and time
+            date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+            
+            # Add the form data to the response
+            response_data["request_forms"].append({
+                "id": form.id,
+                "index_code": form.index_code,
+                "transaction_type": form.transaction_type,
+                "status": form.status,
+                "created_at": form.created_at,
+                "date_submitted": date_submitted,
+                "user_name": user_name,
+                "approved_by": assessor_name,
+                "pdf_file": pdf_file
+            })
+        
+        return Response(response_data)
 
-        return JsonResponse({'message': 'Polygon created successfully!', 'polygon_id': polygon.id})
+    def post(self, request, form_id, action):
+        try:
+            # Get the request form
+            form = RequestForm.objects.get(id=form_id)
+            
+            # Update the form status based on the action
+            if action == 'approve':
+                form.status = 'approved'
+                form.approved_by = request.user
+                form.approved_at = timezone.now()
+                form.save()
+                
+                # Generate PDF for approved request
+                # This would be implemented based on your PDF generation logic
+                
+                return Response({"message": "Request form approved successfully"})
+            
+            elif action == 'reject':
+                form.status = 'rejected'
+                form.save()
+                return Response({"message": "Request form rejected successfully"})
+            
+            else:
+                return Response({"error": "Invalid action"}, status=400)
+            
+        except RequestForm.DoesNotExist:
+            return Response({"error": "Request form not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+
+class RequestFormPDFDownloadView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    
+    def get(self, request, form_id):
+        try:
+            # Get the request form
+            form = RequestForm.objects.get(id=form_id)
+            
+            # Check if the form is approved and has a PDF file
+            if form.status != 'approved':
+                return Response({"error": "Request form is not approved"}, status=400)
+                
+            # Get the PDF file
+            request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+            if not request_files.exists():
+                return Response({"error": "PDF file not found"}, status=404)
+                
+            pdf_file = request_files.first().file
+            
+            # Return the file as a response
+            response = FileResponse(pdf_file.open(), content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="{form.index_code}.pdf"'
+            return response
+            
+        except RequestForm.DoesNotExist:
+            return Response({"error": "Request form not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)

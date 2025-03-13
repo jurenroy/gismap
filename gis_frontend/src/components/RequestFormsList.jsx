@@ -1,0 +1,261 @@
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+import { API_URL, ACCESS_TOKEN } from "../constants";
+import { FaDownload, FaCheck, FaTimes, FaSpinner } from "react-icons/fa";
+
+const RequestFormsList = () => {
+  const [requestForms, setRequestForms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [processingId, setProcessingId] = useState(null);
+
+  useEffect(() => {
+    fetchRequestForms();
+  }, []);
+
+  const fetchRequestForms = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
+      const response = await axios.get(`${API_URL}/admin/request-forms/`, {
+        headers: {
+          Authorization: `JWT ${token}`,
+        },
+      });
+
+      setRequestForms(response.data.request_forms);
+    } catch (error) {
+      console.error("Error fetching request forms:", error);
+      setError("Failed to load request forms. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async (requestId) => {
+    if (!window.confirm("Are you sure you want to approve this request?")) {
+      return;
+    }
+
+    setProcessingId(requestId);
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/approve/`,
+        {},
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+        }
+      );
+
+      // Update the local state
+      setRequestForms((prevForms) =>
+        prevForms.map((form) =>
+          form.id === requestId
+            ? { ...form, status: "approved", approved_by: JSON.parse(localStorage.getItem("userData"))?.username || "Admin" }
+            : form
+        )
+      );
+
+      alert("Request approved successfully!");
+    } catch (error) {
+      console.error("Error approving request:", error);
+      alert("Failed to approve request. Please try again.");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleReject = async (requestId) => {
+    if (!window.confirm("Are you sure you want to reject this request?")) {
+      return;
+    }
+
+    setProcessingId(requestId);
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/reject/`,
+        {},
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+        }
+      );
+
+      // Update the local state
+      setRequestForms((prevForms) =>
+        prevForms.map((form) =>
+          form.id === requestId ? { ...form, status: "rejected" } : form
+        )
+      );
+
+      alert("Request rejected successfully!");
+    } catch (error) {
+      console.error("Error rejecting request:", error);
+      alert("Failed to reject request. Please try again.");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDownload = async (requestId) => {
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      window.open(`${API_URL}/admin/request-forms/${requestId}/download/`, '_blank');
+    } catch (error) {
+      console.error("Error downloading request form:", error);
+      alert("Failed to download request form. Please try again.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <FaSpinner className="animate-spin text-4xl text-[#213555]" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
+    );
+  }
+
+  if (requestForms.length === 0) {
+    return (
+      <div className="bg-gray-100 p-6 rounded-md text-center">
+        <p className="text-gray-600">No request forms found.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-lg shadow-md overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Status
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                ID
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                User
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Transaction Type
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Date Submitted
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {requestForms.map((form) => (
+              <tr key={form.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div
+                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
+                      form.status === "approved"
+                        ? "bg-green-100 text-green-800"
+                        : form.status === "rejected"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-yellow-100 text-yellow-800"
+                    }`}
+                  >
+                    {form.status === "approved"
+                      ? "Approved"
+                      : form.status === "rejected"
+                      ? "Rejected"
+                      : "Pending"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm font-medium text-gray-900">
+                    {form.index_code}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
+                    {form.user_name || "Unknown User"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
+                    {form.transaction_type || "Not specified"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
+                    {new Date(form.created_at).toLocaleDateString()} {new Date(form.created_at).toLocaleTimeString()}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="flex justify-center space-x-2">
+                    {form.status === "pending" ? (
+                      <>
+                        <button
+                          onClick={() => handleApprove(form.id)}
+                          disabled={processingId === form.id}
+                          className="text-green-600 hover:text-green-900 disabled:opacity-50"
+                          title="Approve"
+                        >
+                          {processingId === form.id ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaCheck />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => handleReject(form.id)}
+                          disabled={processingId === form.id}
+                          className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                          title="Reject"
+                        >
+                          {processingId === form.id ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaTimes />
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-gray-400">
+                        {form.status === "approved" ? "Approved by: " + (form.approved_by || "Admin") : "Rejected"}
+                      </span>
+                    )}
+                    {form.status === "approved" && form.pdf_file && (
+                      <button
+                        onClick={() => handleDownload(form.id)}
+                        className="text-blue-600 hover:text-blue-900"
+                        title="Download PDF"
+                      >
+                        <FaDownload />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default RequestFormsList;

@@ -1,57 +1,94 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { API_URL, ACCESS_TOKEN } from "../../constants";
 import api from "../../api";
-import { ACCESS_TOKEN } from "../../constants";
 import { IoLogOut, IoChevronDown, IoChevronUp } from "react-icons/io5";
+import UserRequestFormsList from "../../components/UserRequestFormsList";
 
 export default function UserDashboard() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const navigate = useNavigate();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [userData, setUserData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [polygonReady, setPolygonReady] = useState(false);
+  const [polygonSubmitted, setPolygonSubmitted] = useState(false);
+  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestForms, setRequestForms] = useState([]);
+  const [requestFormsLoading, setRequestFormsLoading] = useState(false);
   const [sitio, setSitio] = useState("");
   const [barangay, setBarangay] = useState("");
   const [province, setProvince] = useState("");
   const [municipality, setMunicipality] = useState("");
   const [locationRemark, setLocationRemark] = useState("");
   const [fileUpload, setFileUpload] = useState("");
-  const [formSubmitted, setFormSubmitted] = useState(false);
   const [proponent, setProponent] = useState("");
   const [type, setType] = useState("");
   const [usingDrawnPolygon, setUsingDrawnPolygon] = useState(false);
-  const [polygonSubmitted, setPolygonSubmitted] = useState(false);
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
-  const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState("dashboard");
+  const [submissions, setSubmissions] = useState([]);
   const [showDrawingInstructions, setShowDrawingInstructions] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: "", message: "" });
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [submissions, setSubmissions] = useState([]);
+
+  // Function to check polygon status
+  const checkPolygonStatus = () => {
+    const polygonReady = localStorage.getItem("polygon_ready") === "true";
+    const hasPolygonGeometry = !!localStorage.getItem("polygon_geometry");
+    
+    console.log("Checking polygon status:");
+    console.log("- polygon_ready:", localStorage.getItem("polygon_ready"));
+    console.log("- polygon_geometry exists:", hasPolygonGeometry);
+    console.log("- polygon_geometry value:", localStorage.getItem("polygon_geometry")?.substring(0, 50) + "...");
+    
+    if (polygonReady && hasPolygonGeometry) {
+      console.log("Polygon is ready and geometry exists, setting polygonReady to true");
+      setPolygonReady(true);
+      setPolygonSubmitted(true);
+      setUsingDrawnPolygon(true);
+    } else {
+      console.log("Polygon is not ready or geometry doesn't exist, setting polygonReady to false");
+      setPolygonReady(false);
+    }
+  };
 
   useEffect(() => {
-    // Check if we have polygon data from the map
-    const polygonGeometry = localStorage.getItem("polygon_geometry");
-    const polygonReady = localStorage.getItem("polygon_ready") === "true";
-    
-    if (polygonGeometry && polygonReady) {
-      console.log("Polygon data found in localStorage");
-    } else {
-      console.log("No polygon data found in localStorage");
-      
-      // Clear polygon data if there's no request form ID
-      // This ensures we start fresh when creating a new form
-      const requestFormId = localStorage.getItem("request_form_id");
-      if (!requestFormId) {
-        localStorage.removeItem("polygon_geometry");
-        localStorage.removeItem("polygon_ready");
-        localStorage.removeItem("shape_area");
-        localStorage.removeItem("shape_length");
-        localStorage.removeItem("latitude");
-        localStorage.removeItem("longitude");
+    // Fetch user data
+    const fetchUserData = async () => {
+      try {
+        const token = localStorage.getItem(ACCESS_TOKEN);
+        if (!token) {
+          navigate("/");
+          return;
+        }
+
+        const response = await axios.get(`${API_URL}/users/me/`, {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+        });
+
+        setUserData(response.data);
+        console.log("User data:", response.data);
+        setIsLoading(false);
+      } catch (error) {
+        console.error("Error fetching user data:", error);
+        setError("Failed to load user data. Please try again.");
+        setIsLoading(false);
       }
-    }
-  }, []);
+    };
+
+    // Check if polygon is ready
+    checkPolygonStatus();
+    
+    fetchUserData();
+    
+  }, [navigate]);
 
   useEffect(() => {
     // Fetch user's submissions
@@ -86,20 +123,60 @@ export default function UserDashboard() {
   }, []);
 
   useEffect(() => {
-    const polygonReady = localStorage.getItem("polygon_ready") === "true";
-    if (polygonReady) {
-      setPolygonSubmitted(true);
+    checkPolygonStatus();
+    
+    // Set up storage event listener to detect changes in localStorage
+    const handleStorageChange = (e) => {
+      console.log("Storage changed:", e);
+      if (e.key === "polygon_ready" || e.key === "polygon_geometry") {
+        console.log(`Storage change detected for ${e.key}, rechecking polygon status`);
+        checkPolygonStatus();
+      }
+    };
+    
+    // Try to set up a BroadcastChannel for cross-tab communication
+    let bc;
+    try {
+      bc = new BroadcastChannel('polygon_data_channel');
+      bc.onmessage = (event) => {
+        console.log("Received message from BroadcastChannel:", event.data);
+        if (event.data.type === 'polygon_ready') {
+          console.log("Polygon ready message received, rechecking polygon status");
+          checkPolygonStatus();
+        }
+      };
+    } catch (e) {
+      console.log("BroadcastChannel not supported, falling back to storage event only");
     }
+    
+    window.addEventListener('storage', handleStorageChange);
+    
+    // Check polygon status every second for the first 10 seconds
+    const intervalId = setInterval(checkPolygonStatus, 1000);
+    const timeoutId = setTimeout(() => {
+      clearInterval(intervalId);
+    }, 10000);
+    
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      if (bc) bc.close();
+      clearInterval(intervalId);
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const handleLogout = () => {
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem("userData");
-    navigate("/login");
+    navigate("/");
   };
 
   const toggleDropdown = () => {
     setIsDropdownOpen(!isDropdownOpen);
+  };
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen(!isSidebarOpen);
   };
 
   const validateForm = () => {
@@ -281,7 +358,6 @@ export default function UserDashboard() {
     }
   };
 
-  // Add a resetForm function to clear the form after submission
   const resetForm = () => {
     setSitio("");
     setBarangay("");
@@ -316,74 +392,7 @@ export default function UserDashboard() {
     resetForm();
   };
 
-  // PolygonSubmissionStatus component to check if polygon has been drawn and submitted
   const PolygonSubmissionStatus = () => {
-    const [polygonReady, setPolygonReady] = useState(false);
-
-    // Check polygon status on initial render and set up interval to check periodically
-    useEffect(() => {
-      // Function to check polygon status
-      const checkPolygonStatus = () => {
-        const isReady =
-          localStorage.getItem("polygon_ready") === "true" &&
-          !!localStorage.getItem("polygon_geometry");
-        
-        if (isReady) {
-          // Only update the UI to show the polygon is ready
-          setPolygonSubmitted(true);
-          setPolygonReady(true);
-          
-          // Log for debugging
-          console.log("Polygon is ready, UI updated to show polygon is submitted");
-          console.log("polygon_ready value:", localStorage.getItem("polygon_ready"));
-          console.log("polygon_geometry exists:", !!localStorage.getItem("polygon_geometry"));
-        }
-      };
-
-      // Check immediately
-      checkPolygonStatus();
-
-      // Set up BroadcastChannel to receive messages from other tabs
-      let bc;
-      try {
-        bc = new BroadcastChannel("polygon_data_channel");
-        bc.onmessage = (event) => {
-          if (event.data.type === "polygon_ready") {
-            // Update localStorage with the received data
-            localStorage.setItem("polygon_ready", "true");
-            localStorage.setItem(
-              "polygon_geometry",
-              event.data.data.polygon_geometry
-            );
-            checkPolygonStatus();
-          }
-        };
-      } catch (e) {
-        console.log(
-          "BroadcastChannel not supported, falling back to localStorage only"
-        );
-      }
-
-      // Set up interval to check every second
-      const intervalId = setInterval(checkPolygonStatus, 1000);
-
-      // Set up storage event listener to detect changes from other tabs
-      const handleStorageChange = (e) => {
-        if (e.key === "polygon_ready") {
-          checkPolygonStatus();
-        }
-      };
-
-      window.addEventListener("storage", handleStorageChange);
-
-      // Clean up on unmount
-      return () => {
-        clearInterval(intervalId);
-        window.removeEventListener("storage", handleStorageChange);
-        if (bc) bc.close();
-      };
-    }, []);
-
     return (
       <div className="ml-8 mt-4">
         <div className="flex items-center mb-3">
@@ -414,7 +423,7 @@ export default function UserDashboard() {
       <aside
         className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-64"
-        } md:translate-x-0 fixed md:relative h-full`} // Updated for responsiveness
+        } md:translate-x-0 fixed md:relative h-full`}
       >
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center">
@@ -460,91 +469,13 @@ export default function UserDashboard() {
           Dashboard
         </h1>
         <div className="mt-5 mx-10">
-          {" "}
-          {/* Set your desired height here, e.g., h-96 for 24rem */}
-          <table className="h-full w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  ID
-                </th>
-                <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Assessor
-                </th>
-                <th className="border px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              <tr className="hover:bg-gray-50">
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
-                    Approved
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm font-medium text-gray-900">
-                    CERT-01
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">John Doe</div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <a
-                    href={``} // Replace with the actual path to the PDF
-                    className="text-sm text-blue-600 hover:underline"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Download PDF
-                  </a>
-                  <span className="m-4 text-gray-500">
-                    (Last Opened: 2025-03-12 10:00 AM)
-                  </span>
-                </td>
-              </tr>
-              {/* Add more sample rows as needed */}
-              <tr className="hover:bg-gray-50">
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
-                    On Process
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm font-medium text-gray-900">
-                    CERT-02
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">Jane Smith</div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <span className="text-sm text-gray-400">Waiting</span>
-                </td>
-              </tr>
-              <tr className="hover:bg-gray-50">
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
-                    For Review
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm font-medium text-gray-900">
-                    CERT-02
-                  </div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">Jane Smith</div>
-                </td>
-                <td className="border px-6 py-4 whitespace-nowrap text-center">
-                  <span className="text-sm text-gray-400">Reviewing</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          {userData ? (
+            <UserRequestFormsList userId={userData.id} />
+          ) : (
+            <div className="flex justify-center items-center h-64">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+            </div>
+          )}
         </div>
 
         {/* FORMS SECTIONS */}

@@ -22,6 +22,7 @@ export default function UserRegistrationPage() {
   const [last_name, setLastname] = useState("");
   // State to store the username
   const [username, setUsername] = useState("");
+  const [phone_number, setPhoneNumber] = useState("");
   // State to store the email
   const [email, setEmail] = useState("");
   // State to store the message for validation feedback
@@ -72,7 +73,7 @@ export default function UserRegistrationPage() {
     });
 
     // Check for required fields
-    if (!first_name || !last_name || !username || !email || !password || !confirmPassword) {
+    if (!first_name || !last_name || !username || !phone_number || !email || !password || !confirmPassword) {
       return;
     }
 
@@ -85,6 +86,7 @@ export default function UserRegistrationPage() {
         middle_name: middle_name.trim(),
         last_name: last_name.trim(),
         username: username.trim(),
+        phone_number: phone_number.trim(),
         email: email.trim(),
         password,
         re_password: confirmPassword,
@@ -175,6 +177,23 @@ export default function UserRegistrationPage() {
               </div>
               {touched.last_name && !last_name && (
                 <p className="text-red-500 text-sm mt-1">Please enter your last name</p>
+              )}
+            </div>
+
+            {/* Phone Number */}
+            <div>
+              <div className={`flex items-center w-full border ${touched.phone_number && !phone_number ? 'border-red-500' : 'border-gray-300'} rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}>
+                <input
+                  type="text"
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${touched.phone_number && !phone_number ? 'placeholder-red-400' : 'placeholder-gray-400'}`}
+                  value={phone_number}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  onBlur={() => setTouched(prev => ({ ...prev, phone_number: true }))}
+                  placeholder="Phone Number"
+                />
+              </div>
+              {touched.phone_number && !phone_number && (
+                <p className="text-red-500 text-sm mt-1">Please enter your phone number</p>
               )}
             </div>
 

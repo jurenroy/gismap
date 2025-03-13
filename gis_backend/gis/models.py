@@ -22,6 +22,7 @@ class User(AbstractUser):
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
     email = models.EmailField(unique=True)
+    phone_number = models.CharField(max_length=11, default="")
 
     def save(self, *args, **kwargs):
         # Log the incoming data
@@ -103,6 +104,8 @@ class RequestForm(models.Model):
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
+                                  null=True, blank=True, related_name="approved_requests")
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided

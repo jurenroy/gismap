@@ -14,7 +14,11 @@ from .views import (
     PolygonSubmissionsView,
     CreateRequestFormView,
     UploadRequestFileView,
-    CreatePolygonView
+    CreatePolygonView,
+    UserRequestFormsView,
+    AdminRequestFormsView,
+    RequestFormPDFDownloadView,
+    UserFormsByUserIdView
 )
 
 router = DefaultRouter()
@@ -49,6 +53,15 @@ urlpatterns = [
     
     # Create request form
     path('request-forms/', CreateRequestFormView.as_view(), name='create-request-form'),
+
+    # Get user request forms
+    path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),
+    path('user/request-forms/by-user/<int:user_id>/', UserFormsByUserIdView.as_view(), name='user-forms-by-user-id'),
+
+    # Admin request forms
+    path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
+    path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
+    path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
 
     # Upload request file (PDF, SHP, KML, GPX, etc.)
     path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
