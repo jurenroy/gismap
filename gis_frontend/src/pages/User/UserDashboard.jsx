@@ -23,6 +23,9 @@ export default function UserDashboard() {
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [statusMessage, setStatusMessage] = useState({ type: "", message: "" });
+  const [activeTab, setActiveTab] = useState("dashboard");
 
   useEffect(() => {
     // Check if we have polygon data from the map
@@ -113,7 +116,9 @@ export default function UserDashboard() {
       // Check if user is authenticated
       const token = localStorage.getItem(ACCESS_TOKEN);
       if (!token) {
-        setError("You must be logged in to submit a form. Please log in and try again.");
+        setError(
+          "You must be logged in to submit a form. Please log in and try again."
+        );
         setIsSubmitting(false);
         return;
       }
@@ -128,7 +133,10 @@ export default function UserDashboard() {
       formData.append("proponent", proponent || "");
       formData.append("index_code", indexCode || "");
 
-      console.log("Submitting request form data:", Object.fromEntries(formData));
+      console.log(
+        "Submitting request form data:",
+        Object.fromEntries(formData)
+      );
 
       // Submit the request form to create it in the database
       const requestFormResponse = await api.post(
@@ -162,13 +170,19 @@ export default function UserDashboard() {
 
       // Submit the polygon data
       const polygonFormData = new FormData();
-      polygonFormData.append("geometry", polygonGeometry || "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))");
+      polygonFormData.append(
+        "geometry",
+        polygonGeometry || "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))"
+      );
       polygonFormData.append("shape_area", shapeArea || 0);
       polygonFormData.append("shape_length", shapeLength || 0);
       polygonFormData.append("latitude", latitude || 0);
       polygonFormData.append("longitude", longitude || 0);
 
-      console.log("Submitting polygon data:", Object.fromEntries(polygonFormData));
+      console.log(
+        "Submitting polygon data:",
+        Object.fromEntries(polygonFormData)
+      );
 
       // Submit the polygon data
       const polygonResponse = await api.post(
@@ -176,91 +190,28 @@ export default function UserDashboard() {
         polygonFormData
       );
 
-      if (
-        polygonResponse.status !== 201 &&
-        polygonResponse.status !== 200
-      ) {
+      if (polygonResponse.status !== 201 && polygonResponse.status !== 200) {
         console.error("Error submitting polygon data:", polygonResponse);
         setError("Error submitting polygon data. Please try again.");
+        setStatusMessage({
+          type: "error",
+          message: "Error submitting polygon data. Please try again.",
+        });
+        setShowStatusModal(true);
         setIsSubmitting(false);
         return;
       }
 
       console.log("Polygon data submitted successfully");
-
-      // Handle file uploads if any
-      if (fileUpload && fileUpload.files.length > 0) {
-        // Upload each file individually
-        for (let i = 0; i < fileUpload.files.length; i++) {
-          try {
-            // Create a FormData object for file upload
-            const fileFormData = new FormData();
-            fileFormData.append("file", fileUpload.files[i]);
-            
-            // Determine file type based on file extension
-            const fileName = fileUpload.files[i].name;
-            const fileExtension = fileName.split('.').pop().toLowerCase();
-            let fileType = "document";
-            
-            if (["pdf", "doc", "docx", "txt"].includes(fileExtension)) {
-              fileType = "document";
-            } else if (["jpg", "jpeg", "png", "gif"].includes(fileExtension)) {
-              fileType = "image";
-            } else if (["shp", "kml", "geojson", "gpx"].includes(fileExtension)) {
-              fileType = "geo";
-            }
-            
-            fileFormData.append("file_type", fileType);
-            
-            console.log(`Uploading file ${i+1}/${fileUpload.files.length}:`, 
-                        fileUpload.files[i].name, 
-                        "Type:", fileType);
-            
-            // Upload the file
-            const fileResponse = await api.post(
-              `/api/request-forms/${requestFormId}/upload/`,
-              fileFormData,
-              {
-                headers: {
-                  "Content-Type": "multipart/form-data",
-                },
-              }
-            );
-            
-            if (fileResponse.status !== 201 && fileResponse.status !== 200) {
-              console.error(`Error uploading file ${fileName}:`, fileResponse);
-              setError(`Error uploading file ${fileName}. Please try again.`);
-              setIsSubmitting(false);
-              return;
-            }
-            
-            console.log(`File ${fileName} uploaded successfully:`, fileResponse.data);
-            
-          } catch (fileError) {
-            console.error(`Error uploading file ${fileUpload.files[i].name}:`, fileError);
-            setError(`Error uploading file ${fileUpload.files[i].name}. Please try again.`);
-            setIsSubmitting(false);
-            return;
-          }
-        }
-        
-        console.log("All files uploaded successfully");
-      }
-
-      // If everything is successful, clear the localStorage flags and navigate to the success page
-      localStorage.removeItem("polygon_ready");
-      localStorage.removeItem("polygon_geometry");
-      localStorage.removeItem("coordinates");
-      localStorage.removeItem("shape_area");
-      localStorage.removeItem("shape_length");
-      localStorage.removeItem("latitude");
-      localStorage.removeItem("longitude");
-      
-      // Navigate to success page
-      navigate("/user/homepage");
+      setStatusMessage({
+        type: "success",
+        message: "Form submitted successfully!",
+      });
+      setShowStatusModal(true);
+      setIsSubmitting(false);
     } catch (error) {
       console.error("Error submitting form:", error);
-      
+
       // Extract and display the specific error message from the backend
       let errorMessage = "Error submitting form. Please try again.";
       if (error.response && error.response.data) {
@@ -268,11 +219,11 @@ export default function UserDashboard() {
           errorMessage = error.response.data.error;
         } else if (error.response.data.detail) {
           errorMessage = error.response.data.detail;
-        } else if (typeof error.response.data === 'string') {
+        } else if (typeof error.response.data === "string") {
           errorMessage = error.response.data;
         }
       }
-      
+
       setError(errorMessage);
     } finally {
       setIsSubmitting(false);
@@ -292,54 +243,88 @@ export default function UserDashboard() {
     setType("");
     setFormSubmitted(false);
     setIsDropdownOpen(false);
+    setUsingDrawnPolygon(false);
+    setPolygonSubmitted(false);
+    setError(null);
+    setIsSubmitting(false);
+
+    // Clear localStorage items
+    localStorage.removeItem("polygon_ready");
+    localStorage.removeItem("polygon_geometry");
+    localStorage.removeItem("coordinates");
+    localStorage.removeItem("shape_area");
+    localStorage.removeItem("shape_length");
+    localStorage.removeItem("latitude");
+    localStorage.removeItem("longitude");
+    localStorage.removeItem("request_form_id");
+    localStorage.removeItem("polygonCompleted");
+  };
+
+  const handleCancel = () => {
+    setActiveTab("dashboard");
+    setIsDropdownOpen(false);
+    resetForm();
   };
 
   // PolygonSubmissionStatus component to check if polygon has been drawn and submitted
   const PolygonSubmissionStatus = () => {
     const [polygonReady, setPolygonReady] = useState(false);
-    
+
     // Check polygon status on initial render and set up interval to check periodically
     useEffect(() => {
       // Function to check polygon status
       const checkPolygonStatus = () => {
-        const isReady = localStorage.getItem("polygon_ready") === "true" && !!localStorage.getItem("polygon_geometry");
+        const isReady =
+          localStorage.getItem("polygon_ready") === "true" &&
+          !!localStorage.getItem("polygon_geometry");
         console.log("Checking polygon status:", isReady);
-        console.log("polygon_ready value:", localStorage.getItem("polygon_ready"));
-        console.log("polygon_geometry exists:", !!localStorage.getItem("polygon_geometry"));
+        console.log(
+          "polygon_ready value:",
+          localStorage.getItem("polygon_ready")
+        );
+        console.log(
+          "polygon_geometry exists:",
+          !!localStorage.getItem("polygon_geometry")
+        );
         setPolygonReady(isReady);
       };
-      
+
       // Check immediately
       checkPolygonStatus();
-      
+
       // Set up BroadcastChannel to receive messages from other tabs
       let bc;
       try {
-        bc = new BroadcastChannel('polygon_data_channel');
+        bc = new BroadcastChannel("polygon_data_channel");
         bc.onmessage = (event) => {
-          if (event.data.type === 'polygon_ready') {
+          if (event.data.type === "polygon_ready") {
             // Update localStorage with the received data
             localStorage.setItem("polygon_ready", "true");
-            localStorage.setItem("polygon_geometry", event.data.data.polygon_geometry);
+            localStorage.setItem(
+              "polygon_geometry",
+              event.data.data.polygon_geometry
+            );
             checkPolygonStatus();
           }
         };
       } catch (e) {
-        console.log("BroadcastChannel not supported, falling back to localStorage only");
+        console.log(
+          "BroadcastChannel not supported, falling back to localStorage only"
+        );
       }
-      
+
       // Set up interval to check every second
       const intervalId = setInterval(checkPolygonStatus, 1000);
-      
+
       // Set up storage event listener to detect changes from other tabs
       const handleStorageChange = (e) => {
         if (e.key === "polygon_ready") {
           checkPolygonStatus();
         }
       };
-      
+
       window.addEventListener("storage", handleStorageChange);
-      
+
       // Clean up on unmount
       return () => {
         clearInterval(intervalId);
@@ -347,14 +332,24 @@ export default function UserDashboard() {
         if (bc) bc.close();
       };
     }, []);
-    
+
     return (
-      <div className="mt-4">
-        <div className="flex items-center mb-2">
-          <div className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${polygonReady ? 'bg-green-500 text-white' : 'border-2 border-gray-400'}`}>
+      <div className="ml-8 mt-4">
+        <div className="flex items-center mb-3">
+          <div
+            className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${
+              polygonReady
+                ? "bg-green-500 text-white"
+                : "border-2 border-gray-400"
+            }`}
+          >
             {polygonReady && <span>✓</span>}
           </div>
-          <span className={`font-medium ${polygonReady ? 'text-green-600' : 'text-gray-700'}`}>
+          <span
+            className={`font-medium ${
+              polygonReady ? "text-green-600" : "text-gray-700"
+            }`}
+          >
             Polygon Submission
           </span>
         </div>
@@ -368,7 +363,7 @@ export default function UserDashboard() {
       <aside
         className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-64"
-        } md:translate-x-0 fixed md:relative h-full md:w-64`} // Updated for responsiveness
+        } md:translate-x-0 fixed md:relative h-full`} // Updated for responsiveness
       >
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center">
@@ -739,7 +734,7 @@ export default function UserDashboard() {
                   onChange={(e) => setFileUpload(e.target)}
                 />
                 <p className="text-sm text-gray-500 ml-5 mt-1">
-                  Note: Please upload PDF, image files, or GIS files (Shapefile, GeoJSON, KML, GPX). Max size: 5MB.
+                  Note: Please upload PDF or image files. Max size: 5GB.
                 </p>
               </div>
             </div>
@@ -752,11 +747,14 @@ export default function UserDashboard() {
               <p>
                 If you do not have a map attachment file yet, you can create one
                 on your own. Just click the button below to go to the map page.
+                <br />
+                If you have a map attachment file, you can upload it by going to
+                the map page.
               </p>
-              <div className="flex justify-end mt-4">
+              <div className="flex justify-start mt-4">
                 <button
                   type="button"
-                  className="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded mr-2"
+                  className="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded mr-2"
                   onClick={() => {
                     // Clear polygon data
                     localStorage.removeItem("polygon_ready");
@@ -773,7 +771,7 @@ export default function UserDashboard() {
                   Reset Polygon
                 </button>
                 <button
-                  className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+                  className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded"
                   onClick={() => {
                     // Simply open the map page in a new tab
                     // No need to create a temporary form first
@@ -782,13 +780,13 @@ export default function UserDashboard() {
                 >
                   Go to Map Page
                 </button>
+                <PolygonSubmissionStatus />
               </div>
-              <PolygonSubmissionStatus />
             </div>
             <div className="flex justify-end mt-6 space-x-4">
               <button
                 type="button"
-                onClick={() => setActiveTab("dashboard")}
+                onClick={handleCancel}
                 className="px-4 py-2 text-gray-700 bg-gray-200 rounded hover:bg-gray-300"
               >
                 Cancel
@@ -802,9 +800,25 @@ export default function UserDashboard() {
               >
                 {isSubmitting ? (
                   <span className="flex items-center">
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    <svg
+                      className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
                     </svg>
                     Submitting...
                   </span>
@@ -816,6 +830,76 @@ export default function UserDashboard() {
             {error && (
               <div className="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
                 {error}
+              </div>
+            )}
+
+            {/* Status Modal */}
+            {showStatusModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center">
+                <div className="fixed inset-0 bg-black opacity-50"></div>
+                <div className="relative z-50 bg-white rounded-lg p-8 max-w-md w-full mx-4">
+                  <div
+                    className={`text-center ${
+                      statusMessage.type === "success"
+                        ? "text-green-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {statusMessage.type === "success" ? (
+                      <svg
+                        className="mx-auto h-12 w-12"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M5 13l4 4L19 7"
+                        />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="mx-auto h-12 w-12"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                    )}
+                    <h3 className="mt-4 text-lg font-medium">
+                      {statusMessage.type === "success" ? "Success!" : "Error"}
+                    </h3>
+                    <p className="mt-2 text-gray-600">
+                      {statusMessage.message}
+                    </p>
+                    <button
+                      onClick={() => {
+                        setShowStatusModal(false);
+                        if (statusMessage.type === "success") {
+                          resetForm();
+                          window.location.reload();
+                        }
+                      }}
+                      className={`mt-6 px-4 py-2 text-white rounded ${
+                        statusMessage.type === "success"
+                          ? "bg-green-600 hover:bg-green-700"
+                          : "bg-red-600 hover:bg-red-700"
+                      }`}
+                    >
+                      {statusMessage.type === "success"
+                        ? "Continue"
+                        : "Try Again"}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </form>
