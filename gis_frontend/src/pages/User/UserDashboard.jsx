@@ -1,8 +1,8 @@
-import api from "../../api";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../../api";
+import { ACCESS_TOKEN } from "../../constants";
 import { IoLogOut, IoChevronDown, IoChevronUp } from "react-icons/io5";
-import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 
 export default function UserDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -19,53 +19,43 @@ export default function UserDashboard() {
   const [indexCode, setIndexCode] = useState("");
   const [type, setType] = useState("");
   const [usingDrawnPolygon, setUsingDrawnPolygon] = useState(false);
+  const [polygonSubmitted, setPolygonSubmitted] = useState(false);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false);
+  const [error, setError] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    // Load user data from localStorage
-    const storedUserData = localStorage.getItem("userData");
-    if (storedUserData) {
-      try {
-        setUserData(JSON.parse(storedUserData));
-      } catch (e) {
-        console.error("Error parsing stored user data:", e);
-      }
-    }
-
     // Check if we have polygon data from the map
     const hasPolygonData = localStorage.getItem("polygonCompleted") === "true";
     if (hasPolygonData) {
       setUsingDrawnPolygon(true);
     }
+  }, []);
 
-    // Fetch user data from API
-    const fetchUserData = async () => {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      if (!token) {
-        navigate("/");
-        return;
-      }
+  useEffect(() => {
+    const polygonReady = localStorage.getItem("polygon_ready") === "true";
+    if (polygonReady) {
+      setPolygonSubmitted(true);
+    }
+  }, []);
 
-      try {
-        const response = await api.get("/auth/users/me/");
-        const newUserData = response.data;
-        setUserData(newUserData);
-        localStorage.setItem("userData", JSON.stringify(newUserData));
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-        if (error.response?.status === 401) {
-          localStorage.removeItem("userData");
-          localStorage.removeItem(ACCESS_TOKEN);
-          localStorage.removeItem(REFRESH_TOKEN);
-          navigate("/user/login");
-        }
-      }
-    };
-    fetchUserData();
-  }, [navigate]);
+  useEffect(() => {
+    // Only clear polygon data if we're starting a new form
+    if (!localStorage.getItem("request_form_id")) {
+      localStorage.removeItem("polygon_ready");
+      localStorage.removeItem("polygon_geometry");
+      localStorage.removeItem("coordinates");
+      localStorage.removeItem("shape_area");
+      localStorage.removeItem("shape_length");
+      localStorage.removeItem("latitude");
+      localStorage.removeItem("longitude");
+      localStorage.removeItem("geometry_type");
+      console.log("Cleared polygon data on component mount");
+    }
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem("userData");
     navigate("/");
   };
@@ -102,6 +92,10 @@ export default function UserDashboard() {
       errorMessages.push("Please upload a file.");
       isValid = false;
     }
+    if (!indexCode) {
+      errorMessages.push("Please enter Index Code.");
+      isValid = false;
+    }
 
     if (!isValid) {
       alert(errorMessages.join("\n"));
@@ -112,153 +106,176 @@ export default function UserDashboard() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!validateForm()) return;
+    setIsSubmitting(true);
+    setError(null);
 
     try {
-      // Check if we have polygon data from the map
-      const hasPolygonData =
-        localStorage.getItem("polygonCompleted") === "true";
-      const coordinates = localStorage.getItem("coordinates");
+      // Check if user is authenticated
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      if (!token) {
+        setError("You must be logged in to submit a form. Please log in and try again.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Create the request form data using FormData
+      const formData = new FormData();
+      formData.append("transaction_type", type);
+      formData.append("sitio", sitio || "");
+      formData.append("barangay", barangay || "");
+      formData.append("municipal", municipality || "");
+      formData.append("province", province || "");
+      formData.append("proponent", proponent || "");
+      formData.append("index_code", indexCode || "");
+
+      console.log("Submitting request form data:", Object.fromEntries(formData));
+
+      // Submit the request form to create it in the database
+      const requestFormResponse = await api.post(
+        "/api/request-forms/",
+        formData
+      );
+
+      if (
+        requestFormResponse.status !== 201 &&
+        requestFormResponse.status !== 200
+      ) {
+        console.error("Error creating request form:", requestFormResponse);
+        setError("Error creating request form. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Get the request form ID from the response
+      const requestFormId = requestFormResponse.data.id;
+      console.log("Request form created with ID:", requestFormId);
+
+      // Store the request form ID in localStorage
+      localStorage.setItem("request_form_id", requestFormId);
+
+      // Get coordinates and other data from localStorage
       const shapeArea = localStorage.getItem("shape_area");
       const shapeLength = localStorage.getItem("shape_length");
       const latitude = localStorage.getItem("latitude");
       const longitude = localStorage.getItem("longitude");
-      const geometryType = localStorage.getItem("geometry_type") || "Polygon";
+      const polygonGeometry = localStorage.getItem("polygon_geometry");
 
-      // Create the request form data
-      const requestFormData = {
-        sitio: sitio,
-        barangay: barangay,
-        municipality: municipality,
-        province: province,
-        location_remark: locationRemark,
-        proponent: proponent,
-        index_code: indexCode,
-        type: type,
-      };
+      // Submit the polygon data
+      const polygonFormData = new FormData();
+      polygonFormData.append("geometry", polygonGeometry || "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))");
+      polygonFormData.append("shape_area", shapeArea || 0);
+      polygonFormData.append("shape_length", shapeLength || 0);
+      polygonFormData.append("latitude", latitude || 0);
+      polygonFormData.append("longitude", longitude || 0);
 
-      // Submit the request form first
-      const requestFormResponse = await api.post(
-        "/api/v1/request-forms/",
-        requestFormData
+      console.log("Submitting polygon data:", Object.fromEntries(polygonFormData));
+
+      // Submit the polygon data
+      const polygonResponse = await api.post(
+        `/api/request-forms/${requestFormId}/polygons/`,
+        polygonFormData
       );
 
       if (
-        requestFormResponse.status === 201 ||
-        requestFormResponse.status === 200
+        polygonResponse.status !== 201 &&
+        polygonResponse.status !== 200
       ) {
-        const requestFormId = requestFormResponse.data.id;
+        console.error("Error submitting polygon data:", polygonResponse);
+        setError("Error submitting polygon data. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
 
-        // Store the request form ID in localStorage for future use
-        localStorage.setItem("request_form_id", requestFormId);
+      console.log("Polygon data submitted successfully");
 
-        // If we have polygon data, submit it as well
-        if (
-          hasPolygonData &&
-          coordinates &&
-          shapeArea &&
-          shapeLength &&
-          latitude &&
-          longitude
-        ) {
-          // Parse the coordinates from localStorage
-          const parsedCoordinates = JSON.parse(coordinates);
-
-          // Convert to WKT format for Django GeoDjango
-          const geometryWKT = `${geometryType.toUpperCase()}((${parsedCoordinates
-            .map((coord) => `${coord[0]} ${coord[1]}`)
-            .join(", ")}))`;
-
-          // Create the polygon data object
-          const polygonData = {
-            geometry: geometryWKT,
-            shape_area: parseFloat(shapeArea),
-            shape_length: parseFloat(shapeLength),
-            latitude: parseFloat(latitude),
-            longitude: parseFloat(longitude),
-            transaction_id: requestFormId,
-            // Include additional fields from the form
-            sitio: sitio,
-            barangay: barangay,
-            municipal: municipality,
-            province: province,
-            proponent: proponent,
-            type: type,
-            index_code: indexCode,
-          };
-
-          // Submit the polygon data
-          const polygonResponse = await api.post(
-            `/api/v1/request-forms/${requestFormId}/polygons/`,
-            polygonData
-          );
-
-          if (
-            polygonResponse.status === 201 ||
-            polygonResponse.status === 200
-          ) {
-            // Successfully saved polygon
-            alert("Request form and polygon data submitted successfully!");
-
-            // Clear the localStorage polygon data
-            localStorage.removeItem("polygonCompleted");
-            localStorage.removeItem("coordinates");
-            localStorage.removeItem("shape_area");
-            localStorage.removeItem("shape_length");
-            localStorage.removeItem("latitude");
-            localStorage.removeItem("longitude");
-            localStorage.removeItem("geometry_type");
-
-            // Reset form
-            resetForm();
-          } else {
-            alert(
-              "Request form created but there was an error saving the polygon data."
-            );
-          }
-        } else {
-          // Handle file upload if no polygon data
-          if (fileUpload) {
+      // Handle file uploads if any
+      if (fileUpload && fileUpload.files.length > 0) {
+        // Upload each file individually
+        for (let i = 0; i < fileUpload.files.length; i++) {
+          try {
             // Create a FormData object for file upload
-            const formData = new FormData();
-            formData.append("request_form_id", requestFormId);
-
-            // Append each file to the FormData
-            for (let i = 0; i < fileUpload.files.length; i++) {
-              formData.append("files", fileUpload.files[i]);
+            const fileFormData = new FormData();
+            fileFormData.append("file", fileUpload.files[i]);
+            
+            // Determine file type based on file extension
+            const fileName = fileUpload.files[i].name;
+            const fileExtension = fileName.split('.').pop().toLowerCase();
+            let fileType = "document";
+            
+            if (["pdf", "doc", "docx", "txt"].includes(fileExtension)) {
+              fileType = "document";
+            } else if (["jpg", "jpeg", "png", "gif"].includes(fileExtension)) {
+              fileType = "image";
+            } else if (["shp", "kml", "geojson", "gpx"].includes(fileExtension)) {
+              fileType = "geo";
             }
-
-            // Upload the files
+            
+            fileFormData.append("file_type", fileType);
+            
+            console.log(`Uploading file ${i+1}/${fileUpload.files.length}:`, 
+                        fileUpload.files[i].name, 
+                        "Type:", fileType);
+            
+            // Upload the file
             const fileResponse = await api.post(
-              "/api/v1/file-uploads/",
-              formData,
+              `/api/request-forms/${requestFormId}/upload/`,
+              fileFormData,
               {
                 headers: {
                   "Content-Type": "multipart/form-data",
                 },
               }
             );
-
-            if (fileResponse.status === 201 || fileResponse.status === 200) {
-              alert("Request form and files submitted successfully!");
-              resetForm();
-            } else {
-              alert(
-                "Request form created but there was an error uploading the files."
-              );
+            
+            if (fileResponse.status !== 201 && fileResponse.status !== 200) {
+              console.error(`Error uploading file ${fileName}:`, fileResponse);
+              setError(`Error uploading file ${fileName}. Please try again.`);
+              setIsSubmitting(false);
+              return;
             }
-          } else {
-            alert("Request form submitted successfully!");
-            resetForm();
+            
+            console.log(`File ${fileName} uploaded successfully:`, fileResponse.data);
+            
+          } catch (fileError) {
+            console.error(`Error uploading file ${fileUpload.files[i].name}:`, fileError);
+            setError(`Error uploading file ${fileUpload.files[i].name}. Please try again.`);
+            setIsSubmitting(false);
+            return;
           }
         }
-      } else {
-        alert("Error creating request form. Please try again.");
+        
+        console.log("All files uploaded successfully");
       }
+
+      // If everything is successful, clear the localStorage flags and navigate to the success page
+      localStorage.removeItem("polygon_ready");
+      localStorage.removeItem("polygon_geometry");
+      localStorage.removeItem("coordinates");
+      localStorage.removeItem("shape_area");
+      localStorage.removeItem("shape_length");
+      localStorage.removeItem("latitude");
+      localStorage.removeItem("longitude");
+      
+      // Navigate to success page
+      navigate("/user/homepage");
     } catch (error) {
       console.error("Error submitting form:", error);
-      alert(`Error: ${error.message || "Unknown error occurred"}`);
+      
+      // Extract and display the specific error message from the backend
+      let errorMessage = "Error submitting form. Please try again.";
+      if (error.response && error.response.data) {
+        if (error.response.data.error) {
+          errorMessage = error.response.data.error;
+        } else if (error.response.data.detail) {
+          errorMessage = error.response.data.detail;
+        } else if (typeof error.response.data === 'string') {
+          errorMessage = error.response.data;
+        }
+      }
+      
+      setError(errorMessage);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -275,6 +292,74 @@ export default function UserDashboard() {
     setType("");
     setFormSubmitted(false);
     setIsDropdownOpen(false);
+  };
+
+  // PolygonSubmissionStatus component to check if polygon has been drawn and submitted
+  const PolygonSubmissionStatus = () => {
+    const [polygonReady, setPolygonReady] = useState(false);
+    
+    // Check polygon status on initial render and set up interval to check periodically
+    useEffect(() => {
+      // Function to check polygon status
+      const checkPolygonStatus = () => {
+        const isReady = localStorage.getItem("polygon_ready") === "true" && !!localStorage.getItem("polygon_geometry");
+        console.log("Checking polygon status:", isReady);
+        console.log("polygon_ready value:", localStorage.getItem("polygon_ready"));
+        console.log("polygon_geometry exists:", !!localStorage.getItem("polygon_geometry"));
+        setPolygonReady(isReady);
+      };
+      
+      // Check immediately
+      checkPolygonStatus();
+      
+      // Set up BroadcastChannel to receive messages from other tabs
+      let bc;
+      try {
+        bc = new BroadcastChannel('polygon_data_channel');
+        bc.onmessage = (event) => {
+          if (event.data.type === 'polygon_ready') {
+            // Update localStorage with the received data
+            localStorage.setItem("polygon_ready", "true");
+            localStorage.setItem("polygon_geometry", event.data.data.polygon_geometry);
+            checkPolygonStatus();
+          }
+        };
+      } catch (e) {
+        console.log("BroadcastChannel not supported, falling back to localStorage only");
+      }
+      
+      // Set up interval to check every second
+      const intervalId = setInterval(checkPolygonStatus, 1000);
+      
+      // Set up storage event listener to detect changes from other tabs
+      const handleStorageChange = (e) => {
+        if (e.key === "polygon_ready") {
+          checkPolygonStatus();
+        }
+      };
+      
+      window.addEventListener("storage", handleStorageChange);
+      
+      // Clean up on unmount
+      return () => {
+        clearInterval(intervalId);
+        window.removeEventListener("storage", handleStorageChange);
+        if (bc) bc.close();
+      };
+    }, []);
+    
+    return (
+      <div className="mt-4">
+        <div className="flex items-center mb-2">
+          <div className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${polygonReady ? 'bg-green-500 text-white' : 'border-2 border-gray-400'}`}>
+            {polygonReady && <span>✓</span>}
+          </div>
+          <span className={`font-medium ${polygonReady ? 'text-green-600' : 'text-gray-700'}`}>
+            Polygon Submission
+          </span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -577,7 +662,7 @@ export default function UserDashboard() {
                       type ? "text-black" : "text-gray-500"
                     }`}
                     required
-                    disabled={!isDropdownOpen} // Disable when dropdown is closed
+                    disabled={!isDropdownOpen}
                   >
                     <option value="" className="text-gray-500">
                       Select type of request
@@ -590,7 +675,7 @@ export default function UserDashboard() {
 
                 <div
                   className={`border ${
-                    formSubmitted && !newFieldValue
+                    formSubmitted && !indexCode
                       ? "border-red-500"
                       : "border-gray-300"
                   } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition flex-1`}
@@ -598,7 +683,7 @@ export default function UserDashboard() {
                   <input
                     type="text"
                     className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                      formSubmitted && !newFieldValue
+                      formSubmitted && !indexCode
                         ? "placeholder-red-400"
                         : "placeholder-gray-400"
                     }`}
@@ -635,7 +720,7 @@ export default function UserDashboard() {
                   value={locationRemark}
                   onChange={(e) => setLocationRemark(e.target.value)}
                   placeholder="Other Remarks"
-                  disabled={!isDropdownOpen} // Disable when dropdown is closed
+                  disabled={!isDropdownOpen}
                 />
               </div>
               <div className="flex items-center w-full mx-2 text-[#213555]">
@@ -648,14 +733,13 @@ export default function UserDashboard() {
                     formSubmitted && !fileUpload
                       ? "border-red-500"
                       : "border-gray-300"
-                  } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none`}
+                  } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none cursor-pointer`}
                   multiple
                   required={!usingDrawnPolygon}
-                  disabled={!isDropdownOpen || usingDrawnPolygon}
                   onChange={(e) => setFileUpload(e.target)}
                 />
                 <p className="text-sm text-gray-500 ml-5 mt-1">
-                  Note: Please upload only PDF or image files (max size: 5MB).
+                  Note: Please upload PDF, image files, or GIS files (Shapefile, GeoJSON, KML, GPX). Max size: 5MB.
                 </p>
               </div>
             </div>
@@ -669,27 +753,71 @@ export default function UserDashboard() {
                 If you do not have a map attachment file yet, you can create one
                 on your own. Just click the button below to go to the map page.
               </p>
+              <div className="flex justify-end mt-4">
+                <button
+                  type="button"
+                  className="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded mr-2"
+                  onClick={() => {
+                    // Clear polygon data
+                    localStorage.removeItem("polygon_ready");
+                    localStorage.removeItem("polygon_geometry");
+                    localStorage.removeItem("coordinates");
+                    localStorage.removeItem("shape_area");
+                    localStorage.removeItem("shape_length");
+                    localStorage.removeItem("latitude");
+                    localStorage.removeItem("longitude");
+                    localStorage.removeItem("geometry_type");
+                    console.log("Manually cleared polygon data");
+                  }}
+                >
+                  Reset Polygon
+                </button>
+                <button
+                  className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+                  onClick={() => {
+                    // Simply open the map page in a new tab
+                    // No need to create a temporary form first
+                    window.open("/user/map", "_blank");
+                  }}
+                >
+                  Go to Map Page
+                </button>
+              </div>
+              <PolygonSubmissionStatus />
+            </div>
+            <div className="flex justify-end mt-6 space-x-4">
               <button
                 type="button"
-                className="mt-2 bg-green-500 text-white rounded-lg px-4 py-2 hover:bg-green-600 transition-all duration-200"
-                onClick={() => {
-                  if (!fileUpload) {
-                    // Redirect to the map page
-                    window.location.href = "/user/map";
-                  }
-                }}
+                onClick={() => setActiveTab("dashboard")}
+                className="px-4 py-2 text-gray-700 bg-gray-200 rounded hover:bg-gray-300"
               >
-                Go to Map Page
+                Cancel
               </button>
-            </div>
-            <div className="flex items-center justify-end">
               <button
                 type="submit"
-                className="mt-8 bg-blue-500 text-white rounded-lg px-4 py-2 hover:bg-blue-600 transition-all duration-200"
+                disabled={isSubmitting}
+                className={`px-4 py-2 text-white rounded ${
+                  isSubmitting ? "bg-blue-400" : "bg-blue-600 hover:bg-blue-700"
+                }`}
               >
-                Submit
+                {isSubmitting ? (
+                  <span className="flex items-center">
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Submitting...
+                  </span>
+                ) : (
+                  "Submit"
+                )}
               </button>
             </div>
+            {error && (
+              <div className="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
+                {error}
+              </div>
+            )}
           </form>
         </div>
       </div>

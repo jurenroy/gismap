@@ -633,17 +633,6 @@ class IsAdmin(BasePermission):
 
 
 
-
-class PolygonCreateView(generics.CreateAPIView):
-    queryset = Polygons.objects.all()
-    serializer_class = PolygonsSerializer
-    permission_classes = [IsAuthenticated]  # Restrict to authenticated users only
-
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
-
-
-
 # kani na code ang mag export sa polygon as shp, kml, gpx, and geojson data!!!
 class ExportPolygonView(APIView):
     permission_classes = []
@@ -862,46 +851,58 @@ class PolygonSubmissionsView(APIView):
             )
 
 
-@api_view(['POST'])
-@login_required
-def create_request_form(request):
-    if request.method == "POST":
-        transaction_type = request.POST.get("transaction_type")
-        barangay = request.POST.get("barangay")
-        municipal = request.POST.get("municipal")
-        province = request.POST.get("province")
-        sitio = request.POST.get("sitio", "")
-        proponent = request.POST.get("proponent", "")
-        
-        index_code = generate_index_code(transaction_type)
-        
-        # Create the RequestForm instance
-        request_form = RequestForm.objects.create(
-            user=request.user,
-            transaction_type=transaction_type,
-            index_code=index_code,
-            barangay=barangay,
-            municipal=municipal,
-            province=province,
-            sitio=sitio,
-            proponent=proponent
-        )
-        
-        return redirect('request_form_detail', pk=request_form.pk)  # Redirect to a detail view or confirmation page
+class CreateRequestFormView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        try:
+            # Extract data from request
+            transaction_type = request.POST.get("transaction_type")
+            barangay = request.POST.get("barangay")
+            municipal = request.POST.get("municipal")
+            province = request.POST.get("province")
+            sitio = request.POST.get("sitio", "")
+            proponent = request.POST.get("proponent", "")
+            
+            # Use provided index_code or generate a new one
+            index_code = request.POST.get("index_code")
+            if not index_code:
+                index_code = generate_index_code(transaction_type)
+            
+            # Create the RequestForm instance
+            request_form = RequestForm.objects.create(
+                user=request.user,
+                transaction_type=transaction_type,
+                index_code=index_code,
+                barangay=barangay,
+                municipal=municipal,
+                province=province,
+                sitio=sitio,
+                proponent=proponent
+            )
+            
+            return JsonResponse({
+                'id': request_form.id,
+                'message': 'Request form created successfully!',
+                'index_code': request_form.index_code
+            }, status=201)
+            
+        except Exception as e:
+            print(f"Error creating request form: {str(e)}")
+            return JsonResponse({
+                'error': f'Failed to create request form: {str(e)}'
+            }, status=400)
 
-    return render(request, 'create_request_form.html')
 
-@api_view(['POST'])
-@login_required
-def upload_request_file(request, request_form_id):
-    if request.method == 'POST' and request.FILES['file']:
-        file = request.FILES['file']
-        file_type = request.POST.get("file_type")
+class UploadRequestFileView(APIView):
+    def post(self, request, request_form_id):
+        file = request.FILES.get('file')
+        if not file:
+            return JsonResponse({'message': 'No file provided'}, status=400)
         
-        # Assuming the file type is correctly passed in the request
         request_form = RequestForm.objects.get(id=request_form_id)
+        file_type = request.POST.get('file_type')
 
-        # Save the uploaded file
         request_file = RequestFile.objects.create(
             request_form=request_form,
             file=file,
@@ -910,24 +911,22 @@ def upload_request_file(request, request_form_id):
         
         return JsonResponse({'message': 'File uploaded successfully!', 'file_name': request_file.file.name})
     
-    return render(request, 'upload_request_file.html')
+    
+    
 
-@api_view(['POST'])
-@login_required
-def create_polygon(request, request_form_id):
-    if request.method == 'POST':
-        # Assuming the client sends polygon data in a geojson-like format
-        polygon_geometry = request.POST.get("geometry")  # The geometry is expected as WKT or GeoJSON
+class CreatePolygonView(APIView):
+    def post(self, request, request_form_id):
+        polygon_geometry = request.POST.get("geometry")
         shape_area = float(request.POST.get("shape_area", 0))
         shape_length = float(request.POST.get("shape_length", 0))
         latitude = float(request.POST.get("latitude", 0))
         longitude = float(request.POST.get("longitude", 0))
-        
+
         request_form = RequestForm.objects.get(id=request_form_id)
         
         polygon = Polygons.objects.create(
             request_form=request_form,
-            geometry=polygon_geometry,  # You may need to process geometry
+            geometry=polygon_geometry,
             shape_area=shape_area,
             shape_length=shape_length,
             latitude=latitude,
@@ -935,7 +934,3 @@ def create_polygon(request, request_form_id):
         )
 
         return JsonResponse({'message': 'Polygon created successfully!', 'polygon_id': polygon.id})
-    
-    return render(request, 'create_polygon.html')
-
-

@@ -12,9 +12,9 @@ from .views import (
     AdminHomePageView,
     ExportPolygonView,
     PolygonSubmissionsView,
-    create_request_form,
-    upload_request_file,
-    create_polygon
+    CreateRequestFormView,
+    UploadRequestFileView,
+    CreatePolygonView
 )
 
 router = DefaultRouter()
@@ -48,11 +48,11 @@ urlpatterns = [
     
     
     # Create request form
-    path('request-forms/', create_request_form, name='create-request-form'),
+    path('request-forms/', CreateRequestFormView.as_view(), name='create-request-form'),
 
     # Upload request file (PDF, SHP, KML, GPX, etc.)
-    path('request-forms/<int:request_form_id>/upload/', upload_request_file, name='upload-request-file'),
+    path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
 
     # Create a polygon for a request form
-    path('request-forms/<int:request_form_id>/polygons/', create_polygon, name='create-polygon'),
+    path('request-forms/<int:request_form_id>/polygons/', CreatePolygonView.as_view(), name='create-polygon'),
 ]
