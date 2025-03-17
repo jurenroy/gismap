@@ -195,7 +195,8 @@ export default function UserRegistrationPage() {
         </p>
         {message && <p className="text-red-500 mb-4">{message}</p>}
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
-          <div className="space-y-3 w-full">
+          {/* Name and Phone Fields in Grid */}
+          <div className="grid grid-cols-2 gap-4 mb-3">
             {/* First Name */}
             <div>
               <div
@@ -228,13 +229,15 @@ export default function UserRegistrationPage() {
             </div>
 
             {/* Middle Name (Optional) */}
-            <input
-              type="text"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              value={middle_name}
-              onChange={(e) => setMiddlename(e.target.value)}
-              placeholder="Middle Name (Optional)"
-            />
+            <div>
+              <input
+                type="text"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                value={middle_name}
+                onChange={(e) => setMiddlename(e.target.value)}
+                placeholder="Middle Name (Optional)"
+              />
+            </div>
 
             {/* Last Name */}
             <div>
@@ -297,215 +300,215 @@ export default function UserRegistrationPage() {
                 </p>
               )}
             </div>
-
-            {/* Username */}
-            <div>
-              <div
-                className={`flex items-center w-full border ${
-                  touched.username && !username
-                    ? "border-red-500"
-                    : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-              >
-                <div
-                  className={`px-4 py-3 ${
-                    touched.username && !username
-                      ? "text-red-500"
-                      : "text-gray-500"
-                  } border-r border-gray-300`}
-                >
-                  <FaUser className="text-lg" />
-                </div>
-                <input
-                  type="text"
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
-                    touched.username && !username
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, username: true }))
-                  }
-                  placeholder="Username"
-                />
-              </div>
-              {touched.username && !username && (
-                <p className="text-red-500 text-sm mt-1">
-                  Please enter a username
-                </p>
-              )}
-            </div>
-
-            {/* Email */}
-            <div>
-              <div
-                className={`flex items-center w-full border ${
-                  touched.email && !email ? "border-red-500" : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-              >
-                <div
-                  className={`px-4 py-3 ${
-                    touched.email && !email ? "text-red-500" : "text-gray-500"
-                  } border-r border-gray-300`}
-                >
-                  <FaEnvelope className="text-lg" />
-                </div>
-                <input
-                  type="email"
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
-                    touched.email && !email
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, email: true }))
-                  }
-                  placeholder="Email"
-                />
-              </div>
-              {touched.email && !email && (
-                <p className="text-red-500 text-sm mt-1">
-                  Please enter your email
-                </p>
-              )}
-            </div>
-
-            {/* Password */}
-            <div>
-              <div
-                className={`flex items-center w-full border ${
-                  touched.password && !password
-                    ? "border-red-500"
-                    : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-              >
-                <div
-                  className={`px-4 py-3 ${
-                    touched.password && !password
-                      ? "text-red-500"
-                      : "text-gray-500"
-                  } border-r border-gray-300`}
-                >
-                  <FaLock className="text-lg" />
-                </div>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
-                    touched.password && !password
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, password: true }))
-                  }
-                  placeholder="Password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className={`px-4 ${
-                    touched.password && !password
-                      ? "text-red-500"
-                      : "text-gray-500"
-                  } focus:outline-none`}
-                >
-                  {showPassword ? (
-                    <FaEye className="text-lg" />
-                  ) : (
-                    <FaEyeSlash className="text-lg" />
-                  )}
-                </button>
-              </div>
-              {touched.password && !password && (
-                <p className="text-red-500 text-sm mt-1">
-                  Please enter a password
-                </p>
-              )}
-            </div>
-
-            {/* Confirm Password */}
-            <div>
-              <div
-                className={`flex items-center w-full border ${
-                  touched.confirmPassword && !confirmPassword
-                    ? "border-red-500"
-                    : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-              >
-                <div
-                  className={`px-4 py-3 ${
-                    touched.confirmPassword && !confirmPassword
-                      ? "text-red-500"
-                      : "text-gray-500"
-                  } border-r border-gray-300`}
-                >
-                  <FaLock className="text-lg" />
-                </div>
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
-                    touched.confirmPassword && !confirmPassword
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, confirmPassword: true }))
-                  }
-                  placeholder="Confirm Password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className={`px-4 ${
-                    touched.confirmPassword && !confirmPassword
-                      ? "text-red-500"
-                      : "text-gray-500"
-                  } focus:outline-none`}
-                >
-                  {showConfirmPassword ? (
-                    <FaEye className="text-lg" />
-                  ) : (
-                    <FaEyeSlash className="text-lg" />
-                  )}
-                </button>
-              </div>
-              {touched.confirmPassword && !confirmPassword && (
-                <p className="text-red-500 text-sm mt-1">
-                  Please confirm your password
-                </p>
-              )}
-            </div>
-
-            {loading && <LoadingIndicator />}
-
-            <button
-              className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150 text-white mt-10 p-3 rounded-lg shadow-md"
-              type="submit"
-            >
-              Register
-            </button>
-
-            <p className="text-center text-[#213555] text-sm">
-              Already have an account?{" "}
-              <span
-                className="text-[#213555] font-semibold hover:underline cursor-pointer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate("/user/login");
-                }}
-              >
-                Login
-              </span>
-            </p>
           </div>
+
+          {/* Username */}
+          <div>
+            <div
+              className={`flex items-center w-full border ${
+                touched.username && !username
+                  ? "border-red-500"
+                  : "border-gray-300"
+              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+            >
+              <div
+                className={`px-4 py-3 ${
+                  touched.username && !username
+                    ? "text-red-500"
+                    : "text-gray-500"
+                } border-r border-gray-300`}
+              >
+                <FaUser className="text-lg" />
+              </div>
+              <input
+                type="text"
+                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
+                  touched.username && !username
+                    ? "placeholder-red-400"
+                    : "placeholder-gray-400"
+                }`}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, username: true }))
+                }
+                placeholder="Username"
+              />
+            </div>
+            {touched.username && !username && (
+              <p className="text-red-500 text-sm mt-1">
+                Please enter a username
+              </p>
+            )}
+          </div>
+
+          {/* Email */}
+          <div>
+            <div
+              className={`flex items-center w-full border ${
+                touched.email && !email ? "border-red-500" : "border-gray-300"
+              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+            >
+              <div
+                className={`px-4 py-3 ${
+                  touched.email && !email ? "text-red-500" : "text-gray-500"
+                } border-r border-gray-300`}
+              >
+                <FaEnvelope className="text-lg" />
+              </div>
+              <input
+                type="email"
+                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-r-lg focus:ring-0 ${
+                  touched.email && !email
+                    ? "placeholder-red-400"
+                    : "placeholder-gray-400"
+                }`}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, email: true }))
+                }
+                placeholder="Email"
+              />
+            </div>
+            {touched.email && !email && (
+              <p className="text-red-500 text-sm mt-1">
+                Please enter your email
+              </p>
+            )}
+          </div>
+
+          {/* Password */}
+          <div>
+            <div
+              className={`flex items-center w-full border ${
+                touched.password && !password
+                  ? "border-red-500"
+                  : "border-gray-300"
+              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+            >
+              <div
+                className={`px-4 py-3 ${
+                  touched.password && !password
+                    ? "text-red-500"
+                    : "text-gray-500"
+                } border-r border-gray-300`}
+              >
+                <FaLock className="text-lg" />
+              </div>
+              <input
+                type={showPassword ? "text" : "password"}
+                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
+                  touched.password && !password
+                    ? "placeholder-red-400"
+                    : "placeholder-gray-400"
+                }`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, password: true }))
+                }
+                placeholder="Password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className={`px-4 ${
+                  touched.password && !password
+                    ? "text-red-500"
+                    : "text-gray-500"
+                } focus:outline-none`}
+              >
+                {showPassword ? (
+                  <FaEye className="text-lg" />
+                ) : (
+                  <FaEyeSlash className="text-lg" />
+                )}
+              </button>
+            </div>
+            {touched.password && !password && (
+              <p className="text-red-500 text-sm mt-1">
+                Please enter a password
+              </p>
+            )}
+          </div>
+
+          {/* Confirm Password */}
+          <div>
+            <div
+              className={`flex items-center w-full border ${
+                touched.confirmPassword && !confirmPassword
+                  ? "border-red-500"
+                  : "border-gray-300"
+              } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+            >
+              <div
+                className={`px-4 py-3 ${
+                  touched.confirmPassword && !confirmPassword
+                    ? "text-red-500"
+                    : "text-gray-500"
+                } border-r border-gray-300`}
+              >
+                <FaLock className="text-lg" />
+              </div>
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                className={`w-full px-3 py-2 text-gray-700 bg-white outline-none ${
+                  touched.confirmPassword && !confirmPassword
+                    ? "placeholder-red-400"
+                    : "placeholder-gray-400"
+                }`}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, confirmPassword: true }))
+                }
+                placeholder="Confirm Password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                className={`px-4 ${
+                  touched.confirmPassword && !confirmPassword
+                    ? "text-red-500"
+                    : "text-gray-500"
+                } focus:outline-none`}
+              >
+                {showConfirmPassword ? (
+                  <FaEye className="text-lg" />
+                ) : (
+                  <FaEyeSlash className="text-lg" />
+                )}
+              </button>
+            </div>
+            {touched.confirmPassword && !confirmPassword && (
+              <p className="text-red-500 text-sm mt-1">
+                Please confirm your password
+              </p>
+            )}
+          </div>
+
+          {loading && <LoadingIndicator />}
+
+          <button
+            className="w-full font-semibold bg-[#213555] hover:bg-[#1a2e4e] transition duration-150 text-white mt-10 p-3 rounded-lg shadow-md"
+            type="submit"
+          >
+            Register
+          </button>
+
+          <p className="text-center text-[#213555] text-sm">
+            Already have an account?{" "}
+            <span
+              className="text-[#213555] font-semibold hover:underline cursor-pointer"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("/user/login");
+              }}
+            >
+              Login
+            </span>
+          </p>
         </form>
 
         <button
