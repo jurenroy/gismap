@@ -12,8 +12,9 @@ import {
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import ConfirmationModal from "./ConfirmationModal";
 
-const RequestFormsList = () => {
+const RequestFormsList = ({ filter = "Pending" }) => {
   const [requestForms, setRequestForms] = useState([]);
+  const [filteredForms, setFilteredForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
@@ -29,6 +30,15 @@ const RequestFormsList = () => {
   useEffect(() => {
     fetchRequestForms();
   }, []);
+
+  useEffect(() => {
+    if (filter === "All") {
+      setFilteredForms(requestForms);
+    } else {
+      const status = filter.toLowerCase().replace(" ", "_");
+      setFilteredForms(requestForms.filter(form => form.status === status));
+    }
+  }, [filter, requestForms]);
 
   const fetchRequestForms = async () => {
     setLoading(true);
@@ -249,10 +259,10 @@ const RequestFormsList = () => {
     );
   }
 
-  if (requestForms.length === 0) {
+  if (filteredForms.length === 0) {
     return (
       <div className="bg-gray-100 p-6 rounded-md text-center">
-        <p className="text-gray-600">No request forms found.</p>
+        <p className="text-gray-600">No {filter.toLowerCase()} request forms found.</p>
       </div>
     );
   }
@@ -288,7 +298,7 @@ const RequestFormsList = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {requestForms.map((form) => (
+              {filteredForms.map((form) => (
                 <tr
                   key={form.id}
                   className="hover:bg-gray-50 cursor-pointer"

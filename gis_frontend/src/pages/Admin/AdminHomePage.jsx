@@ -12,7 +12,10 @@ import {
   FaDownload,
   FaFileAlt,
 } from "react-icons/fa";
-import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
+import {
+  ACCESS_TOKEN,
+  REFRESH_TOKEN
+} from "../../constants";
 import api from "../../api";
 import RequestFormsList from "../../components/RequestFormsList";
 
@@ -239,7 +242,7 @@ const AdminHomePage = () => {
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
       <NavBar />
-      <div className="mx-20">
+      <div className="mx-20 pb-8">
         {/* Header */}
         <div className="flex justify-between items-center mx-1 mb-4">
           <div className="flex items-center space-x-4">
@@ -303,7 +306,7 @@ const AdminHomePage = () => {
         </div>
 
         {/* Request Forms Section */}
-        <div className="mb-8">
+        <div>
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
               <FaFileAlt className="text-2xl text-[#213555]" />
