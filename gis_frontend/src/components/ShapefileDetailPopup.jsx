@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FaMapMarkedAlt, FaFileDownload, FaTimesCircle, FaFileAlt } from 'react-icons/fa';
+import { FaMapMarkedAlt, FaFileDownload, FaTimesCircle, FaFileAlt, FaDownload } from 'react-icons/fa';
 import api from '../api';
-import { ACCESS_TOKEN } from '../constants';
+import { ACCESS_TOKEN, API_URL } from '../constants';
 import 'leaflet/dist/leaflet.css';
 
 const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) => {
@@ -201,6 +201,17 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
           
           console.log("Combined data:", combinedData);
           setPolygonData(combinedData);
+          
+          // Set files if available in the properties
+          if (properties.files && Array.isArray(properties.files)) {
+            // Ensure each file has a file_name property for display
+            const processedFiles = properties.files.map(file => ({
+              ...file,
+              name: file.file_name || `file_${file.id}`,
+              file_type: file.file_type || 'unknown'
+            }));
+            setFiles(processedFiles);
+          }
         } else {
           // Not in GeoJSON format, use as is
           console.log("Response is not in GeoJSON format, using as is");
@@ -370,6 +381,8 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
                     User Information
                   </h3>
                   <p><span className="font-medium">Name:</span> {polygonData?.user_name || 'N/A'}</p>
+                  <p><span className="font-medium">Email:</span> {polygonData?.user_email || 'N/A'}</p>
+                  <p><span className="font-medium">Phone Number:</span> {polygonData?.user_phone_number || 'N/A'}</p>
                   <p><span className="font-medium">Transaction ID:</span> {polygonData?.index_code || 'N/A'}</p>
                   <p><span className="font-medium">Transaction Type:</span> {polygonData?.transaction_type || 'N/A'}</p>
                   <p><span className="font-medium">Status:</span> {polygonData?.status || 'N/A'}</p>
@@ -432,23 +445,51 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
                     Attached Files
                   </h3>
                   {files && files.length > 0 ? (
-                    <ul className="list-disc pl-5">
+                    <ul className="divide-y divide-gray-200">
                       {files.map((file, index) => (
-                        <li key={index} className="mb-2">
+                        <li key={index} className="py-3">
                           <div className="flex justify-between items-center">
-                            <span>{file.name}</span>
+                            <div className="flex-1">
+                              <p className="font-medium text-gray-900">{file.file_name || file.name}</p>
+                              <p className="text-sm text-gray-500">
+                                Type: {file.file_type.toUpperCase()} | 
+                                Uploaded: {new Date(file.uploaded_at).toLocaleDateString()}
+                              </p>
+                            </div>
                             <button
-                              onClick={() => onDownload(file.id)}
-                              className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C]"
+                              onClick={() => {
+                                const token = localStorage.getItem(ACCESS_TOKEN);
+                                console.log("Token from localStorage:", token);
+                                const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
+                                
+                                // Use axios to download the file
+                                const axios = require('axios');
+                                
+                                // Create a direct download link with the token in the URL
+                                const downloadLink = document.createElement('a');
+                                downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+                                downloadLink.target = '_blank';
+                                downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+                                
+                                // Add to document, click and cleanup
+                                document.body.appendChild(downloadLink);
+                                downloadLink.click();
+                                
+                                // Clean up
+                                setTimeout(() => {
+                                  document.body.removeChild(downloadLink);
+                                }, 1000);
+                              }}
+                              className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
                             >
-                              Download
+                              <FaDownload className="mr-1" /> Download
                             </button>
                           </div>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-gray-500">No files attached</p>
+                    <p className="text-gray-500 py-3">No files attached</p>
                   )}
                 </div>
               </div>

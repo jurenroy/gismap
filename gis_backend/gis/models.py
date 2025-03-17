@@ -6,6 +6,7 @@ import logging
 from django.core.validators import MinValueValidator, MaxValueValidator
 import datetime
 from django.conf import settings
+import os
 
 from django.db.models.functions import Now
 from django.utils.timezone import now
@@ -88,8 +89,9 @@ class RequestForm(models.Model):
 
     STATUS_CHOICES = [
         ('pending', 'Pending'),
-        ('on_process', 'On Process'),
+        ('on_review', 'On Review'),
         ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
     ]
 
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -119,7 +121,12 @@ class RequestForm(models.Model):
 
 def upload_to(instance, filename):
     """Organizes file uploads into folders based on request ID"""
-    return f"request_files/{instance.request_form.transaction_id}/{filename}"
+    # Ensure transaction_id exists and is not None
+    if hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
+        return f"request_files/{instance.request_form.transaction_id}/{filename}"
+    else:
+        # Fallback to a generic folder if transaction_id is not available
+        return f"request_files/general/{filename}"
 
 
 class RequestFile(models.Model):
@@ -134,11 +141,18 @@ class RequestFile(models.Model):
 
     request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="files")
     file = models.FileField(upload_to=upload_to)
+    file_name = models.CharField(max_length=255, blank=True, null=True)
     file_type = models.CharField(max_length=10, choices=FILE_TYPES)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
+    def save(self, *args, **kwargs):
+        # If file_name is not set, use the original filename from the uploaded file
+        if not self.file_name and self.file:
+            self.file_name = os.path.basename(self.file.name)
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.file_type} - {self.file.name}"
+        return f"{self.file_type} - {self.file_name or self.file.name}"
     
 
 class Polygons(models.Model):
