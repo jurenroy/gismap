@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
-import { FaDownload, FaCheck, FaTimes, FaSpinner } from "react-icons/fa";
+import { FaDownload, FaCheck, FaTimes, FaSpinner, FaEye } from "react-icons/fa";
+import ShapefileDetailPopup from "./ShapefileDetailPopup";
 
 const RequestFormsList = () => {
   const [requestForms, setRequestForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
+  const [selectedForm, setSelectedForm] = useState(null);
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
 
   useEffect(() => {
     fetchRequestForms();
@@ -116,6 +119,15 @@ const RequestFormsList = () => {
     }
   };
 
+  const handleViewDetails = (form) => {
+    setSelectedForm(form);
+    setIsPopupOpen(true);
+  };
+
+  const closePopup = () => {
+    setIsPopupOpen(false);
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -166,7 +178,11 @@ const RequestFormsList = () => {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {requestForms.map((form) => (
-              <tr key={form.id} className="hover:bg-gray-50">
+              <tr 
+                key={form.id} 
+                className="hover:bg-gray-50 cursor-pointer"
+                onClick={() => handleViewDetails(form)}
+              >
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div
                     className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
@@ -209,7 +225,10 @@ const RequestFormsList = () => {
                     {form.status === "pending" ? (
                       <>
                         <button
-                          onClick={() => handleApprove(form.id)}
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleApprove(form.id);
+                          }}
                           disabled={processingId === form.id}
                           className="text-green-600 hover:text-green-900 disabled:opacity-50"
                           title="Approve"
@@ -221,7 +240,10 @@ const RequestFormsList = () => {
                           )}
                         </button>
                         <button
-                          onClick={() => handleReject(form.id)}
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleReject(form.id);
+                          }}
                           disabled={processingId === form.id}
                           className="text-red-600 hover:text-red-900 disabled:opacity-50"
                           title="Reject"
@@ -240,13 +262,26 @@ const RequestFormsList = () => {
                     )}
                     {form.status === "approved" && form.pdf_file && (
                       <button
-                        onClick={() => handleDownload(form.id)}
+                        onClick={(e) => {
+                          e.stopPropagation(); // Prevent row click event
+                          handleDownload(form.id);
+                        }}
                         className="text-blue-600 hover:text-blue-900"
                         title="Download PDF"
                       >
                         <FaDownload />
                       </button>
                     )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation(); // Prevent row click event
+                        handleViewDetails(form);
+                      }}
+                      className="text-[#213555] hover:text-[#4F709C]"
+                      title="View Details"
+                    >
+                      <FaEye />
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -254,6 +289,14 @@ const RequestFormsList = () => {
           </tbody>
         </table>
       </div>
+      
+      {/* Shapefile Detail Popup */}
+      <ShapefileDetailPopup
+        isOpen={isPopupOpen}
+        onClose={closePopup}
+        requestFormId={selectedForm?.id}
+        onDownload={handleDownload}
+      />
     </div>
   );
 };

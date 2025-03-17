@@ -18,7 +18,9 @@ from .views import (
     UserRequestFormsView,
     AdminRequestFormsView,
     RequestFormPDFDownloadView,
-    UserFormsByUserIdView
+    UserFormsByUserIdView,
+    RequestFormFilesView,
+    RequestFileDownloadView
 )
 
 router = DefaultRouter()
@@ -45,11 +47,11 @@ urlpatterns = [
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
 
-    # 🔹 NEW: Polygon Status Management
+    # Polygon endpoints
     path('polygons/<int:fid>/update-status/', PolygonViewSet.as_view({'patch': 'update_status'}), name='update-polygon-status'),
     path('polygons/status/<str:status>/', PolygonViewSet.as_view({'get': 'list_by_status'}), name='polygons-by-status'),
     path('polygons/user-submissions/', PolygonViewSet.as_view({'get': 'user_submissions'}), name='user-submitted-polygons'),
-    
+    path('polygons/by_request_form/', PolygonViewSet.as_view({'get': 'by_request_form'}), name='polygon-by-request-form'),
     
     # Create request form
     path('request-forms/', CreateRequestFormView.as_view(), name='create-request-form'),
@@ -65,7 +67,11 @@ urlpatterns = [
 
     # Upload request file (PDF, SHP, KML, GPX, etc.)
     path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
+    
+    # Get files for a request form
+    path('request-forms/<int:request_form_id>/files/', RequestFormFilesView.as_view(), name='request-form-files'),
+    path('request-forms/files/<int:file_id>/download/', RequestFileDownloadView.as_view(), name='request-file-download'),
 
     # Create a polygon for a request form
-    path('request-forms/<int:request_form_id>/polygons/', CreatePolygonView.as_view(), name='create-polygon'),
+    path('request-forms/<int:request_form_id>/polygons/', CreatePolygonView.as_view(), name='create-polygon-for-request-form'),
 ]

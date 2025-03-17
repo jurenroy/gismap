@@ -274,17 +274,37 @@ export default function UserDashboard() {
       const latitude = localStorage.getItem("latitude");
       const longitude = localStorage.getItem("longitude");
       const polygonGeometry = localStorage.getItem("polygon_geometry");
+      const polygonReady = localStorage.getItem("polygon_ready");
+      
+      // Debug: Log the values retrieved from localStorage
+      console.log("Retrieved from localStorage:");
+      console.log("- shape_area:", shapeArea);
+      console.log("- shape_length:", shapeLength);
+      console.log("- latitude:", latitude);
+      console.log("- longitude:", longitude);
+      console.log("- polygon_geometry:", polygonGeometry);
+      console.log("- polygon_ready:", polygonReady);
 
       // Submit the polygon data
       const polygonFormData = new FormData();
-      polygonFormData.append(
-        "geometry",
-        polygonGeometry || "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))"
-      );
-      polygonFormData.append("shape_area", shapeArea || 0);
-      polygonFormData.append("shape_length", shapeLength || 0);
-      polygonFormData.append("latitude", latitude || 0);
-      polygonFormData.append("longitude", longitude || 0);
+      
+      // Check if we have polygon data and it's ready
+      if (polygonGeometry && polygonReady === "true") {
+        console.log("Polygon is ready, submitting with actual data");
+        polygonFormData.append("geometry", polygonGeometry);
+        polygonFormData.append("shape_area", shapeArea || 0);
+        polygonFormData.append("shape_length", shapeLength || 0);
+        polygonFormData.append("latitude", latitude || 0);
+        polygonFormData.append("longitude", longitude || 0);
+      } else {
+        console.log("No polygon data or not ready, using placeholder");
+        // Use placeholder data if no polygon was drawn
+        polygonFormData.append("geometry", "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))");
+        polygonFormData.append("shape_area", 0);
+        polygonFormData.append("shape_length", 0);
+        polygonFormData.append("latitude", 0);
+        polygonFormData.append("longitude", 0);
+      }
 
       console.log(
         "Submitting polygon data:",
@@ -292,24 +312,87 @@ export default function UserDashboard() {
       );
 
       // Submit the polygon data
-      const polygonResponse = await api.post(
-        `/api/request-forms/${requestFormId}/polygons/`,
-        polygonFormData
-      );
+      try {
+        const polygonResponse = await api.post(
+          `/api/request-forms/${requestFormId}/polygons/`,
+          polygonFormData,
+          {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          }
+        );
 
-      if (polygonResponse.status !== 201 && polygonResponse.status !== 200) {
-        console.error("Error submitting polygon data:", polygonResponse);
+        console.log("Polygon submission response:", polygonResponse);
+
+        if (polygonResponse.status !== 201 && polygonResponse.status !== 200) {
+          console.error("Error submitting polygon data:", polygonResponse);
+          setError("Error submitting polygon data. Please try again.");
+          setStatusMessage({
+            type: "error",
+            message: "Error submitting polygon data. Please try again.",
+          });
+          setShowStatusModal(true);
+          setIsSubmitting(false);
+          return;
+        }
+
+        console.log("Polygon data submitted successfully");
+      } catch (error) {
+        console.error("Exception submitting polygon data:", error);
         setError("Error submitting polygon data. Please try again.");
         setStatusMessage({
           type: "error",
-          message: "Error submitting polygon data. Please try again.",
+          message: `Error submitting polygon data: ${error.message}`,
         });
         setShowStatusModal(true);
         setIsSubmitting(false);
         return;
       }
 
-      console.log("Polygon data submitted successfully");
+      // Upload files if any are selected
+      if (fileUpload && fileUpload.length > 0) {
+        console.log("Uploading files:", fileUpload);
+        
+        // Upload each file
+        for (let i = 0; i < fileUpload.length; i++) {
+          const file = fileUpload[i];
+          const fileFormData = new FormData();
+          fileFormData.append("file", file);
+          
+          // Determine file type based on file extension
+          const fileExtension = file.name.split('.').pop().toLowerCase();
+          let fileType = 'pdf'; // Default file type
+          
+          if (['jpg', 'jpeg', 'png'].includes(fileExtension)) {
+            fileType = fileExtension === 'png' ? 'png' : 'jpeg';
+          } else if (['shp', 'kml', 'gpx'].includes(fileExtension)) {
+            fileType = fileExtension;
+          }
+          
+          fileFormData.append("file_type", fileType);
+          
+          console.log(`Uploading file ${i+1}/${fileUpload.length}: ${file.name} (${fileType})`);
+          
+          try {
+            const fileResponse = await api.post(
+              `/api/request-forms/${requestFormId}/upload/`,
+              fileFormData,
+              {
+                headers: {
+                  'Content-Type': 'multipart/form-data',
+                  'Authorization': `JWT ${token}`
+                }
+              }
+            );
+            
+            console.log(`File ${i+1} uploaded successfully:`, fileResponse.data);
+          } catch (fileError) {
+            console.error(`Error uploading file ${i+1}:`, fileError);
+            // Continue with other files even if one fails
+          }
+        }
+      }
 
       // Clear form data
       setType("");
@@ -689,7 +772,7 @@ export default function UserDashboard() {
                   } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none cursor-pointer`}
                   multiple
                   required={!usingDrawnPolygon}
-                  onChange={(e) => setFileUpload(e.target)}
+                  onChange={(e) => setFileUpload(e.target.files)}
                 />
                 <p className="text-sm text-gray-500 ml-5 mt-1">
                   Note: Please upload PDF or image files. Max size: 5GB.
