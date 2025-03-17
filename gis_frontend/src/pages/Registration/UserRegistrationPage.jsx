@@ -185,9 +185,9 @@ export default function UserRegistrationPage() {
         <img
           src="../src/assets/denr_logo.png"
           alt="DENR Logo"
-          className="w-[150px] mb-1"
+          className="w-[200px] mb-1"
         />
-        <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-4xl">
+        <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
           Sign Up
         </h1>
         <p className="text-[#213555] font-medium mb-6">
@@ -497,13 +497,13 @@ export default function UserRegistrationPage() {
             Register
           </button>
 
-          <p className="text-center text-[#213555] text-sm">
+          <p className="text-center text-[#213555] text-m">
             Already have an account?{" "}
             <span
               className="text-[#213555] font-semibold hover:underline cursor-pointer"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/user/login");
+                navigate("/");
               }}
             >
               Login
