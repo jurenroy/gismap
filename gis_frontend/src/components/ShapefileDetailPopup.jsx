@@ -5,10 +5,14 @@ import {
   FaTimesCircle,
   FaFileAlt,
   FaDownload,
+  FaCheck,
+  FaTimes,
+  FaEdit,
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
 import "leaflet/dist/leaflet.css";
+import ConfirmationModal from "./ConfirmationModal";
 
 const ShapefileDetailPopup = ({
   isOpen,
@@ -26,6 +30,12 @@ const ShapefileDetailPopup = ({
   const isMountedRef = useRef(true);
   const [mapReady, setMapReady] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [modalConfig, setModalConfig] = useState({
+    title: '',
+    message: '',
+    action: null
+  });
 
   // Set isMountedRef to false when component unmounts
   useEffect(() => {
@@ -383,6 +393,73 @@ const ShapefileDetailPopup = ({
     onClose();
   };
 
+  // Handle action confirmation
+  const handleAction = (action) => {
+    switch (action) {
+      case 'approve':
+        setModalConfig({
+          title: 'Confirm Approval',
+          message: 'Are you sure you want to approve this request?',
+          action: () => {
+            // Add your approval logic here
+            console.log('Approving request:', requestFormId);
+          }
+        });
+        break;
+      case 'reject':
+        setModalConfig({
+          title: 'Confirm Rejection',
+          message: 'Are you sure you want to reject this request?',
+          action: () => {
+            // Add your rejection logic here
+            console.log('Rejecting request:', requestFormId);
+          }
+        });
+        break;
+      case 'edit':
+        setModalConfig({
+          title: 'Confirm Edit',
+          message: 'Are you sure you want to edit this request?',
+          action: () => {
+            // Add your edit logic here
+            console.log('Editing request:', requestFormId);
+          }
+        });
+        break;
+      default:
+        return;
+    }
+    setShowConfirmModal(true);
+  };
+
+  const confirmAction = () => {
+    if (modalConfig.action) {
+      modalConfig.action();
+    }
+    setShowConfirmModal(false);
+  };
+
+  // Handle file download
+  const handleFileDownload = (file) => {
+    const token = localStorage.getItem(ACCESS_TOKEN);
+    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
+
+    // Create a direct download link with the token in the URL
+    const downloadLink = document.createElement("a");
+    downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+    downloadLink.target = "_blank";
+    downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+
+    // Add to document, click and cleanup
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+
+    // Clean up
+    setTimeout(() => {
+      document.body.removeChild(downloadLink);
+    }, 1000);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -457,7 +534,8 @@ const ShapefileDetailPopup = ({
                     <div className="flex items-center">
                       <span className="font-medium w-[180px]">Date Submitted:</span>
                       <span>
-                        {polygonData?.created_at
+                        {polygonData &&
+                        polygonData.created_at
                           ? new Date(polygonData.created_at).toLocaleString()
                           : "N/A"}
                       </span>
@@ -574,35 +652,7 @@ const ShapefileDetailPopup = ({
                               </p>
                             </div>
                             <button
-                              onClick={() => {
-                                const token =
-                                  localStorage.getItem(ACCESS_TOKEN);
-                                console.log("Token from localStorage:", token);
-                                const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
-
-                                // Use axios to download the file
-                                const axios = require("axios");
-
-                                // Create a direct download link with the token in the URL
-                                const downloadLink =
-                                  document.createElement("a");
-                                downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(
-                                  token
-                                )}`;
-                                downloadLink.target = "_blank";
-                                downloadLink.download =
-                                  file.file_name ||
-                                  `file_${file.id}.${file.file_type}`;
-
-                                // Add to document, click and cleanup
-                                document.body.appendChild(downloadLink);
-                                downloadLink.click();
-
-                                // Clean up
-                                setTimeout(() => {
-                                  document.body.removeChild(downloadLink);
-                                }, 1000);
-                              }}
+                              onClick={() => handleFileDownload(file)}
                               className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
                             >
                               <FaDownload className="mr-1" /> Download
@@ -620,6 +670,15 @@ const ShapefileDetailPopup = ({
           )}
         </div>
       </div>
+
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={confirmAction}
+        title={modalConfig.title}
+        message={modalConfig.message}
+      />
     </div>
   );
 };

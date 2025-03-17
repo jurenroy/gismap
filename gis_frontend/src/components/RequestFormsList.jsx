@@ -10,6 +10,7 @@ import {
   FaSearchPlus,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
+import ConfirmationModal from "./ConfirmationModal";
 
 const RequestFormsList = () => {
   const [requestForms, setRequestForms] = useState([]);
@@ -18,6 +19,12 @@ const RequestFormsList = () => {
   const [processingId, setProcessingId] = useState(null);
   const [selectedForm, setSelectedForm] = useState(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [modalConfig, setModalConfig] = useState({
+    title: '',
+    message: '',
+    action: null
+  });
 
   useEffect(() => {
     fetchRequestForms();
@@ -47,12 +54,6 @@ const RequestFormsList = () => {
   };
 
   const handleReview = async (requestId) => {
-    if (
-      !window.confirm("Are you sure you want to mark this request for review?")
-    ) {
-      return;
-    }
-
     setProcessingId(requestId);
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
@@ -83,10 +84,6 @@ const RequestFormsList = () => {
   };
 
   const handleApprove = async (requestId) => {
-    if (!window.confirm("Are you sure you want to approve this request?")) {
-      return;
-    }
-
     setProcessingId(requestId);
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
@@ -125,10 +122,6 @@ const RequestFormsList = () => {
   };
 
   const handleReject = async (requestId) => {
-    if (!window.confirm("Are you sure you want to reject this request?")) {
-      return;
-    }
-
     setProcessingId(requestId);
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
@@ -206,6 +199,42 @@ const RequestFormsList = () => {
     }
   };
 
+  const handleActionClick = (action, formId) => {
+    switch (action) {
+      case 'review':
+        setModalConfig({
+          title: 'Confirm Review',
+          message: 'Are you sure you want to mark this request for review?',
+          action: () => handleReview(formId)
+        });
+        break;
+      case 'approve':
+        setModalConfig({
+          title: 'Confirm Approval',
+          message: 'Are you sure you want to approve this request?',
+          action: () => handleApprove(formId)
+        });
+        break;
+      case 'reject':
+        setModalConfig({
+          title: 'Confirm Rejection',
+          message: 'Are you sure you want to reject this request?',
+          action: () => handleReject(formId)
+        });
+        break;
+      default:
+        return;
+    }
+    setShowConfirmModal(true);
+  };
+
+  const confirmAction = () => {
+    if (modalConfig.action) {
+      modalConfig.action();
+    }
+    setShowConfirmModal(false);
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -229,171 +258,182 @@ const RequestFormsList = () => {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Status
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Index Code
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Client Name
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Email
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Transaction Type
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Date Submitted
-              </th>
-              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {requestForms.map((form) => (
-              <tr
-                key={form.id}
-                className="hover:bg-gray-50 cursor-pointer"
-                onClick={() => handleViewDetails(form)}
-              >
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div
-                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                      form.status
-                    )}`}
-                  >
-                    {getStatusText(form.status)}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm font-medium text-gray-900">
-                    {form.index_code}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">
-                    {form.user_name || "Unknown User"}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">
-                    {form.user_email || "Not specified"}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">
-                    {form.transaction_type || "Not specified"}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">
-                    {new Date(form.created_at).toLocaleDateString()}{" "}
-                    {new Date(form.created_at).toLocaleTimeString()}
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="flex justify-center space-x-2">
-                    {form.status === "pending" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation(); // Prevent row click event
-                          handleReview(form.id);
-                        }}
-                        disabled={processingId === form.id}
-                        className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
-                        title="Mark for Review"
-                      >
-                        {processingId === form.id ? (
-                          <FaSpinner className="animate-spin" />
-                        ) : (
-                          <FaSearchPlus />
-                        )}
-                      </button>
-                    )}
-
-                    {form.status === "on_review" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation(); // Prevent row click event
-                          handleApprove(form.id);
-                        }}
-                        disabled={processingId === form.id}
-                        className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                        title="Approve"
-                      >
-                        {processingId === form.id ? (
-                          <FaSpinner className="animate-spin" />
-                        ) : (
-                          <FaCheck />
-                        )}
-                      </button>
-                    )}
-
-                    {(form.status === "pending" ||
-                      form.status === "on_review") && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation(); // Prevent row click event
-                          handleReject(form.id);
-                        }}
-                        disabled={processingId === form.id}
-                        className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                        title="Reject"
-                      >
-                        {processingId === form.id ? (
-                          <FaSpinner className="animate-spin" />
-                        ) : (
-                          <FaTimes />
-                        )}
-                      </button>
-                    )}
-
-                    {form.status === "approved" && (
-                      <span className="text-gray-400">
-                        Approved by: {form.approved_by || "Admin"}
-                      </span>
-                    )}
-
-                    {form.status === "rejected" && (
-                      <span className="text-gray-400">Rejected</span>
-                    )}
-
-                    {form.status === "approved" && form.pdf_file && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation(); // Prevent row click event
-                          handleDownload(form.id);
-                        }}
-                        className="text-blue-600 hover:text-blue-900"
-                        title="Download PDF"
-                      >
-                        <FaDownload />
-                      </button>
-                    )}
-                  </div>
-                </td>
+    <>
+      <div className="bg-white rounded-lg shadow-md overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Index Code
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Client Name
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Email
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Transaction Type
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Date Submitted
+                </th>
+                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {requestForms.map((form) => (
+                <tr
+                  key={form.id}
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => handleViewDetails(form)}
+                >
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div
+                      className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                        form.status
+                      )}`}
+                    >
+                      {getStatusText(form.status)}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm font-medium text-gray-900">
+                      {form.index_code}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">
+                      {form.user_name || "Unknown User"}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">
+                      {form.user_email || "Not specified"}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">
+                      {form.transaction_type || "Not specified"}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="text-sm text-gray-900">
+                      {new Date(form.created_at).toLocaleDateString()}{" "}
+                      {new Date(form.created_at).toLocaleTimeString()}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <div className="flex justify-center space-x-2">
+                      {form.status === "pending" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleActionClick('review', form.id);
+                          }}
+                          disabled={processingId === form.id}
+                          className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
+                          title="Mark for Review"
+                        >
+                          {processingId === form.id ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaSearchPlus />
+                          )}
+                        </button>
+                      )}
+
+                      {form.status === "on_review" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleActionClick('approve', form.id);
+                          }}
+                          disabled={processingId === form.id}
+                          className="text-green-600 hover:text-green-900 disabled:opacity-50"
+                          title="Approve"
+                        >
+                          {processingId === form.id ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaCheck />
+                          )}
+                        </button>
+                      )}
+
+                      {(form.status === "pending" ||
+                        form.status === "on_review") && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleActionClick('reject', form.id);
+                          }}
+                          disabled={processingId === form.id}
+                          className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                          title="Reject"
+                        >
+                          {processingId === form.id ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaTimes />
+                          )}
+                        </button>
+                      )}
+
+                      {form.status === "approved" && (
+                        <span className="text-gray-400">
+                          Approved by: {form.approved_by || "Admin"}
+                        </span>
+                      )}
+
+                      {form.status === "rejected" && (
+                        <span className="text-gray-400">Rejected</span>
+                      )}
+
+                      {form.status === "approved" && form.pdf_file && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click event
+                            handleDownload(form.id);
+                          }}
+                          className="text-blue-600 hover:text-blue-900"
+                          title="Download PDF"
+                        >
+                          <FaDownload />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Shapefile Detail Popup */}
+        <ShapefileDetailPopup
+          isOpen={isPopupOpen}
+          onClose={closePopup}
+          requestFormId={selectedForm?.id}
+          onDownload={handleDownload}
+        />
       </div>
 
-      {/* Shapefile Detail Popup */}
-      <ShapefileDetailPopup
-        isOpen={isPopupOpen}
-        onClose={closePopup}
-        requestFormId={selectedForm?.id}
-        onDownload={handleDownload}
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={confirmAction}
+        title={modalConfig.title}
+        message={modalConfig.message}
       />
-    </div>
+    </>
   );
 };
 

@@ -153,6 +153,7 @@ const AdminHomePage = () => {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState("October");
+  const [activeFilter, setActiveFilter] = useState("Pending");
   const [stats, setStats] = useState({
     totalUsers: 40689,
     totalCertificates: 10293,
@@ -283,9 +284,27 @@ const AdminHomePage = () => {
             textColor="text-[#213555]"
           />
         </div>
+
+        {/* Filter Buttons */}
+        <div className="flex items-center justify-center gap-4 mt-16 mb-8">
+          {["Pending", "On Review", "Rejected", "Approved", "All"].map((filter) => (
+            <button
+              key={filter}
+              onClick={() => setActiveFilter(filter)}
+              className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 ${
+                activeFilter === filter
+                  ? "bg-[#213555] text-white"
+                  : "bg-white text-[#213555] hover:bg-gray-100"
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+
         {/* Request Forms Section */}
         <div className="mb-8">
-          <div className="flex justify-between items-center mb-4 mt-10">
+          <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
               <FaFileAlt className="text-2xl text-[#213555]" />
               <h2 className="text-2xl font-semibold text-[#213555]">
@@ -293,7 +312,7 @@ const AdminHomePage = () => {
               </h2>
             </div>
           </div>
-          <RequestFormsList />
+          <RequestFormsList filter={activeFilter} />
         </div>
       </div>
     </div>
