@@ -61,7 +61,13 @@ const RequestFormsList = () => {
       setRequestForms((prevForms) =>
         prevForms.map((form) =>
           form.id === requestId
-            ? { ...form, status: "approved", approved_by: JSON.parse(localStorage.getItem("userData"))?.username || "Admin" }
+            ? {
+                ...form,
+                status: "approved",
+                approved_by:
+                  JSON.parse(localStorage.getItem("userData"))?.username ||
+                  "Admin",
+              }
             : form
         )
       );
@@ -112,7 +118,10 @@ const RequestFormsList = () => {
   const handleDownload = async (requestId) => {
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
-      window.open(`${API_URL}/admin/request-forms/${requestId}/download/`, '_blank');
+      window.open(
+        `${API_URL}/admin/request-forms/${requestId}/download/`,
+        "_blank"
+      );
     } catch (error) {
       console.error("Error downloading request form:", error);
       alert("Failed to download request form. Please try again.");
@@ -160,10 +169,10 @@ const RequestFormsList = () => {
                 Status
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                ID
+                Index Code
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                User
+                Client Name
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                 Transaction Type
@@ -178,8 +187,8 @@ const RequestFormsList = () => {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {requestForms.map((form) => (
-              <tr 
-                key={form.id} 
+              <tr
+                key={form.id}
                 className="hover:bg-gray-50 cursor-pointer"
                 onClick={() => handleViewDetails(form)}
               >
@@ -217,7 +226,8 @@ const RequestFormsList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
-                    {new Date(form.created_at).toLocaleDateString()} {new Date(form.created_at).toLocaleTimeString()}
+                    {new Date(form.created_at).toLocaleDateString()}{" "}
+                    {new Date(form.created_at).toLocaleTimeString()}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -257,7 +267,9 @@ const RequestFormsList = () => {
                       </>
                     ) : (
                       <span className="text-gray-400">
-                        {form.status === "approved" ? "Approved by: " + (form.approved_by || "Admin") : "Rejected"}
+                        {form.status === "approved"
+                          ? "Approved by: " + (form.approved_by || "Admin")
+                          : "Rejected"}
                       </span>
                     )}
                     {form.status === "approved" && form.pdf_file && (
@@ -272,16 +284,6 @@ const RequestFormsList = () => {
                         <FaDownload />
                       </button>
                     )}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation(); // Prevent row click event
-                        handleViewDetails(form);
-                      }}
-                      className="text-[#213555] hover:text-[#4F709C]"
-                      title="View Details"
-                    >
-                      <FaEye />
-                    </button>
                   </div>
                 </td>
               </tr>
@@ -289,7 +291,7 @@ const RequestFormsList = () => {
           </tbody>
         </table>
       </div>
-      
+
       {/* Shapefile Detail Popup */}
       <ShapefileDetailPopup
         isOpen={isPopupOpen}

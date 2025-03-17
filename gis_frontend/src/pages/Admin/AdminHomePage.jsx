@@ -61,7 +61,7 @@ const NavBar = () => {
           <img
             src="../src/assets/logofinal.png"
             alt="DENR Logo"
-            className="h-20 w-auto"
+            className="ml-2 h-[50px] w-auto"
           />
         </div>
 
