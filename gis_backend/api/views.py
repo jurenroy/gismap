@@ -3,7 +3,7 @@ from rest_framework import viewsets, generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission, IsAdminUser
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.hashers import check_password, make_password
@@ -213,6 +213,41 @@ class PolygonViewSet(viewsets.ModelViewSet):
             'type': 'FeatureCollection',
             'features': serializer.data
         })
+    
+    def retrieve(self, request, pk=None):
+        try:
+            # Check if pk is for a request form ID
+            if pk and pk.isdigit():
+                # Try to find polygons associated with this request form
+                polygons = Polygons.objects.filter(request_form_id=pk).first()
+                if polygons:
+                    serializer = self.get_serializer(polygons)
+                    return Response(serializer.data)
+                else:
+                    # No polygon found for this request form
+                    return Response({'error': 'No polygon found for this request form'}, 
+                                   status=status.HTTP_404_NOT_FOUND)
+            
+            # If not found by request form ID, try regular lookup by polygon ID
+            return super().retrieve(request, pk)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
+    
+    @action(detail=False, methods=['get'])
+    def by_request_form(self, request):
+        request_form_id = request.query_params.get('request_form_id')
+        if not request_form_id:
+            return Response({'error': 'request_form_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            polygon = Polygons.objects.filter(request_form_id=request_form_id).first()
+            if not polygon:
+                return Response({'error': 'No polygon found for this request form'}, status=status.HTTP_404_NOT_FOUND)
+            
+            serializer = self.get_serializer(polygon)
+            return Response(serializer.data)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class GeoServerWFSView(APIView):
@@ -856,16 +891,29 @@ class CreateRequestFormView(APIView):
     
     def post(self, request):
         try:
-            # Extract data from request
-            transaction_type = request.POST.get("transaction_type")
-            barangay = request.POST.get("barangay")
-            municipal = request.POST.get("municipal")
-            province = request.POST.get("province")
-            sitio = request.POST.get("sitio", "")
-            proponent = request.POST.get("proponent", "")
+            # Log the incoming data for debugging
+            print(f"Request data: {request.data}")
+            print(f"Request POST: {request.POST}")
+            print(f"Request FILES: {request.FILES}")
+            
+            # Extract data from request (try both request.data and request.POST)
+            data = request.data
+            
+            transaction_type = data.get("transaction_type")
+            barangay = data.get("barangay", "")
+            municipal = data.get("municipal", "")
+            province = data.get("province", "")
+            sitio = data.get("sitio", "")
+            proponent = data.get("proponent", "")
+            
+            # Validate required fields
+            if not transaction_type:
+                return JsonResponse({
+                    'error': 'Transaction type is required'
+                }, status=400)
             
             # Use provided index_code or generate a new one
-            index_code = request.POST.get("index_code")
+            index_code = data.get("index_code")
             if not index_code:
                 index_code = generate_index_code(transaction_type)
             
@@ -880,6 +928,9 @@ class CreateRequestFormView(APIView):
                 sitio=sitio,
                 proponent=proponent
             )
+            
+            # Log the created request form
+            print(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
             
             return JsonResponse({
                 'id': request_form.id,
@@ -915,48 +966,170 @@ class UploadRequestFileView(APIView):
     
 
 class CreatePolygonView(APIView):
-    def post(self, request, request_form_id):
+    """
+    API view for creating and retrieving polygons associated with a request form
+    """
+    
+    def get(self, request, request_form_id):
+        """
+        Get polygons associated with a request form
+        """
         try:
-            # Get the request form
+            # Check if request form exists
             request_form = RequestForm.objects.get(id=request_form_id)
             
-            # Check if the user owns this request form
-            if request_form.user != request.user:
-                return JsonResponse({
-                    'error': 'You do not have permission to add polygons to this request form'
-                }, status=403)
+            # Get polygons associated with the request form
+            polygons = Polygons.objects.filter(request_form=request_form)
             
-            # Extract polygon data
-            geometry = request.POST.get("geometry")
-            shape_area = request.POST.get("shape_area", 0)
-            shape_length = request.POST.get("shape_length", 0)
-            latitude = request.POST.get("latitude", 0)
-            longitude = request.POST.get("longitude", 0)
+            # If no polygons found, return location data from request form
+            if not polygons.exists():
+                # Get user information
+                user_name = f"{request_form.user.first_name} {request_form.user.last_name}" if request_form.user.first_name else request_form.user.username
+                
+                return Response({
+                    'province': request_form.province,
+                    'municipal': request_form.municipal,
+                    'barangay': request_form.barangay,
+                    'sitio': request_form.sitio,
+                    'shape_area': 0,
+                    'shape_length': 0,
+                    'latitude': 0,
+                    'longitude': 0,
+                    'user_name': user_name,
+                    'index_code': request_form.index_code,
+                    'transaction_type': request_form.transaction_type,
+                    'status': request_form.status,
+                    'created_at': request_form.created_at.isoformat() if request_form.created_at else None
+                })
             
-            # Create the polygon
-            polygon = Polygons.objects.create(
-                request_form=request_form,
-                geometry=GEOSGeometry(geometry),
-                shape_area=shape_area,
-                shape_length=shape_length,
-                latitude=latitude,
-                longitude=longitude
-            )
+            # Serialize the first polygon
+            polygon = polygons.first()
+            serializer = PolygonsSerializer(polygon)
             
-            return JsonResponse({
-                'id': polygon.id,
-                'message': 'Polygon created successfully!'
-            }, status=201)
+            # Add request form data to the response
+            response_data = serializer.data
+            
+            # If the response is a GeoJSON feature, add request form data to properties
+            if isinstance(response_data, dict) and 'type' in response_data and response_data['type'] == 'Feature':
+                # Get user information
+                user_name = f"{request_form.user.first_name} {request_form.user.last_name}" if request_form.user.first_name else request_form.user.username
+                
+                # Add request form data to properties
+                if 'properties' not in response_data:
+                    response_data['properties'] = {}
+                
+                response_data['properties'].update({
+                    'user_name': user_name,
+                    'index_code': request_form.index_code,
+                    'transaction_type': request_form.transaction_type,
+                    'status': request_form.status,
+                    'created_at': request_form.created_at.isoformat() if request_form.created_at else None,
+                    'province': request_form.province,
+                    'municipal': request_form.municipal,
+                    'barangay': request_form.barangay,
+                    'sitio': request_form.sitio
+                })
+            
+            return Response(response_data)
             
         except RequestForm.DoesNotExist:
-            return JsonResponse({
-                'error': 'Request form not found'
-            }, status=404)
+            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            print(f"Error creating polygon: {str(e)}")
-            return JsonResponse({
-                'error': f'Failed to create polygon: {str(e)}'
-            }, status=400)
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    
+    def post(self, request, request_form_id):
+        """
+        Create a new polygon associated with a request form
+        """
+        try:
+            # Check if request form exists
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Log the incoming data for debugging
+            print(f"Polygon submission data: {request.data}")
+            print(f"Polygon submission FILES: {request.FILES}")
+            print(f"Polygon submission content type: {request.content_type}")
+            
+            # Get data from request
+            data = request.data.copy()
+            
+            # Create the polygon
+            try:
+                from django.contrib.gis.geos import GEOSGeometry
+                
+                # Get geometry from request data
+                geometry_wkt = data.get('geometry')
+                if not geometry_wkt:
+                    print("No geometry provided in request data")
+                    return Response({'error': 'No geometry provided'}, status=status.HTTP_400_BAD_REQUEST)
+                
+                print(f"Geometry WKT: {geometry_wkt}")
+                
+                # Try to create a GEOSGeometry object from the WKT
+                try:
+                    geometry = GEOSGeometry(geometry_wkt)
+                    print(f"Geometry created successfully: {geometry}")
+                except Exception as e:
+                    print(f"Error creating geometry: {str(e)}")
+                    # Try to fix common WKT format issues
+                    try:
+                        # Some WKT strings might be missing the outer parentheses
+                        if not geometry_wkt.startswith('POLYGON(('):
+                            fixed_wkt = f"POLYGON(({geometry_wkt}))"
+                            print(f"Trying fixed WKT: {fixed_wkt}")
+                            geometry = GEOSGeometry(fixed_wkt)
+                            print(f"Geometry created with fixed WKT: {geometry}")
+                        else:
+                            raise Exception("Unable to fix WKT format")
+                    except Exception as inner_e:
+                        print(f"Error fixing geometry: {str(inner_e)}")
+                        return Response({'error': f'Invalid geometry format: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+                
+                # Get other polygon data
+                shape_area = data.get('shape_area', 0)
+                shape_length = data.get('shape_length', 0)
+                latitude = data.get('latitude', 0)
+                longitude = data.get('longitude', 0)
+                
+                print(f"Shape area: {shape_area}")
+                print(f"Shape length: {shape_length}")
+                print(f"Latitude: {latitude}")
+                print(f"Longitude: {longitude}")
+                
+                # Delete any existing polygons for this request form
+                Polygons.objects.filter(request_form=request_form).delete()
+                
+                # Create the polygon object directly
+                polygon = Polygons(
+                    request_form=request_form,
+                    geometry=geometry,
+                    shape_area=float(shape_area),
+                    shape_length=float(shape_length),
+                    latitude=float(latitude),
+                    longitude=float(longitude)
+                )
+                
+                # Save the polygon
+                polygon.save()
+                print(f"Polygon saved with ID: {polygon.id}")
+                
+                # Return the polygon data
+                serializer = PolygonsSerializer(polygon)
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+                
+            except Exception as e:
+                print(f"Error creating polygon: {str(e)}")
+                import traceback
+                traceback.print_exc()
+                return Response({'error': f'Error creating polygon: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+                
+        except RequestForm.DoesNotExist:
+            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            print(f"Error in polygon submission: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class UserRequestFormsView(APIView):
@@ -1221,3 +1394,102 @@ class RequestFormPDFDownloadView(APIView):
             return Response({"error": "Request form not found"}, status=404)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+
+class RequestFormPDFDownloadView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    
+    def get(self, request, form_id):
+        try:
+            request_form = RequestForm.objects.get(id=form_id)
+            
+            # Create a simple PDF with form details
+            response = HttpResponse(content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="request_form_{form_id}.pdf"'
+            
+            # Generate PDF content
+            # This is a simplified example - in a real application, you would use a PDF library
+            # like ReportLab to generate a proper PDF
+            pdf_content = f"""
+            Request Form Details
+            -------------------
+            ID: {request_form.id}
+            User: {request_form.user.username}
+            Status: {request_form.status}
+            Created: {request_form.created_at}
+            """
+            
+            response.write(pdf_content.encode())
+            return response
+        except RequestForm.DoesNotExist:
+            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class RequestFormFilesView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, request_form_id):
+        try:
+            # Check if the request form exists
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Get all files associated with this request form
+            files = RequestFile.objects.filter(request_form=request_form)
+            
+            # Serialize the files
+            files_data = []
+            for file in files:
+                files_data.append({
+                    'id': file.id,
+                    'file_name': file.file_name,
+                    'file_type': file.file_type,
+                    'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None
+                })
+            
+            return Response(files_data, status=status.HTTP_200_OK)
+        except RequestForm.DoesNotExist:
+            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class RequestFileDownloadView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, file_id):
+        try:
+            # Get the file
+            request_file = RequestFile.objects.get(id=file_id)
+            
+            # Check if the file exists
+            if not request_file.file or not default_storage.exists(request_file.file.name):
+                return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
+            
+            # Get the file content
+            file_path = request_file.file.path
+            
+            # Determine content type
+            content_type = 'application/octet-stream'  # Default
+            if request_file.file_type:
+                if request_file.file_type.lower() == 'pdf':
+                    content_type = 'application/pdf'
+                elif request_file.file_type.lower() in ['jpg', 'jpeg']:
+                    content_type = 'image/jpeg'
+                elif request_file.file_type.lower() == 'png':
+                    content_type = 'image/png'
+                elif request_file.file_type.lower() == 'zip':
+                    content_type = 'application/zip'
+            
+            # Create the response
+            response = FileResponse(open(file_path, 'rb'), content_type=content_type)
+            
+            # Set the content disposition header
+            file_name = request_file.file_name or f"file_{file_id}.{request_file.file_type}"
+            response['Content-Disposition'] = f'attachment; filename="{file_name}"'
+            
+            return response
+        except RequestFile.DoesNotExist:
+            return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
