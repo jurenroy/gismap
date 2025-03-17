@@ -3,7 +3,12 @@ import { FaCheck, FaSpinner } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN } from "../constants";
 
-const PolygonSubmitButton = () => {
+const PolygonSubmitButton = ({
+  mapRef,
+  editableLayers,
+  onPolygonSubmit,
+  onClose
+}) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState(null);
   const [polygonCompleted, setPolygonCompleted] = useState(false);
@@ -338,103 +343,155 @@ const PolygonSubmitButton = () => {
 
   const submitPolygonData = async () => {
     try {
-      // Check if user is authenticated - try both possible token keys
-      const token = localStorage.getItem(ACCESS_TOKEN) || localStorage.getItem("access");
-      
-      if (!token) {
-        setError("You must be logged in to submit a polygon. Please log in and try again.");
+      if (!validatePolygonCompletion()) {
+        setError("Please draw a shape or upload a geo file before proceeding.");
         return;
       }
-
-      // Get the geometry type from localStorage
-      const geometryType = localStorage.getItem("geometry_type") || "Polygon";
       
-      // Get coordinates from localStorage
-      const storedCoordinatesStr = localStorage.getItem("coordinates");
-      const storedCoordinates = storedCoordinatesStr ? JSON.parse(storedCoordinatesStr) : null;
+      console.log("Submitting polygon data...");
+      
+      // Get the coordinates from the drawn polygon
+      const storedCoordinates = getPolygonCoordinates();
       
       if (!storedCoordinates || storedCoordinates.length === 0) {
-        setError("No coordinates found. Please draw a shape on the map first.");
+        console.error("No coordinates found for polygon");
+        setError("No coordinates found for polygon. Please try again.");
         return;
       }
-
-      // Get other data from localStorage
-      const shapeArea = localStorage.getItem("shape_area") || 0;
-      const shapeLength = localStorage.getItem("shape_length") || 0;
-      const latitude = localStorage.getItem("latitude") || 0;
-      const longitude = localStorage.getItem("longitude") || 0;
-
-      // Create WKT geometry string based on geometry type
-      let geometryWKT = "";
       
-      if (geometryType === "Point") {
-        // For markers (points)
-        geometryWKT = `POINT(${storedCoordinates[0][0]} ${storedCoordinates[0][1]})`;
-      } else if (geometryType === "LineString") {
-        // For polylines
-        geometryWKT = `LINESTRING(${storedCoordinates
-          .map((coord) => `${coord[0]} ${coord[1]}`)
-          .join(", ")})`;
-      } else {
-        // For polygons and circles (both are treated as polygons in PostGIS)
-        geometryWKT = `POLYGON((${storedCoordinates
-          .map((coord) => `${coord[0]} ${coord[1]}`)
-          .join(", ")}))`;
-      }
+      console.log(`Polygon has ${storedCoordinates.length} coordinates`);
       
-      // Store the polygon data in localStorage for later submission
-      localStorage.setItem("polygon_geometry", geometryWKT);
-      localStorage.setItem("polygon_ready", "true");
+      // Convert coordinates to WKT format
+      const geometryWKT = `POLYGON((${storedCoordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")}))`;
+      console.log("Polygon WKT:", geometryWKT);
       
-      // Broadcast a message to other tabs that polygon data is ready
-      // This helps with cross-tab communication
-      try {
-        // Create a BroadcastChannel for cross-tab communication
-        const bc = new BroadcastChannel('polygon_data_channel');
-        bc.postMessage({
-          type: 'polygon_ready',
-          data: {
-            polygon_geometry: geometryWKT,
-            polygon_ready: true
-          }
-        });
-        // Close the channel after sending
-        setTimeout(() => bc.close(), 500);
-      } catch (e) {
-        console.log("BroadcastChannel not supported, falling back to localStorage only");
-      }
+      // Calculate shape metrics
+      const { area, length, centroid } = calculateShapeMetrics(storedCoordinates);
+      console.log("Shape metrics:", { area, length, centroid });
       
-      // Debug logging
-      console.log("Polygon data saved to localStorage:");
-      console.log("polygon_geometry:", geometryWKT);
-      console.log("polygon_ready:", localStorage.getItem("polygon_ready"));
-      console.log("coordinates:", storedCoordinatesStr);
+      // Create a new polygon object
+      const newPolygon = {
+        geometry: geometryWKT,
+        shape_area: area,
+        shape_length: length,
+        latitude: centroid[1],
+        longitude: centroid[0]
+      };
       
-      // Show success message
-      setSuccess("Polygon prepared successfully! Returning to the form...");
+      // Get existing polygons from localStorage
+      let drawnPolygons = [];
+      const existingPolygonsStr = localStorage.getItem("drawn_polygons");
       
-      // Close this tab and return to the original page after a short delay
-      setTimeout(() => {
-        window.close();
-      }, 1500);
-      
-    } catch (err) {
-      console.error("Error preparing polygon:", err);
-      
-      // Extract and display the specific error message from the backend
-      let errorMessage = "Error preparing polygon. Please try again.";
-      if (err.response && err.response.data) {
-        if (err.response.data.error) {
-          errorMessage = err.response.data.error;
-        } else if (err.response.data.detail) {
-          errorMessage = err.response.data.detail;
-        } else if (typeof err.response.data === 'string') {
-          errorMessage = err.response.data;
+      if (existingPolygonsStr) {
+        try {
+          drawnPolygons = JSON.parse(existingPolygonsStr);
+          console.log(`Found ${drawnPolygons.length} existing polygons in localStorage`);
+        } catch (e) {
+          console.error("Error parsing existing polygons:", e);
+          drawnPolygons = [];
         }
       }
       
-      setError(errorMessage);
+      // Add the new polygon to the array
+      drawnPolygons.push(newPolygon);
+      console.log(`Added new polygon. Total polygons: ${drawnPolygons.length}`);
+      
+      // Store the updated array back to localStorage
+      localStorage.setItem("drawn_polygons", JSON.stringify(drawnPolygons));
+      
+      // Also store in individual localStorage items for backward compatibility
+      localStorage.setItem("polygon_geometry", geometryWKT);
+      localStorage.setItem("polygon_ready", "true");
+      localStorage.setItem("shape_area", area.toString());
+      localStorage.setItem("shape_length", length.toString());
+      localStorage.setItem("latitude", centroid[1].toString());
+      localStorage.setItem("longitude", centroid[0].toString());
+      
+      console.log("Polygon data saved to localStorage");
+      
+      // Clear the map for a new polygon if map and drawnItems are available
+      try {
+        if (window.map && window.drawnItems) {
+          window.drawnItems.clearLayers();
+          console.log("Map cleared for new polygon");
+        } else {
+          console.log("Map or drawnItems not available, skipping map clear");
+        }
+      } catch (e) {
+        console.warn("Error clearing map layers:", e);
+      }
+      
+      // Notify parent component
+      if (onPolygonSubmit) {
+        console.log("Calling onPolygonSubmit callback");
+        onPolygonSubmit(drawnPolygons);
+      }
+      
+      // Close the map
+      if (onClose) {
+        console.log("Calling onClose callback");
+        onClose();
+      }
+      
+      // Show success message
+      setSuccess(`Polygon ${drawnPolygons.length} added successfully! You can draw another polygon or continue with submission.`);
+      setTimeout(() => setSuccess(""), 5000);
+      
+    } catch (error) {
+      console.error("Error in submitPolygonData:", error);
+      setError(`Error submitting polygon data: ${error.message}`);
     }
+  };
+
+  const getPolygonCoordinates = () => {
+    const storedCoordinatesStr = localStorage.getItem("coordinates");
+    return storedCoordinatesStr ? JSON.parse(storedCoordinatesStr) : null;
+  };
+
+  const calculateShapeMetrics = (coordinates) => {
+    // Calculate area and length for polygon
+    const area = calculatePolygonArea(coordinates);
+    const length = calculatePolygonLength(coordinates);
+    const centroid = calculatePolygonCentroid(coordinates);
+    
+    return { area, length, centroid };
+  };
+
+  const calculatePolygonArea = (coordinates) => {
+    // Calculate area using the Shoelace formula
+    let area = 0;
+    for (let i = 0; i < coordinates.length; i++) {
+      const j = (i + 1) % coordinates.length;
+      area += coordinates[i][0] * coordinates[j][1];
+      area -= coordinates[j][0] * coordinates[i][1];
+    }
+    area = Math.abs(area) / 2;
+    return area;
+  };
+
+  const calculatePolygonLength = (coordinates) => {
+    // Calculate length by summing up the distances between consecutive points
+    let length = 0;
+    for (let i = 0; i < coordinates.length; i++) {
+      const j = (i + 1) % coordinates.length;
+      const dx = coordinates[j][0] - coordinates[i][0];
+      const dy = coordinates[j][1] - coordinates[i][1];
+      length += Math.sqrt(dx * dx + dy * dy);
+    }
+    return length;
+  };
+
+  const calculatePolygonCentroid = (coordinates) => {
+    // Calculate centroid using the average of all points
+    let sumX = 0;
+    let sumY = 0;
+    for (let i = 0; i < coordinates.length; i++) {
+      sumX += coordinates[i][0];
+      sumY += coordinates[i][1];
+    }
+    const centroidX = sumX / coordinates.length;
+    const centroidY = sumY / coordinates.length;
+    return [centroidX, centroidY];
   };
 
   return (

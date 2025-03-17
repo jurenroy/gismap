@@ -14,7 +14,7 @@
  * - Shapefile submission to PostGIS database
  */
 
-import React from "react";
+import React, { useRef, useContext, useEffect } from "react";
 import "../../assets/styles.css";
 import CustomZoomControl from "../../components/CustomZoomControl";
 import MapSearch from "../../components/MapSearch";
@@ -24,11 +24,12 @@ import GeoUploadButton from "../../components/GeoUploadButton";
 import DrawingTools  from "../../components/DrawingTools";
 import LayersControl from "../../components/LayersControl";
 import PolygonSubmitButton from "../../components/PolygonSubmitButton";
-import { DrawingProvider } from "../../context/DrawingContext";
-import { MapContainer } from "react-leaflet";
+import { DrawingProvider, DrawingContext } from "../../context/DrawingContext";
+import { MapContainer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { FaArrowLeft } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 
 // Custom Marker Icon configuration for map markers
 // This icon is used to display markers on the map
@@ -43,6 +44,45 @@ const customIcon = new L.Icon({
 // UserMapPage component function
 // This function returns the JSX elements that make up the UserMapPage component
 const UserMapPage = () => {
+  const navigate = useNavigate();
+  const mapRef = useRef(null);
+  const editableLayersRef = useRef(null);
+  
+  // Function to handle map initialization
+  const MapInitializer = () => {
+    const map = useMap();
+    const { setMap, setEditableLayers } = useContext(DrawingContext);
+    
+    useEffect(() => {
+      if (map) {
+        // Store the map reference
+        mapRef.current = map;
+        setMap(map);
+        
+        // Create editable layers group
+        const editableLayers = new L.FeatureGroup();
+        map.addLayer(editableLayers);
+        editableLayersRef.current = editableLayers;
+        setEditableLayers(editableLayers);
+        
+        // Make L available globally for components that need it
+        window.L = L;
+      }
+    }, [map, setMap, setEditableLayers]);
+    
+    return null;
+  };
+  
+  // Handle polygon submission completion
+  const handlePolygonSubmit = (polygons) => {
+    console.log("Polygons submitted:", polygons);
+  };
+  
+  // Handle map close
+  const handleClose = () => {
+    navigate("/user/dashboard");
+  };
+  
   return (
     // DrawingProvider component
     // This component provides the drawing context to its child components
@@ -64,12 +104,20 @@ const UserMapPage = () => {
           // Disables the default zoom control to use a custom control
           zoomControl={false}
         >
+          {/* Map initializer component */}
+          <MapInitializer />
+          
           {/* Map Controls */}
           <CustomZoomControl />
           <MapSearch />
           <CloseMap />
           <CustomLayerControl />
-          <PolygonSubmitButton />
+          <PolygonSubmitButton 
+            mapRef={mapRef} 
+            editableLayers={editableLayersRef} 
+            onPolygonSubmit={handlePolygonSubmit}
+            onClose={handleClose}
+          />
           <GeoUploadButton />
           <DrawingTools />
           <LayersControl />

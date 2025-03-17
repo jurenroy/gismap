@@ -11,7 +11,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
   const [files, setFiles] = useState([]);
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
-  const polygonRef = useRef(null);
+  const polygonLayerRef = useRef(null);
   const isMountedRef = useRef(true);
   const [mapReady, setMapReady] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -32,11 +32,52 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
 
   // Fetch data when popup opens
   useEffect(() => {
-    if (isOpen && requestFormId) {
+    if (isOpen && requestFormId && mapRef.current) {
       setLoading(true);
       setError(null);
       setMapReady(false);
-      setHasInitialized(false);
+      
+      // Fetch polygon data for this request form
+      const fetchPolygonData = async () => {
+        try {
+          console.log(`Fetching polygon data for request form ID: ${requestFormId}`);
+          
+          const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`);
+          console.log("Polygon data response:", response.data);
+          
+          // Log the number of features received
+          if (response.data.features) {
+            console.log(`Received ${response.data.features.length} polygon features from the API`);
+            // Log each feature's properties for debugging
+            response.data.features.forEach((feature, index) => {
+              console.log(`Feature ${index} properties:`, feature.properties);
+              console.log(`Feature ${index} geometry type:`, feature.geometry?.type);
+            });
+          } else {
+            console.log("No features found in the response data");
+          }
+          
+          setPolygonData(response.data);
+          setLoading(false);
+          
+          // Update the map with the polygon data
+          if (mapRef.current && window.L) {
+            updateMapWithPolygons(window.L, response.data);
+          } else {
+            console.log("Map or Leaflet not ready yet, will update when map is initialized");
+          }
+        } catch (error) {
+          console.error("Error fetching polygon data:", error);
+          setLoading(false);
+          setError("Failed to load polygon data. Please try again.");
+          
+          // Add placeholder polygon as fallback
+          if (mapRef.current && window.L) {
+            addPlaceholderPolygon(window.L);
+          }
+        }
+      };
+      
       fetchPolygonData();
     }
   }, [isOpen, requestFormId]);
@@ -53,89 +94,82 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
       mapRef.current = null;
     }
     
-    let attempts = 0;
-    const maxAttempts = 3;
-    
-    const tryInitMap = () => {
+    // Initialize the map with a delay to ensure container is ready
+    const tryInitMap = async (attempts = 0) => {
+      const maxAttempts = 5;
+      
       if (attempts >= maxAttempts) {
-        console.log("Max attempts reached, using fallback");
+        console.error("Failed to initialize map after maximum attempts");
         return;
       }
       
-      attempts++;
-      
-      if (mapContainerRef.current && isMountedRef.current) {
-        const width = mapContainerRef.current.offsetWidth;
-        const height = mapContainerRef.current.offsetHeight;
+      if (mapContainerRef.current) {
+        const container = mapContainerRef.current;
+        const width = container.clientWidth;
+        const height = container.clientHeight;
         
-        console.log(`Attempt ${attempts}: Map container dimensions:`, { width, height });
+        console.log(`Map container dimensions: ${width}x${height}`);
         
         if (width > 0 && height > 0) {
           try {
-            // Dynamically import Leaflet only when needed
-            import('leaflet').then(L => {
-              if (!isMountedRef.current) return;
-              
-              // Initialize the map
-              console.log("Initializing Leaflet Map with Google Satellite");
-              
-              // Default center (Philippines)
-              const center = [12.8797, 121.7740];
-              const zoom = 6;
-              
-              // Create a new Leaflet map instance
-              const map = L.map(mapContainerRef.current, {
-                center: center,
-                zoom: zoom,
-                zoomControl: true,
-                attributionControl: true
-              });
-              
-              // Add Google Maps Satellite layer (same as in CustomLayerControl)
-              L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                attribution: ' Google Maps',
-                maxZoom: 22,
-                maxNativeZoom: 22
-              }).addTo(map);
-              
-              mapRef.current = map;
-              
-              // Force a resize event after a short delay
-              setTimeout(() => {
-                if (map && isMountedRef.current) {
-                  map.invalidateSize();
-                  console.log("Leaflet map resize triggered");
-                  
-                  setMapReady(true);
-                  console.log("Leaflet Map initialized successfully with Google Satellite");
-                }
-              }, 100);
-            }).catch(error => {
-              console.error("Error loading Leaflet:", error);
-              if (attempts < maxAttempts) {
-                setTimeout(tryInitMap, 300);
-              }
+            // Dynamically import Leaflet
+            const L = await import('leaflet');
+            
+            // Create map instance
+            const map = L.map(container, {
+              center: [12.8797, 121.7740], // Default center (Philippines)
+              zoom: 5,
+              zoomControl: true,
+              attributionControl: true,
+              scrollWheelZoom: true
             });
+            
+            // Add Google Satellite layer
+            L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+              attribution: '&copy; Google Maps',
+              maxZoom: 20,
+              subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+            }).addTo(map);
+            
+            // Store map reference
+            mapRef.current = map;
+            
+            // Force a resize event after a short delay
+            setTimeout(() => {
+              if (map && isMountedRef.current) {
+                map.invalidateSize({ animate: true });
+                console.log("Leaflet map resize triggered");
+                
+                setMapReady(true);
+                console.log("Leaflet Map initialized successfully with Google Satellite");
+                
+                // If we already have polygon data, update the map immediately
+                if (polygonData && polygonData.features) {
+                  console.log("Polygon data already available, updating map immediately");
+                  updateMapWithPolygons(L, polygonData);
+                }
+              }
+            }, 200);
           } catch (error) {
             console.error(`Attempt ${attempts} failed:`, error);
             if (attempts < maxAttempts) {
-              setTimeout(tryInitMap, 300);
+              setTimeout(() => tryInitMap(attempts + 1), 300);
             }
           }
         } else {
           console.log(`Attempt ${attempts}: Container has no dimensions, retrying...`);
-          setTimeout(tryInitMap, 300);
+          setTimeout(() => tryInitMap(attempts + 1), 300);
         }
       } else {
         console.log(`Attempt ${attempts}: No container ref, retrying...`);
-        setTimeout(tryInitMap, 300);
+        setTimeout(() => tryInitMap(attempts + 1), 300);
       }
     };
     
     // Start trying to initialize the map
-    setTimeout(tryInitMap, 300);
+    setTimeout(() => tryInitMap(0), 300);
     
-  }, [isOpen]);
+  }, [isOpen, polygonData]);
 
   // Update map with polygon data when both are ready
   useEffect(() => {
@@ -144,7 +178,9 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
         import('leaflet').then(L => {
           if (!isMountedRef.current || !mapRef.current) return;
           
-          if (polygonData.geometry) {
+          if (polygonData.features) {
+            updateMapWithPolygons(L, polygonData);
+          } else if (polygonData.geometry) {
             updateMapWithPolygon(L, polygonData);
           } else if (polygonData.latitude && polygonData.longitude) {
             addPlaceholderPolygon(L, polygonData.latitude, polygonData.longitude);
@@ -162,78 +198,91 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
     }
   }, [mapReady, polygonData, loading, hasInitialized]);
 
-  // Fetch polygon data
-  const fetchPolygonData = async () => {
-    if (!requestFormId || !isMountedRef.current) return;
+  const updateMapWithPolygons = (L, data) => {
+    if (!mapRef.current) {
+      console.error("Map reference is not available");
+      return;
+    }
     
     try {
-      console.log("Fetching polygon data for request form ID:", requestFormId);
+      console.log("Updating map with polygon data:", data);
       
-      const token = localStorage.getItem(ACCESS_TOKEN);
+      // Clear existing polygon layers
+      if (polygonLayerRef.current) {
+        polygonLayerRef.current.clearLayers();
+      } else {
+        polygonLayerRef.current = L.layerGroup().addTo(mapRef.current);
+      }
       
-      const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`, {
-        headers: {
-          Authorization: `JWT ${token}`,
-        },
-      });
-      
-      // Check if component is still mounted
-      if (!isMountedRef.current) {
-        console.log("Component unmounted, not updating state");
+      // Check if we have valid GeoJSON data
+      if (!data || !data.features || data.features.length === 0) {
+        console.log("No polygon features found in data");
+        addPlaceholderPolygon(L);
         return;
       }
       
-      console.log("Polygon data response:", response.data);
+      // Add each polygon to the map
+      const bounds = L.latLngBounds();
+      let featuresAdded = 0;
       
-      // Store the response data
-      if (response.data) {
-        // Check if the response is in GeoJSON format
-        if (response.data.type === 'Feature' && response.data.properties) {
-          console.log("Response is in GeoJSON format, extracting properties");
-          // Extract properties from GeoJSON format
-          const properties = response.data.properties;
-          
-          // Create a combined data object with both properties and geometry
-          const combinedData = {
-            ...properties,
-            geometry: response.data.geometry
-          };
-          
-          console.log("Combined data:", combinedData);
-          setPolygonData(combinedData);
-          
-          // Set files if available in the properties
-          if (properties.files && Array.isArray(properties.files)) {
-            // Ensure each file has a file_name property for display
-            const processedFiles = properties.files.map(file => ({
-              ...file,
-              name: file.file_name || `file_${file.id}`,
-              file_type: file.file_type || 'unknown'
-            }));
-            setFiles(processedFiles);
-          }
-        } else {
-          // Not in GeoJSON format, use as is
-          console.log("Response is not in GeoJSON format, using as is");
-          setPolygonData(response.data);
+      data.features.forEach((feature, index) => {
+        if (!feature.geometry) {
+          console.log(`Feature ${index} has no geometry`);
+          return;
         }
+        
+        try {
+          console.log(`Adding feature ${index} to map:`, feature);
+          
+          const geoJsonLayer = L.geoJSON(feature, {
+            style: {
+              fillColor: "#3388ff",
+              weight: 2,
+              opacity: 1,
+              color: "#3388ff",
+              fillOpacity: 0.2
+            },
+            onEachFeature: (feature, layer) => {
+              // Add popup with properties
+              if (feature.properties) {
+                const popupContent = Object.entries(feature.properties)
+                  .map(([key, value]) => `<strong>${key}:</strong> ${value}`)
+                  .join("<br>");
+                layer.bindPopup(popupContent);
+              }
+              
+              // Extend bounds to include this feature
+              if (layer.getBounds) {
+                bounds.extend(layer.getBounds());
+              }
+            }
+          });
+          
+          // Add the layer to our layer group
+          geoJsonLayer.addTo(polygonLayerRef.current);
+          featuresAdded++;
+          
+        } catch (featureError) {
+          console.error(`Error adding feature ${index} to map:`, featureError);
+        }
+      });
+      
+      console.log(`Added ${featuresAdded} polygon features to the map`);
+      
+      // Fit map to bounds if we have any features
+      if (featuresAdded > 0 && !bounds.isEmpty()) {
+        console.log("Fitting map to bounds:", bounds);
+        mapRef.current.fitBounds(bounds, { padding: [50, 50] });
       } else {
-        console.log("No data received from API, using placeholder");
-        setPolygonData({});
+        console.log("No valid features with bounds found, using placeholder");
+        addPlaceholderPolygon(L);
       }
       
-      // Set loading to false after data is processed
-      if (isMountedRef.current) {
-        console.log("Setting loading to false after processing data");
-        setLoading(false);
-      }
+      setMapReady(true);
+      
     } catch (error) {
-      console.error("Error fetching polygon data:", error);
-      if (isMountedRef.current) {
-        setError("Error fetching polygon data. Please try again.");
-        setLoading(false);
-        setPolygonData({});
-      }
+      console.error("Error updating map with polygons:", error);
+      addPlaceholderPolygon(L);
     }
   };
 
@@ -243,46 +292,67 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
     try {
       const map = mapRef.current;
       
-      // Remove previous polygon if it exists
-      if (polygonRef.current) {
-        map.removeLayer(polygonRef.current);
-        polygonRef.current = null;
+      // Make sure L is defined
+      if (!L && window.L) {
+        L = window.L;
       }
       
-      // Check if we have geometry data
-      if (!data.geometry) {
-        console.log("No geometry data available, using placeholder");
-        if (data.latitude && data.longitude) {
-          addPlaceholderPolygon(L, data.latitude, data.longitude);
-        } else {
-          addPlaceholderPolygon(L);
-        }
+      if (!L) {
+        console.error("Leaflet (L) is not defined");
         return;
       }
+      
+      // Remove previous polygon if it exists
+      if (polygonLayerRef.current) {
+        map.removeLayer(polygonLayerRef.current);
+        polygonLayerRef.current = null;
+      }
+      
+      console.log("Processing geometry:", data.geometry);
       
       // Create polygon from GeoJSON
       if (data.geometry.type === 'Polygon') {
         console.log("Creating polygon from GeoJSON data");
-        // GeoJSON coordinates are already in the correct format for Leaflet
-        const polygon = L.polygon(data.geometry.coordinates[0].map(coord => [coord[1], coord[0]]), {
-          color: '#E52020',
-          weight: 4,
-          opacity: 1.0,
-          fillColor: '#FB4141',
-          fillOpacity: 0.6
-        }).addTo(map);
         
-        polygonRef.current = polygon;
-        
-        // Fit bounds to the polygon
-        map.fitBounds(polygon.getBounds());
-        console.log("Polygon added to map and bounds set");
+        try {
+          // GeoJSON coordinates are already in the correct format for Leaflet
+          const polygon = L.polygon(data.geometry.coordinates[0].map(coord => [coord[1], coord[0]]), {
+            color: '#E52020',
+            weight: 4,
+            opacity: 1.0,
+            fillColor: '#FB4141',
+            fillOpacity: 0.6
+          }).addTo(map);
+          
+          polygonLayerRef.current = polygon;
+          
+          // Fit bounds to the polygon with padding
+          const bounds = polygon.getBounds();
+          console.log("Polygon bounds:", bounds);
+          map.fitBounds(bounds, { padding: [50, 50] });
+          
+          // Force map to update
+          setTimeout(() => {
+            map.invalidateSize();
+            map.fitBounds(bounds, { padding: [50, 50] });
+          }, 100);
+          
+          console.log("Polygon added to map and bounds set");
+        } catch (error) {
+          console.error("Error creating polygon:", error);
+          addPlaceholderPolygon(L, data.latitude, data.longitude);
+        }
       } else {
         console.log("Unsupported geometry type:", data.geometry.type);
         addPlaceholderPolygon(L, data.latitude, data.longitude);
       }
     } catch (error) {
       console.error("Error updating map with polygon:", error);
+      try {
+        addPlaceholderPolygon(L);
+      } catch (e) {
+        console.error("Error adding placeholder polygon:", e);
+      }
     }
   };
   
@@ -292,34 +362,66 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
     try {
       const map = mapRef.current;
       
+      // Make sure L is defined
+      if (!L && window.L) {
+        L = window.L;
+      }
+      
+      if (!L) {
+        console.error("Leaflet (L) is not defined");
+        return;
+      }
+      
       // Convert string coordinates to numbers if needed
       lat = parseFloat(lat);
       lng = parseFloat(lng);
       
-      // Remove previous polygon if it exists
-      if (polygonRef.current) {
-        map.removeLayer(polygonRef.current);
-        polygonRef.current = null;
+      // Use default coordinates if parsing failed
+      if (isNaN(lat) || isNaN(lng)) {
+        console.log("Invalid coordinates, using default Philippines coordinates");
+        lat = 12.8797;
+        lng = 121.7740;
       }
       
-      // Create a rectangle as a placeholder (500m x 500m)
-      const bounds = [
-        [lat - 0.0025, lng - 0.0025], // Southwest corner
-        [lat + 0.0025, lng + 0.0025]  // Northeast corner
-      ];
+      // Remove previous polygon if it exists
+      if (polygonLayerRef.current) {
+        map.removeLayer(polygonLayerRef.current);
+        polygonLayerRef.current = null;
+      }
       
-      const rectangle = L.rectangle(bounds, {
-        color: '#E52020',
-        weight: 3,
-        opacity: 0.9,
-        fillColor: '#FB4141',
-        fillOpacity: 0.4
+      // Create a marker at the specified location
+      console.log(`Creating placeholder marker at [${lat}, ${lng}]`);
+      const marker = L.marker([lat, lng], {
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background-color: #E52020; width: 15px; height: 15px; border-radius: 50%; border: 2px solid white;"></div>`,
+          iconSize: [15, 15],
+          iconAnchor: [7, 7]
+        })
       }).addTo(map);
       
-      polygonRef.current = rectangle;
+      // Add a circle around the marker for better visibility
+      const circle = L.circle([lat, lng], {
+        color: '#E52020',
+        fillColor: '#FB4141',
+        fillOpacity: 0.4,
+        radius: 5000 // 5km radius
+      }).addTo(map);
       
-      // Fit bounds to the rectangle
-      map.fitBounds(bounds);
+      // Group the marker and circle
+      const group = L.layerGroup([marker, circle]);
+      polygonLayerRef.current = group;
+      
+      // Set the view to the marker location
+      map.setView([lat, lng], 10);
+      console.log("Placeholder marker added to map");
+      
+      // Force map to update
+      setTimeout(() => {
+        if (mapRef.current && isMountedRef.current) {
+          mapRef.current.invalidateSize();
+        }
+      }, 100);
     } catch (error) {
       console.error("Error adding placeholder polygon:", error);
     }
@@ -329,9 +431,9 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
   const handleClose = () => {
     // Clean up before closing
     if (mapRef.current) {
-      if (polygonRef.current) {
-        mapRef.current.removeLayer(polygonRef.current);
-        polygonRef.current = null;
+      if (polygonLayerRef.current) {
+        mapRef.current.removeLayer(polygonLayerRef.current);
+        polygonLayerRef.current = null;
       }
       mapRef.current.remove();
       mapRef.current = null;
@@ -460,25 +562,60 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
                               onClick={() => {
                                 const token = localStorage.getItem(ACCESS_TOKEN);
                                 console.log("Token from localStorage:", token);
-                                const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
                                 
-                                // Use axios to download the file
-                                const axios = require('axios');
-                                
-                                // Create a direct download link with the token in the URL
-                                const downloadLink = document.createElement('a');
-                                downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
-                                downloadLink.target = '_blank';
-                                downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
-                                
-                                // Add to document, click and cleanup
-                                document.body.appendChild(downloadLink);
-                                downloadLink.click();
-                                
-                                // Clean up
-                                setTimeout(() => {
-                                  document.body.removeChild(downloadLink);
-                                }, 1000);
+                                // Method 1: Direct download with token in URL
+                                try {
+                                  const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
+                                  
+                                  // Create a direct download link with the token in the URL
+                                  const downloadLink = document.createElement('a');
+                                  downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+                                  downloadLink.target = '_blank';
+                                  downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+                                  
+                                  // Add to document, click and cleanup
+                                  document.body.appendChild(downloadLink);
+                                  downloadLink.click();
+                                  
+                                  // Clean up
+                                  setTimeout(() => {
+                                    document.body.removeChild(downloadLink);
+                                  }, 1000);
+                                } catch (error) {
+                                  console.error("Error downloading file with direct link:", error);
+                                  
+                                  // Fallback: Use API with Blob response
+                                  api.get(`/api/request-forms/files/${file.id}/download/`, {
+                                    headers: {
+                                      Authorization: `JWT ${token}`,
+                                    },
+                                    responseType: 'blob'
+                                  })
+                                  .then(response => {
+                                    // Create a blob URL for the file
+                                    const blob = new Blob([response.data]);
+                                    const url = window.URL.createObjectURL(blob);
+                                    
+                                    // Create a download link
+                                    const link = document.createElement('a');
+                                    link.href = url;
+                                    link.download = file.file_name || `file_${file.id}.${file.file_type}`;
+                                    
+                                    // Add to document, click and cleanup
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    
+                                    // Clean up
+                                    setTimeout(() => {
+                                      window.URL.revokeObjectURL(url);
+                                      document.body.removeChild(link);
+                                    }, 1000);
+                                  })
+                                  .catch(error => {
+                                    console.error("Error downloading file with API:", error);
+                                    alert("Failed to download file. Please try again.");
+                                  });
+                                }
                               }}
                               className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
                             >

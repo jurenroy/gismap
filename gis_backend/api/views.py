@@ -8,8 +8,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth import get_user_model
-from django.contrib.gis.geos import GEOSGeometry, Point
+from django.contrib.gis.geos import GEOSGeometry
+from django.contrib.gis.geos.error import GEOSException
 from django.contrib.gis.gdal import DataSource, OGRGeometry
+from django.contrib.gis.gdal.error import GDALException
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.db.models import Q
@@ -46,7 +48,7 @@ from shapely.geometry import mapping, LineString
 import logging
 import os
 import json
-import math
+import mimetypes
 from django.http import HttpResponse
 import time
 from osgeo import ogr, osr
@@ -972,38 +974,87 @@ class CreatePolygonView(APIView):
     
     def get(self, request, request_form_id):
         """
-        Get polygon data associated with a request form
+        Retrieve polygons associated with a request form
         """
         try:
             # Check if request form exists
             request_form = RequestForm.objects.get(id=request_form_id)
             
-            # Get the polygon associated with the request form
-            polygons = Polygons.objects.filter(request_form=request_form)
-            
-            # Get files associated with the request form
+            # Get files associated with this request form
             files = RequestFile.objects.filter(request_form=request_form)
+            
+            # Prepare file data for response
             file_data = []
             for file in files:
                 file_data.append({
                     'id': file.id,
                     'file_name': file.file_name or os.path.basename(file.file.name),
                     'file_type': file.file_type,
-                    'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None
+                    'file_size': file.file.size if file.file else 0,
+                    'download_url': f"/api/request-forms/files/{file.id}/download/",
+                    'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None,
                 })
             
-            if polygons.exists():
-                polygon = polygons.first()
+            # Get polygons associated with this request form
+            polygons = Polygons.objects.filter(request_form=request_form)
+            polygon_count = polygons.count()
+            
+            print(f"Found {polygon_count} polygons for request form {request_form_id}")
+            
+            if polygon_count > 0:
+                # Create a GeoJSON FeatureCollection
+                features = []
                 
-                # Create a GeoJSON Feature
-                feature = {
-                    "type": "Feature",
-                    "geometry": json.loads(polygon.geometry.json) if polygon.geometry else None,
+                for i, polygon in enumerate(polygons):
+                    # Debug: Print polygon details
+                    print(f"Processing polygon {i+1}/{polygon_count} (ID: {polygon.id})")
+                    print(f"  - Shape area: {polygon.shape_area}")
+                    print(f"  - Shape length: {polygon.shape_length}")
+                    print(f"  - Coordinates: ({polygon.latitude}, {polygon.longitude})")
+                    
+                    # Create a GeoJSON Feature for each polygon
+                    feature = {
+                        "type": "Feature",
+                        "geometry": json.loads(polygon.geometry.json) if polygon.geometry else None,
+                        "properties": {
+                            "id": polygon.id,
+                            "shape_length": polygon.shape_length,
+                            "shape_area": polygon.shape_area,
+                            "latitude": polygon.latitude,
+                            "longitude": polygon.longitude,
+                            "index_code": request_form.index_code,
+                            "transaction_type": request_form.transaction_type,
+                            "status": request_form.status,
+                            "created_at": request_form.created_at.isoformat() if request_form.created_at else None,
+                            "user_name": f"{request_form.user.first_name} {request_form.user.last_name}" if request_form.user else "Unknown User",
+                            "user_email": request_form.user.email if request_form.user else "",
+                            "user_phone_number": request_form.user.phone_number if request_form.user else "",
+                            "province": request_form.province,
+                            "municipal": request_form.municipal,
+                            "barangay": request_form.barangay,
+                            "sitio": request_form.sitio,
+                            "proponent": request_form.proponent
+                        }
+                    }
+                    features.append(feature)
+                
+                # Create the FeatureCollection
+                feature_collection = {
+                    "type": "FeatureCollection",
+                    "features": features,
                     "properties": {
-                        "shape_length": polygon.shape_length,
-                        "shape_area": polygon.shape_area,
-                        "latitude": polygon.latitude,
-                        "longitude": polygon.longitude,
+                        "files": file_data
+                    }
+                }
+                
+                print(f"Returning FeatureCollection with {len(features)} features")
+                return Response(feature_collection)
+            else:
+                # Return empty FeatureCollection if no polygons exist
+                return Response({
+                    "type": "FeatureCollection",
+                    "features": [],
+                    "properties": {
                         "index_code": request_form.index_code,
                         "transaction_type": request_form.transaction_type,
                         "status": request_form.status,
@@ -1018,12 +1069,12 @@ class CreatePolygonView(APIView):
                         "proponent": request_form.proponent,
                         "files": file_data
                     }
-                }
-            return Response(feature)
+                })
             
         except RequestForm.DoesNotExist:
             return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
+            print(f"Error in polygon retrieval: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
     def post(self, request, request_form_id):
@@ -1034,91 +1085,87 @@ class CreatePolygonView(APIView):
             # Check if request form exists
             request_form = RequestForm.objects.get(id=request_form_id)
             
-            # Log the incoming data for debugging
-            print(f"Polygon submission data: {request.data}")
-            print(f"Polygon submission FILES: {request.FILES}")
-            print(f"Polygon submission content type: {request.content_type}")
+            # Log incoming data for debugging
+            print(f"Creating polygon for request form {request_form_id}")
+            print(f"Request data: {request.data}")
             
-            # Get data from request
-            data = request.data.copy()
+            # Extract geometry data from request
+            geometry_wkt = request.data.get('geometry')
             
-            # Create the polygon
+            if not geometry_wkt:
+                return Response(
+                    {'error': 'No geometry data provided'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            print(f"Received geometry WKT: {geometry_wkt[:100]}...")
+            
             try:
-                from django.contrib.gis.geos import GEOSGeometry
+                # Convert WKT to GEOSGeometry
+                geometry = GEOSGeometry(geometry_wkt)
                 
-                # Get geometry from request data
-                geometry_wkt = data.get('geometry')
-                if not geometry_wkt:
-                    print("No geometry provided in request data")
-                    return Response({'error': 'No geometry provided'}, status=status.HTTP_400_BAD_REQUEST)
+                # Validate geometry type
+                if geometry.geom_type not in ['Polygon', 'MultiPolygon']:
+                    return Response(
+                        {'error': f'Invalid geometry type: {geometry.geom_type}. Only Polygon and MultiPolygon are supported.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
                 
-                print(f"Geometry WKT: {geometry_wkt}")
+                print(f"Geometry type: {geometry.geom_type}")
+                print(f"Geometry is valid: {geometry.valid}")
                 
-                # Try to create a GEOSGeometry object from the WKT
-                try:
-                    geometry = GEOSGeometry(geometry_wkt)
-                    print(f"Geometry created successfully: {geometry}")
-                except Exception as e:
-                    print(f"Error creating geometry: {str(e)}")
-                    # Try to fix common WKT format issues
+                if not geometry.valid:
+                    print(f"Geometry validation error: {geometry.valid_reason}")
+                    # Try to make the geometry valid
                     try:
-                        # Some WKT strings might be missing the outer parentheses
-                        if not geometry_wkt.startswith('POLYGON(('):
-                            fixed_wkt = f"POLYGON(({geometry_wkt}))"
-                            print(f"Trying fixed WKT: {fixed_wkt}")
-                            geometry = GEOSGeometry(fixed_wkt)
-                            print(f"Geometry created with fixed WKT: {geometry}")
-                        else:
-                            raise Exception("Unable to fix WKT format")
-                    except Exception as inner_e:
-                        print(f"Error fixing geometry: {str(inner_e)}")
-                        return Response({'error': f'Invalid geometry format: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+                        geometry = geometry.buffer(0)
+                        print(f"Geometry fixed with buffer(0). Now valid: {geometry.valid}")
+                    except Exception as e:
+                        print(f"Failed to fix geometry: {str(e)}")
                 
-                # Get other polygon data
-                shape_area = data.get('shape_area', 0)
-                shape_length = data.get('shape_length', 0)
-                latitude = data.get('latitude', 0)
-                longitude = data.get('longitude', 0)
+                # Extract other data from request
+                shape_area = request.data.get('shape_area', 0)
+                shape_length = request.data.get('shape_length', 0)
+                latitude = request.data.get('latitude', 0)
+                longitude = request.data.get('longitude', 0)
                 
-                print(f"Shape area: {shape_area}")
-                print(f"Shape length: {shape_length}")
-                print(f"Latitude: {latitude}")
-                print(f"Longitude: {longitude}")
-                
-                # Delete any existing polygons for this request form
-                Polygons.objects.filter(request_form=request_form).delete()
-                
-                # Create the polygon object directly
+                # Create a new polygon
                 polygon = Polygons(
                     request_form=request_form,
                     geometry=geometry,
-                    shape_area=float(shape_area),
-                    shape_length=float(shape_length),
-                    latitude=float(latitude),
-                    longitude=float(longitude)
+                    shape_area=shape_area,
+                    shape_length=shape_length,
+                    latitude=latitude,
+                    longitude=longitude
                 )
                 
                 # Save the polygon
                 polygon.save()
-                print(f"Polygon saved with ID: {polygon.id}")
                 
-                # Return the polygon data
+                print(f"Polygon created successfully with ID: {polygon.id}")
+                
+                # Return the created polygon
                 serializer = PolygonsSerializer(polygon)
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
                 
-            except Exception as e:
-                print(f"Error creating polygon: {str(e)}")
-                import traceback
-                traceback.print_exc()
-                return Response({'error': f'Error creating polygon: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+            except (GDALException, GEOSException) as e:
+                print(f"Geometry processing error: {str(e)}")
+                return Response(
+                    {'error': f'Invalid geometry: {str(e)}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
                 
         except RequestForm.DoesNotExist:
-            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': f'Request form with ID {request_form_id} does not exist'},
+                status=status.HTTP_404_NOT_FOUND
+            )
         except Exception as e:
-            print(f"Error in polygon submission: {str(e)}")
-            import traceback
-            traceback.print_exc()
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            print(f"Unexpected error creating polygon: {str(e)}")
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class UserRequestFormsView(APIView):
@@ -1455,7 +1502,6 @@ class RequestFormFilesView(APIView):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-
 class RequestFileDownloadView(APIView):
     permission_classes = []  # Remove authentication temporarily for testing
     authentication_classes = []  # Remove authentication temporarily for testing
@@ -1482,7 +1528,7 @@ class RequestFileDownloadView(APIView):
         """
         try:
             # Extract token from various sources
-            auth_header = request.META.get('HTTP_AUTHORIZATION')
+            auth_header = request.META.get('HTTP_AUTHORIZATION', '')
             
             # Check form data for token (POST method)
             if not auth_header and request.data and 'token' in request.data:
@@ -1495,95 +1541,55 @@ class RequestFileDownloadView(APIView):
             if not auth_header and 'token' in request.GET:
                 token = request.GET.get('token')
                 if token:
-                    logger.info(f"Using token from query params")
+                    logger.info(f"Using token from query params: {token[:10]}...")
                     request.META['HTTP_AUTHORIZATION'] = f'Bearer {token}'
             
+            # Initialize auth_header if it's still empty
+            if not auth_header:
+                auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+            
             # Log authentication status
-            logger.info(f"Auth header present: {bool(request.META.get('HTTP_AUTHORIZATION'))}")
+            logger.info(f"Auth header present: {bool(auth_header)}")
             
             # Get the file
             request_file = RequestFile.objects.get(id=file_id)
-            logger.info(f"Found file with ID {file_id}: {request_file}")
             
-            # Check if the file exists
-            if not request_file.file or not default_storage.exists(request_file.file.name):
-                logger.error(f"File not found in storage: {request_file.file.name if request_file.file else 'No file attached'}")
+            # Check if file exists
+            if not request_file.file:
                 return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
             
-            try:
-                # Log file details
-                logger.info(f"File name: {request_file.file.name}")
-                logger.info(f"File path: {request_file.file.path if hasattr(request_file.file, 'path') else 'No path'}")
-                logger.info(f"File type: {request_file.file_type}")
-                logger.info(f"File name from model: {request_file.file_name}")
-                
-                # Get the file content
-                file_path = request_file.file.path
-                
-                # Determine content type
-                content_type = 'application/octet-stream'  # Default
-                if request_file.file_type:
-                    if request_file.file_type.lower() == 'pdf':
-                        content_type = 'application/pdf'
-                    elif request_file.file_type.lower() in ['jpg', 'jpeg']:
-                        content_type = 'image/jpeg'
-                    elif request_file.file_type.lower() == 'png':
-                        content_type = 'image/png'
-                    elif request_file.file_type.lower() == 'zip':
-                        content_type = 'application/zip'
-                    elif request_file.file_type.lower() == 'shp':
-                        content_type = 'application/octet-stream'
-                    elif request_file.file_type.lower() == 'kml':
-                        content_type = 'application/vnd.google-earth.kml+xml'
-                    elif request_file.file_type.lower() == 'gpx':
-                        content_type = 'application/gpx+xml'
-                
-                # Get the original filename - safely
-                try:
-                    if request_file.file_name:
-                        original_filename = request_file.file_name
-                        logger.info(f"Using file_name from model: {original_filename}")
-                    else:
-                        original_filename = os.path.basename(file_path)
-                        logger.info(f"Using basename from path: {original_filename}")
-                except Exception as e:
-                    logger.error(f"Error getting filename: {str(e)}")
-                    original_filename = f"file_{file_id}.{request_file.file_type}"
-                    logger.info(f"Using fallback filename: {original_filename}")
-                
-                # Ensure PDF files have .pdf extension
-                if request_file.file_type.lower() == 'pdf' and not original_filename.lower().endswith('.pdf'):
-                    original_filename += '.pdf'
-                    logger.info(f"Added .pdf extension: {original_filename}")
-                
-                # For PDF files, directly stream the file using Django's built-in static file serving
-                # This bypasses DRF's content negotiation entirely
-                if request_file.file_type.lower() == 'pdf':
-                    logger.info(f"Serving PDF file directly")
-                    with open(file_path, 'rb') as pdf_file:
-                        response = HttpResponse(pdf_file.read(), content_type='application/pdf')
-                        response['Content-Disposition'] = f'attachment; filename="{original_filename}"'
-                        return response
-                
-                # For other files, use FileResponse
-                response = FileResponse(
-                    open(file_path, 'rb'),
-                    content_type=content_type,
-                    as_attachment=True,
-                    filename=original_filename
-                )
-                logger.info(f"Successfully created FileResponse for {original_filename}")
-                return response
-                
-            except Exception as e:
-                logger.error(f"Error serving file: {str(e)}")
-                return Response({'error': f'Error serving file: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-                
+            # Get the file path
+            file_path = request_file.file.path
+            
+            # Check if file exists on disk
+            if not os.path.exists(file_path):
+                return Response({'error': 'File not found on disk'}, status=status.HTTP_404_NOT_FOUND)
+            
+            # Get file name
+            file_name = request_file.file_name or os.path.basename(file_path)
+            
+            # Determine content type
+            content_type, _ = mimetypes.guess_type(file_path)
+            if not content_type:
+                content_type = 'application/octet-stream'
+            
+            # Open the file
+            with open(file_path, 'rb') as f:
+                file_data = f.read()
+            
+            # Create response with file data
+            response = HttpResponse(file_data, content_type=content_type)
+            
+            # Set content disposition header for download
+            response['Content-Disposition'] = f'attachment; filename="{file_name}"'
+            
+            # Set content length header
+            response['Content-Length'] = os.path.getsize(file_path)
+            
+            return response
+            
         except RequestFile.DoesNotExist:
-            logger.error(f"RequestFile with ID {file_id} not found")
             return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            import traceback
-            logger.error(f"General error in file download: {str(e)}")
-            logger.error(f"Traceback: {traceback.format_exc()}")
+            logger.error(f"Error downloading file: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
