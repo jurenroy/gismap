@@ -16,13 +16,14 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
     class Meta(BaseUserCreateSerializer.Meta):
         model = User
         fields = ('id', 'first_name', 'middle_name', 'last_name', 
-                  'username', 'email', 'password', 'is_active', 'is_deactivated')
+                  'username', 'email', 'password', 'phone_number', 'is_active', 'is_deactivated')
         extra_kwargs = {
             'password': {'write_only': True},
             'email': {'required': True},
             'first_name': {'required': True},
             'middle_name': {'required': False},
             'last_name': {'required': True},
+            'phone_number': {'required': True},
             'is_active': {'read_only': True},
             'is_deactivated': {'read_only': True}
         }
@@ -50,6 +51,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             first_name = validated_data['first_name'].strip()
             middle_name = validated_data.get('middle_name', '').strip()
             last_name = validated_data['last_name'].strip()
+            phone_number = validated_data.get('phone_number', '').strip()
             
             logger.info(f"Cleaned fields:")
             logger.info(f"username: '{username}'")
@@ -57,6 +59,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             logger.info(f"first_name: '{first_name}'")
             logger.info(f"middle_name: '{middle_name}'")
             logger.info(f"last_name: '{last_name}'")
+            logger.info(f"phone_number: '{phone_number}'")
             
             # Create the user using create_user
             user = User.objects.create_user(
@@ -69,15 +72,16 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             user.first_name = first_name
             user.middle_name = middle_name
             user.last_name = last_name
+            user.phone_number = phone_number
             user.is_active = False
             
             # Save the changes
-            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'is_active'])
+            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'phone_number', 'is_active'])
             
             # Verify the data was saved
             user.refresh_from_db()
             logger.info(f"User created and verified - username: {user.username}")
-            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}'")
+            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}'")
             
             return user
             
@@ -102,6 +106,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             'first_name': instance.first_name,
             'middle_name': instance.middle_name,
             'last_name': instance.last_name,
+            'phone_number': instance.phone_number,
             'is_active': instance.is_active,
             'is_deactivated': instance.is_deactivated
         }
@@ -111,7 +116,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
         model = User  
-        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated', 'is_staff')
+        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'is_deactivated', 'is_staff')
         read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff')
 
     def validate(self, attrs):
@@ -134,6 +139,22 @@ class UserSerializer(BaseUserSerializer):
 
         logger.info(f"Validated user data: {validated_attr}")
         return validated_attr
+
+    def to_representation(self, instance):
+        data = {
+            'id': instance.id,
+            'username': instance.username,
+            'email': instance.email,
+            'first_name': instance.first_name,
+            'middle_name': instance.middle_name,
+            'last_name': instance.last_name,
+            'phone_number': instance.phone_number,
+            'is_active': instance.is_active,
+            'is_deactivated': instance.is_deactivated,
+            'is_staff': instance.is_staff
+        }
+        logger.info(f"Returning user data: {data}")
+        return data
 
 class StaffSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
@@ -251,6 +272,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                 "first_name": user.first_name,
                 "middle_name": user.middle_name,
                 "last_name": user.last_name,
+                "phone_number": user.phone_number,
                 "is_active": user.is_active,
                 "is_deactivated": user.is_deactivated,
                 "is_staff": user.is_staff
@@ -283,4 +305,3 @@ class PolygonsSerializer(serializers.ModelSerializer):
         if request and request.user:
             validated_data['user'] = request.user  # Assign the logged-in user
         return super().create(validated_data)
-

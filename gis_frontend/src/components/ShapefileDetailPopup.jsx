@@ -382,6 +382,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
                   </h3>
                   <p><span className="font-medium">Name:</span> {polygonData?.user_name || 'N/A'}</p>
                   <p><span className="font-medium">Email:</span> {polygonData?.user_email || 'N/A'}</p>
+                  <p><span className="font-medium">Phone Number:</span> {polygonData?.user_phone_number || 'N/A'}</p>
                   <p><span className="font-medium">Transaction ID:</span> {polygonData?.index_code || 'N/A'}</p>
                   <p><span className="font-medium">Transaction Type:</span> {polygonData?.transaction_type || 'N/A'}</p>
                   <p><span className="font-medium">Status:</span> {polygonData?.status || 'N/A'}</p>
