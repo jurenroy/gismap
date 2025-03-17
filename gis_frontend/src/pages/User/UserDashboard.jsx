@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../../constants";
 import api from "../../api";
-import { IoLogOut, IoChevronDown, IoChevronUp } from "react-icons/io5";
+import { IoLogOut, IoChevronDown, IoChevronUp, IoMenu } from "react-icons/io5";
 import UserRequestFormsList from "../../components/UserRequestFormsList";
 
 export default function UserDashboard() {
@@ -40,19 +40,26 @@ export default function UserDashboard() {
   const checkPolygonStatus = () => {
     const polygonReady = localStorage.getItem("polygon_ready") === "true";
     const hasPolygonGeometry = !!localStorage.getItem("polygon_geometry");
-    
+
     console.log("Checking polygon status:");
     console.log("- polygon_ready:", localStorage.getItem("polygon_ready"));
     console.log("- polygon_geometry exists:", hasPolygonGeometry);
-    console.log("- polygon_geometry value:", localStorage.getItem("polygon_geometry")?.substring(0, 50) + "...");
-    
+    console.log(
+      "- polygon_geometry value:",
+      localStorage.getItem("polygon_geometry")?.substring(0, 50) + "..."
+    );
+
     if (polygonReady && hasPolygonGeometry) {
-      console.log("Polygon is ready and geometry exists, setting polygonReady to true");
+      console.log(
+        "Polygon is ready and geometry exists, setting polygonReady to true"
+      );
       setPolygonReady(true);
       setPolygonSubmitted(true);
       setUsingDrawnPolygon(true);
     } else {
-      console.log("Polygon is not ready or geometry doesn't exist, setting polygonReady to false");
+      console.log(
+        "Polygon is not ready or geometry doesn't exist, setting polygonReady to false"
+      );
       setPolygonReady(false);
     }
   };
@@ -85,9 +92,8 @@ export default function UserDashboard() {
 
     // Check if polygon is ready
     checkPolygonStatus();
-    
+
     fetchUserData();
-    
   }, [navigate]);
 
   useEffect(() => {
@@ -103,7 +109,7 @@ export default function UserDashboard() {
         setLoadingSubmissions(false);
       }
     };
-    
+
     fetchSubmissions();
   }, []);
 
@@ -124,41 +130,47 @@ export default function UserDashboard() {
 
   useEffect(() => {
     checkPolygonStatus();
-    
+
     // Set up storage event listener to detect changes in localStorage
     const handleStorageChange = (e) => {
       console.log("Storage changed:", e);
       if (e.key === "polygon_ready" || e.key === "polygon_geometry") {
-        console.log(`Storage change detected for ${e.key}, rechecking polygon status`);
+        console.log(
+          `Storage change detected for ${e.key}, rechecking polygon status`
+        );
         checkPolygonStatus();
       }
     };
-    
+
     // Try to set up a BroadcastChannel for cross-tab communication
     let bc;
     try {
-      bc = new BroadcastChannel('polygon_data_channel');
+      bc = new BroadcastChannel("polygon_data_channel");
       bc.onmessage = (event) => {
         console.log("Received message from BroadcastChannel:", event.data);
-        if (event.data.type === 'polygon_ready') {
-          console.log("Polygon ready message received, rechecking polygon status");
+        if (event.data.type === "polygon_ready") {
+          console.log(
+            "Polygon ready message received, rechecking polygon status"
+          );
           checkPolygonStatus();
         }
       };
     } catch (e) {
-      console.log("BroadcastChannel not supported, falling back to storage event only");
+      console.log(
+        "BroadcastChannel not supported, falling back to storage event only"
+      );
     }
-    
-    window.addEventListener('storage', handleStorageChange);
-    
+
+    window.addEventListener("storage", handleStorageChange);
+
     // Check polygon status every second for the first 10 seconds
     const intervalId = setInterval(checkPolygonStatus, 1000);
     const timeoutId = setTimeout(() => {
       clearInterval(intervalId);
     }, 10000);
-    
+
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener("storage", handleStorageChange);
       if (bc) bc.close();
       clearInterval(intervalId);
       clearTimeout(timeoutId);
@@ -275,7 +287,7 @@ export default function UserDashboard() {
       const longitude = localStorage.getItem("longitude");
       const polygonGeometry = localStorage.getItem("polygon_geometry");
       const polygonReady = localStorage.getItem("polygon_ready");
-      
+
       // Debug: Log the values retrieved from localStorage
       console.log("Retrieved from localStorage:");
       console.log("- shape_area:", shapeArea);
@@ -287,7 +299,7 @@ export default function UserDashboard() {
 
       // Submit the polygon data
       const polygonFormData = new FormData();
-      
+
       // Check if we have polygon data and it's ready
       if (polygonGeometry && polygonReady === "true") {
         console.log("Polygon is ready, submitting with actual data");
@@ -299,7 +311,10 @@ export default function UserDashboard() {
       } else {
         console.log("No polygon data or not ready, using placeholder");
         // Use placeholder data if no polygon was drawn
-        polygonFormData.append("geometry", "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))");
+        polygonFormData.append(
+          "geometry",
+          "POLYGON((0 0, 0 1, 1 1, 1 0, 0 0))"
+        );
         polygonFormData.append("shape_area", 0);
         polygonFormData.append("shape_length", 0);
         polygonFormData.append("latitude", 0);
@@ -318,7 +333,7 @@ export default function UserDashboard() {
           polygonFormData,
           {
             headers: {
-              'Content-Type': 'multipart/form-data',
+              "Content-Type": "multipart/form-data",
             },
           }
         );
@@ -353,42 +368,49 @@ export default function UserDashboard() {
       // Upload files if any are selected
       if (fileUpload && fileUpload.length > 0) {
         console.log("Uploading files:", fileUpload);
-        
+
         // Upload each file
         for (let i = 0; i < fileUpload.length; i++) {
           const file = fileUpload[i];
           const fileFormData = new FormData();
           fileFormData.append("file", file);
-          
+
           // Determine file type based on file extension
-          const fileExtension = file.name.split('.').pop().toLowerCase();
-          let fileType = 'pdf'; // Default file type
-          
-          if (['jpg', 'jpeg', 'png'].includes(fileExtension)) {
-            fileType = fileExtension === 'png' ? 'png' : 'jpeg';
-          } else if (['shp', 'kml', 'gpx'].includes(fileExtension)) {
+          const fileExtension = file.name.split(".").pop().toLowerCase();
+          let fileType = "pdf"; // Default file type
+
+          if (["jpg", "jpeg", "png"].includes(fileExtension)) {
+            fileType = fileExtension === "png" ? "png" : "jpeg";
+          } else if (["shp", "kml", "gpx"].includes(fileExtension)) {
             fileType = fileExtension;
           }
-          
+
           fileFormData.append("file_type", fileType);
-          
-          console.log(`Uploading file ${i+1}/${fileUpload.length}: ${file.name} (${fileType})`);
-          
+
+          console.log(
+            `Uploading file ${i + 1}/${fileUpload.length}: ${
+              file.name
+            } (${fileType})`
+          );
+
           try {
             const fileResponse = await api.post(
               `/api/request-forms/${requestFormId}/upload/`,
               fileFormData,
               {
                 headers: {
-                  'Content-Type': 'multipart/form-data',
-                  'Authorization': `JWT ${token}`
-                }
+                  "Content-Type": "multipart/form-data",
+                  Authorization: `JWT ${token}`,
+                },
               }
             );
-            
-            console.log(`File ${i+1} uploaded successfully:`, fileResponse.data);
+
+            console.log(
+              `File ${i + 1} uploaded successfully:`,
+              fileResponse.data
+            );
           } catch (fileError) {
-            console.error(`Error uploading file ${i+1}:`, fileError);
+            console.error(`Error uploading file ${i + 1}:`, fileError);
             // Continue with other files even if one fails
           }
         }
@@ -477,8 +499,8 @@ export default function UserDashboard() {
 
   const PolygonSubmissionStatus = () => {
     return (
-      <div className="ml-8 mt-4">
-        <div className="flex items-center mb-3">
+      <div className="flex items-center mt-2 md:mt-0 md:ml-4">
+        <div className="flex items-center">
           <div
             className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${
               polygonReady
@@ -489,11 +511,11 @@ export default function UserDashboard() {
             {polygonReady && <span>✓</span>}
           </div>
           <span
-            className={`font-medium ${
+            className={`font-medium text-sm md:text-base ${
               polygonReady ? "text-green-600" : "text-gray-700"
             }`}
           >
-            Polygon Submission
+            Polygon Status
           </span>
         </div>
       </div>
@@ -502,11 +524,27 @@ export default function UserDashboard() {
 
   return (
     <div className="flex h-screen bg-gray-100">
+      {/* Mobile toggle button */}
+      <button
+        className={`fixed top-4 left-4 z-50 p-2 rounded-lg md:hidden transition-all duration-300 ${
+          isSidebarOpen
+            ? "bg-white text-[#213555] shadow-lg"
+            : "bg-[#213555] text-white"
+        }`}
+        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+      >
+        <IoMenu
+          size={24}
+          className={`transform transition-transform duration-300 ${
+            isSidebarOpen ? "" : ""
+          }`}
+        />
+      </button>
       {/* Sidebar */}
       <aside
-        className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
-          isSidebarOpen ? "translate-x-0" : "-translate-x-64"
-        } md:translate-x-0 fixed md:relative h-full`}
+        className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] fixed md:relative h-full z-40 transition-transform duration-300 ease-in-out ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
       >
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center">
@@ -547,7 +585,11 @@ export default function UserDashboard() {
       </aside>
 
       {/* Right Panel with Table and Form */}
-      <div className="flex-1 flex flex-col p-6 overflow-y-auto bg-white">
+      <div
+        className={`flex-1 flex flex-col p-6 overflow-y-auto bg-white transition-all duration-300 ${
+          isSidebarOpen ? "md:ml-0" : "md:ml-0"
+        }`}
+      >
         <h1 className="text-4xl font-bold mx-10 mt-5 text-[#213555]">
           Dashboard
         </h1>
@@ -759,24 +801,26 @@ export default function UserDashboard() {
                   disabled={!isDropdownOpen}
                 />
               </div>
-              <div className="flex items-center w-full mx-2 text-[#213555]">
-                <label htmlFor="fileUpload">Upload File Attachments:</label>
-                <input
-                  type="file"
-                  id="fileUpload"
-                  name="fileUpload"
-                  className={`mt-2 ml-4 mb-2 border ${
-                    formSubmitted && !fileUpload
-                      ? "border-red-500"
-                      : "border-gray-300"
-                  } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none cursor-pointer`}
-                  multiple
-                  required={!usingDrawnPolygon}
-                  onChange={(e) => setFileUpload(e.target.files)}
-                />
-                <p className="text-sm text-gray-500 ml-5 mt-1">
-                  Note: Please upload PDF or image files. Max size: 5GB.
-                </p>
+              <div className="flex flex-col md:flex-row items-start md:items-center w-full mx-2 text-[#213555] space-y-2 md:space-y-0">
+                <label htmlFor="fileUpload" className="whitespace-nowrap md:mr-4">Upload File Attachments:</label>
+                <div className="flex flex-col w-full space-y-2">
+                  <input
+                    type="file"
+                    id="fileUpload"
+                    name="fileUpload"
+                    className={`w-full border ${
+                      formSubmitted && !fileUpload
+                        ? "border-red-500"
+                        : "border-gray-300"
+                    } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none cursor-pointer`}
+                    multiple
+                    required={!usingDrawnPolygon}
+                    onChange={(e) => setFileUpload(e.target.files)}
+                  />
+                  <p className="text-sm text-gray-500">
+                    Note: Please upload PDF or image files. Max size: 5GB.
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -792,10 +836,10 @@ export default function UserDashboard() {
                 If you have a map attachment file, you can upload it by going to
                 the map page.
               </p>
-              <div className="flex justify-start mt-4">
+              <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mt-4">
                 <button
                   type="button"
-                  className="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded mr-2"
+                  className="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full md:w-auto"
                   onClick={() => {
                     // Clear polygon data
                     localStorage.removeItem("polygon_ready");
@@ -813,10 +857,8 @@ export default function UserDashboard() {
                 </button>
                 <button
                   type="button"
-                  className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded"
+                  className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded w-full md:w-auto"
                   onClick={() => {
-                    // Simply open the map page in a new tab
-                    // No need to create a temporary form first
                     window.open("/user/map", "_blank");
                   }}
                 >
