@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
-import { FaDownload, FaCheck, FaTimes, FaSpinner, FaEye } from "react-icons/fa";
+import { FaDownload, FaCheck, FaTimes, FaSpinner, FaEye, FaSearchPlus } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 
 const RequestFormsList = () => {
@@ -36,6 +36,42 @@ const RequestFormsList = () => {
       setError("Failed to load request forms. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleReview = async (requestId) => {
+    if (!window.confirm("Are you sure you want to mark this request for review?")) {
+      return;
+    }
+
+    setProcessingId(requestId);
+    try {
+      const token = localStorage.getItem(ACCESS_TOKEN);
+      await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/review/`,
+        {},
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+        }
+      );
+
+      // Update the local state
+      setRequestForms((prevForms) =>
+        prevForms.map((form) =>
+          form.id === requestId
+            ? { ...form, status: "on_review" }
+            : form
+        )
+      );
+
+      alert("Request marked for review successfully!");
+    } catch (error) {
+      console.error("Error marking request for review:", error);
+      alert("Failed to mark request for review. Please try again.");
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -128,6 +164,32 @@ const RequestFormsList = () => {
     setIsPopupOpen(false);
   };
 
+  const getStatusBadgeClass = (status) => {
+    switch(status) {
+      case 'approved':
+        return 'bg-green-100 text-green-800';
+      case 'rejected':
+        return 'bg-red-100 text-red-800';
+      case 'on_review':
+        return 'bg-blue-100 text-blue-800';
+      default:
+        return 'bg-yellow-100 text-yellow-800';
+    }
+  };
+
+  const getStatusText = (status) => {
+    switch(status) {
+      case 'approved':
+        return 'Approved';
+      case 'rejected':
+        return 'Rejected';
+      case 'on_review':
+        return 'On Review';
+      default:
+        return 'Pending';
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -166,6 +228,9 @@ const RequestFormsList = () => {
                 User
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Email
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                 Transaction Type
               </th>
               <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -185,19 +250,9 @@ const RequestFormsList = () => {
               >
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div
-                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
-                      form.status === "approved"
-                        ? "bg-green-100 text-green-800"
-                        : form.status === "rejected"
-                        ? "bg-red-100 text-red-800"
-                        : "bg-yellow-100 text-yellow-800"
-                    }`}
+                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(form.status)}`}
                   >
-                    {form.status === "approved"
-                      ? "Approved"
-                      : form.status === "rejected"
-                      ? "Rejected"
-                      : "Pending"}
+                    {getStatusText(form.status)}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -212,6 +267,11 @@ const RequestFormsList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
+                    {form.user_email || "Not specified"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
                     {form.transaction_type || "Not specified"}
                   </div>
                 </td>
@@ -222,44 +282,72 @@ const RequestFormsList = () => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="flex justify-center space-x-2">
-                    {form.status === "pending" ? (
-                      <>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // Prevent row click event
-                            handleApprove(form.id);
-                          }}
-                          disabled={processingId === form.id}
-                          className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                          title="Approve"
-                        >
-                          {processingId === form.id ? (
-                            <FaSpinner className="animate-spin" />
-                          ) : (
-                            <FaCheck />
-                          )}
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // Prevent row click event
-                            handleReject(form.id);
-                          }}
-                          disabled={processingId === form.id}
-                          className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                          title="Reject"
-                        >
-                          {processingId === form.id ? (
-                            <FaSpinner className="animate-spin" />
-                          ) : (
-                            <FaTimes />
-                          )}
-                        </button>
-                      </>
-                    ) : (
+                    {form.status === "pending" && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation(); // Prevent row click event
+                          handleReview(form.id);
+                        }}
+                        disabled={processingId === form.id}
+                        className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
+                        title="Mark for Review"
+                      >
+                        {processingId === form.id ? (
+                          <FaSpinner className="animate-spin" />
+                        ) : (
+                          <FaSearchPlus />
+                        )}
+                      </button>
+                    )}
+                    
+                    {form.status === "on_review" && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation(); // Prevent row click event
+                          handleApprove(form.id);
+                        }}
+                        disabled={processingId === form.id}
+                        className="text-green-600 hover:text-green-900 disabled:opacity-50"
+                        title="Approve"
+                      >
+                        {processingId === form.id ? (
+                          <FaSpinner className="animate-spin" />
+                        ) : (
+                          <FaCheck />
+                        )}
+                      </button>
+                    )}
+                    
+                    {(form.status === "pending" || form.status === "on_review") && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation(); // Prevent row click event
+                          handleReject(form.id);
+                        }}
+                        disabled={processingId === form.id}
+                        className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                        title="Reject"
+                      >
+                        {processingId === form.id ? (
+                          <FaSpinner className="animate-spin" />
+                        ) : (
+                          <FaTimes />
+                        )}
+                      </button>
+                    )}
+                    
+                    {form.status === "approved" && (
                       <span className="text-gray-400">
-                        {form.status === "approved" ? "Approved by: " + (form.approved_by || "Admin") : "Rejected"}
+                        Approved by: {form.approved_by || "Admin"}
                       </span>
                     )}
+                    
+                    {form.status === "rejected" && (
+                      <span className="text-gray-400">
+                        Rejected
+                      </span>
+                    )}
+                    
                     {form.status === "approved" && form.pdf_file && (
                       <button
                         onClick={(e) => {
