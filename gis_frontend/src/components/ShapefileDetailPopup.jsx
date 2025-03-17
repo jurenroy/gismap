@@ -284,7 +284,11 @@ const ShapefileDetailPopup = ({
       if (!data.geometry) {
         console.log("No geometry data available, using placeholder");
         if (data.latitude && data.longitude) {
-          addPlaceholderPolygon(L, data.latitude, data.longitude);
+          addPlaceholderPolygon(
+            L,
+            data.latitude,
+            data.longitude
+          );
         } else {
           addPlaceholderPolygon(L);
         }
@@ -421,40 +425,44 @@ const ShapefileDetailPopup = ({
             <div className="grid grid-cols-1 m-2 gap-6">
               <div>
                 <div className="bg-gray-100 rounded-lg p-4 mb-4">
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                     <FaFileDownload className="mr-2" />
                     User Information
                   </h3>
-                  <p>
-                    <span className="font-medium">Name:</span>{" "}
-                    {polygonData?.user_name || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Email:</span>{" "}
-                    {polygonData?.user_email || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Phone Number:</span>{" "}
-                    {polygonData?.user_phone_number || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Transaction ID:</span>{" "}
-                    {polygonData?.index_code || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Transaction Type:</span>{" "}
-                    {polygonData?.transaction_type || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Status:</span>{" "}
-                    {polygonData?.status || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Date Submitted:</span>{" "}
-                    {polygonData?.created_at
-                      ? new Date(polygonData.created_at).toLocaleString()
-                      : "N/A"}
-                  </p>
+                  <div className="grid grid-cols-1 gap-1">
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Name:</span>
+                      <span>{polygonData?.user_name || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Email:</span>
+                      <span>{polygonData?.user_email || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Phone Number:</span>
+                      <span>{polygonData?.user_phone_number || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Transaction ID:</span>
+                      <span>{polygonData?.index_code || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Transaction Type:</span>
+                      <span>{polygonData?.transaction_type || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Status:</span>
+                      <span>{polygonData?.status || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Date Submitted:</span>
+                      <span>
+                        {polygonData?.created_at
+                          ? new Date(polygonData.created_at).toLocaleString()
+                          : "N/A"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -472,95 +480,87 @@ const ShapefileDetailPopup = ({
                 </div>
 
                 <div className="bg-gray-100 rounded-lg p-4">
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                     <FaMapMarkedAlt className="mr-2" />
                     Location Details
                   </h3>
-                  <p>
-                    <span className="font-medium">Province:</span>{" "}
-                    {polygonData?.province || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Municipality:</span>{" "}
-                    {polygonData?.municipal || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Barangay:</span>{" "}
-                    {polygonData?.barangay || "N/A"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Sitio:</span>{" "}
-                    {polygonData?.sitio || "N/A"}
-                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Province:</span>
+                      <span>{polygonData?.province || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Municipality:</span>
+                      <span>{polygonData?.municipal || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Barangay:</span>
+                      <span>{polygonData?.barangay || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Sitio:</span>
+                      <span>{polygonData?.sitio || "N/A"}</span>
+                    </div>
 
-                  {/* Display shape length and shape area information */}
-                  {polygonData &&
-                  (polygonData.shape_area || polygonData.shape_area === 0) &&
-                  parseFloat(polygonData.shape_area) > 0 ? (
-                    <p>
-                      <span className="font-medium">Shape Area:</span>{" "}
-                      {parseFloat(polygonData.shape_area).toFixed(2)} sq. meters
-                    </p>
-                  ) : (
-                    <p>
-                      <span className="font-medium">Shape Area:</span> 1000.00
-                      sq. meters (estimated)
-                    </p>
-                  )}
+                    {/* Display shape length and shape area information */}
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Shape Area:</span>
+                      <span>
+                        {polygonData &&
+                        (polygonData.shape_area || polygonData.shape_area === 0) &&
+                        parseFloat(polygonData.shape_area) > 0
+                          ? `${parseFloat(polygonData.shape_area).toFixed(2)} sq. meters`
+                          : "1000.00 sq. meters (estimated)"}
+                      </span>
+                    </div>
 
-                  {polygonData &&
-                  (polygonData.shape_length ||
-                    polygonData.shape_length === 0) &&
-                  parseFloat(polygonData.shape_length) > 0 ? (
-                    <p>
-                      <span className="font-medium">Shape Length:</span>{" "}
-                      {parseFloat(polygonData.shape_length).toFixed(2)} meters
-                    </p>
-                  ) : (
-                    <p>
-                      <span className="font-medium">Shape Length:</span> 400.00
-                      meters (estimated)
-                    </p>
-                  )}
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Shape Length:</span>
+                      <span>
+                        {polygonData &&
+                        (polygonData.shape_length || polygonData.shape_length === 0) &&
+                        parseFloat(polygonData.shape_length) > 0
+                          ? `${parseFloat(polygonData.shape_length).toFixed(2)} meters`
+                          : "400.00 meters (estimated)"}
+                      </span>
+                    </div>
 
-                  {/* Display latitude and longitude */}
-                  {polygonData &&
-                  polygonData.latitude &&
-                  polygonData.longitude &&
-                  parseFloat(polygonData.latitude) !== 0 &&
-                  parseFloat(polygonData.longitude) !== 0 ? (
-                    <>
-                      <p>
-                        <span className="font-medium">Latitude:</span>{" "}
-                        {parseFloat(polygonData.latitude).toFixed(6)}
-                      </p>
-                      <p>
-                        <span className="font-medium">Longitude:</span>{" "}
-                        {parseFloat(polygonData.longitude).toFixed(6)}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        <span className="font-medium">Latitude:</span> 0.000000
-                        (estimated)
-                      </p>
-                      <p>
-                        <span className="font-medium">Longitude:</span> 0.000000
-                        (estimated)
-                      </p>
-                    </>
-                  )}
+                    {/* Display latitude and longitude */}
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Latitude:</span>
+                      <span>
+                        {polygonData &&
+                        polygonData.latitude &&
+                        polygonData.longitude &&
+                        parseFloat(polygonData.latitude) !== 0 &&
+                        parseFloat(polygonData.longitude) !== 0
+                          ? parseFloat(polygonData.latitude).toFixed(6)
+                          : "0.000000 (estimated)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Longitude:</span>
+                      <span>
+                        {polygonData &&
+                        polygonData.latitude &&
+                        polygonData.longitude &&
+                        parseFloat(polygonData.latitude) !== 0 &&
+                        parseFloat(polygonData.longitude) !== 0
+                          ? parseFloat(polygonData.longitude).toFixed(6)
+                          : "0.000000 (estimated)"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold text-[#213555] my-4 mx-1 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mt-6 mb-1 flex items-center">
                     <FaFileAlt className="mr-2" />
                     Attached Files
                   </h3>
                   {files && files.length > 0 ? (
                     <ul className="divide-y divide-gray-200">
                       {files.map((file, index) => (
-                        <li key={index} className="py-3">
+                        <li key={index} className="py-1">
                           <div className="flex justify-between items-center">
                             <div className="flex-1">
                               <p className="font-medium text-gray-900">
