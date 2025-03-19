@@ -625,7 +625,7 @@ const ShapefileDetailPopup = ({
                   </div>
 
                   {/* Display shape details for each polygon */}
-                  <div className="mt-2 grid grid-cols-4 gap-1">
+                  <div className="mt-2 grid grid-cols-4 gap-3">
                     {polygonData &&
                       polygonData.features &&
                       polygonData.features.map((feature, index) => (
