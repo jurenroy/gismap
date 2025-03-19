@@ -884,7 +884,7 @@ export default function UserDashboard() {
                   name="municipality"
                   value={municipality}
                   onChange={(e) => setMunicipality(e.target.value)}
-                  placeholder="Municipality"
+                  placeholder="Municipality/City"
                   required
                   disabled={!isDropdownOpen}
                 />

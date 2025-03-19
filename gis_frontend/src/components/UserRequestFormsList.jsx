@@ -2,11 +2,14 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import { FaDownload, FaSpinner, FaExclamationCircle } from "react-icons/fa";
+import UserShapefileDetailPopup from "./UserShapefileDetailPopup";
 
 const UserRequestFormsList = ({ userId }) => {
   const [requestForms, setRequestForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedFormId, setSelectedFormId] = useState(null);
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
 
   useEffect(() => {
     fetchRequestForms();
@@ -60,15 +63,26 @@ const UserRequestFormsList = ({ userId }) => {
     }
   };
 
+  const handleViewDetails = (form) => {
+    setSelectedFormId(form.id);
+    setIsPopupOpen(true);
+  };
+
+  const closePopup = () => {
+    setIsPopupOpen(false);
+    setSelectedFormId(null);
+  };
+
   const getStatusBadgeClass = (status) => {
     switch (status) {
       case "approved":
         return "bg-green-100 text-green-800";
-      case "on_process":
-        return "bg-yellow-100 text-yellow-800";
-      case "pending":
-      default:
+      case "rejected":
         return "bg-red-100 text-red-800";
+      case "on_review":
+        return "bg-blue-100 text-blue-800";
+      default:
+        return "bg-yellow-100 text-yellow-800";
     }
   };
 
@@ -76,11 +90,12 @@ const UserRequestFormsList = ({ userId }) => {
     switch (status) {
       case "approved":
         return "Approved";
-      case "on_process":
-        return "On Process";
-      case "pending":
+      case "rejected":
+        return "Rejected";
+      case "on_review":
+        return "On Review";
       default:
-        return "For Review";
+        return "Pending";
     }
   };
 
@@ -114,19 +129,19 @@ const UserRequestFormsList = ({ userId }) => {
       <table className="min-w-full divide-y divide-gray-200">
         <thead className="bg-gray-50">
           <tr>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Status
             </th>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-              ID
+            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Index Code
             </th>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Assessor
             </th>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Date Submitted
             </th>
-            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Actions
             </th>
           </tr>
@@ -134,31 +149,34 @@ const UserRequestFormsList = ({ userId }) => {
         <tbody className="bg-white divide-y divide-gray-200">
           {requestForms.map((form) => (
             <tr key={form.id} className="hover:bg-gray-50">
-              <td className="px-6 py-4 whitespace-nowrap">
-                <span
-                  className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeClass(
+              <td className="px-6 py-4 whitespace-nowrap text-center">
+                <div
+                  className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
                     form.status
                   )}`}
                 >
                   {getStatusText(form.status)}
-                </span>
+                </div>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap">
+              <td className="px-6 py-4 whitespace-nowrap text-center">
                 <div className="text-sm font-medium text-gray-900">
                   {form.index_code}
                 </div>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap">
+              <td className="px-6 py-4 whitespace-nowrap text-center">
                 <div className="text-sm text-gray-900">
                   {form.assessor || "Not assigned"}
                 </div>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap">
+              <td className="px-6 py-4 whitespace-nowrap text-center">
                 <div className="text-sm text-gray-900">
                   {form.date_submitted || (form.created_at ? new Date(form.created_at).toLocaleString() : 'N/A')}
                 </div>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+
+
+              {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
                 {form.status === "approved" && form.pdf_file ? (
                   <button
                     onClick={() => handleDownload(form.id)}
@@ -172,10 +190,39 @@ const UserRequestFormsList = ({ userId }) => {
                   </span>
                 )}
               </td>
+
+
+
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                <div className="flex justify-center space-x-4 items-center">
+                  <button
+                    onClick={() => handleViewDetails(form)}
+                    className="text-blue-600 hover:text-blue-900 hover:underline"
+                  >
+                    See Details
+                  </button>
+                  
+                  {form.status === "approved" && (
+                    <button
+                      onClick={() => handleDownload(form.id)}
+                      className="text-blue-600 hover:text-blue-900"
+                      title="Download"
+                    >
+                      <FaDownload />
+                    </button>
+                  )}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+
+      <UserShapefileDetailPopup
+        isOpen={isPopupOpen}
+        onClose={closePopup}
+        requestFormId={selectedFormId}
+      />
     </div>
   );
 };
