@@ -34,6 +34,10 @@ const ShapefileDetailPopup = ({
     message: "",
     action: null,
   });
+  // Add state for download format and loading
+  const [downloadFormat, setDownloadFormat] = useState("shp");
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(null);
 
   // Refs for map and component lifecycle
   const mapContainerRef = useRef(null);
@@ -355,6 +359,95 @@ const ShapefileDetailPopup = ({
     }, 1000);
   };
 
+  // Handle polygon export
+  const handleExportPolygon = async (format) => {
+    if (!requestFormId) {
+      setDownloadError("No request form ID available");
+      return;
+    }
+    
+    setIsDownloading(true);
+    setDownloadError(null);
+    
+    try {
+      // Debug: Check all possible token storage keys
+      console.log("Checking available tokens:");
+      console.log("ACCESS_TOKEN:", localStorage.getItem(ACCESS_TOKEN));
+      console.log("jwt:", localStorage.getItem('jwt'));
+      console.log("token:", localStorage.getItem('token'));
+      console.log("auth_token:", localStorage.getItem('auth_token'));
+      
+      // Get the JWT token instead of the access token
+      let token = localStorage.getItem(ACCESS_TOKEN);
+      
+      if (!token) {
+        setDownloadError("No authentication token found");
+        setIsDownloading(false);
+        return;
+      }
+      
+      console.log(`Exporting polygons for request form ${requestFormId} in ${format} format`);
+      console.log("Using token:", token);
+      
+      // Create a direct download link with the token in the URL
+      const downloadUrl = `${API_URL}/export-polygons/${requestFormId}/${format}/`;
+      
+      // Try using fetch with proper headers first
+      console.log("Attempting to fetch with Authorization header");
+      try {
+        const response = await fetch(downloadUrl, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Token ${token}`
+          }
+        });
+        
+        if (!response.ok) {
+          console.log("Fetch with Authorization header failed, trying direct download with token in URL");
+          throw new Error("Fetch failed");
+        }
+        
+        // Handle the response
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        // Use .zip extension for shapefile downloads
+        const fileExtension = format === 'shp' ? 'zip' : format;
+        a.download = `polygons_${requestFormId}.${fileExtension}`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      } catch (fetchError) {
+        console.error("Error with fetch approach:", fetchError);
+        
+        // Fallback to direct link with token in URL
+        const downloadLink = document.createElement("a");
+        downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+        downloadLink.target = "_blank";
+        // Use .zip extension for shapefile downloads
+        const fileExtension = format === 'shp' ? 'zip' : format;
+        downloadLink.download = `polygons_${requestFormId}.${fileExtension}`;
+        
+        // Add to document, click and cleanup
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        
+        // Clean up
+        setTimeout(() => {
+          document.body.removeChild(downloadLink);
+        }, 1000);
+      }
+      
+      setIsDownloading(false);
+    } catch (error) {
+      console.error("Error exporting polygon:", error);
+      setDownloadError("Failed to export polygon. Please try again later.");
+      setIsDownloading(false);
+    }
+  };
+
   useEffect(() => {
     // Add CSS for the polygon tooltip
     const styleTag = document.createElement("style");
@@ -389,7 +482,7 @@ const ShapefileDetailPopup = ({
         onClick={handleClose}
       ></div>
       <div className="relative bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
-        <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0">
+        <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-10">
           <h2 className="text-xl font-semibold">Details</h2>
           <button
             onClick={handleClose}
@@ -732,6 +825,69 @@ const ShapefileDetailPopup = ({
                   </ul>
                 ) : (
                   <p className="text-gray-500 mx-1">No files attached</p>
+                )}
+              </div>
+
+              {/* Export Polygon Section */}
+              <div>
+                <h3 className="text-lg font-semibold text-[#213555] mt-6 mb-1 flex items-center">
+                  <FaFileDownload className="mr-2" />
+                  Export Polygon Data
+                </h3>
+                {polygonData && polygonData.features && polygonData.features.length > 0 ? (
+                  <div className="bg-gray-100 rounded-lg p-4">
+                    <p className="text-sm text-gray-600 mb-3">
+                      Download the polygon data in your preferred format:
+                    </p>
+                    
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                      <select
+                        className="border border-gray-300 rounded px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+                        value={downloadFormat}
+                        onChange={(e) => setDownloadFormat(e.target.value)}
+                      >
+                        <option value="shp">Shapefile (.zip)</option>
+                        <option value="kml">KML (.kml)</option>
+                        <option value="gpx">GPX (.gpx)</option>
+                        <option value="geojson">GeoJSON (.geojson)</option>
+                      </select>
+                      
+                      <button
+                        onClick={() => handleExportPolygon(downloadFormat)}
+                        disabled={isDownloading}
+                        className="bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center"
+                      >
+                        {isDownloading ? (
+                          <>
+                            <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
+                            Downloading...
+                          </>
+                        ) : (
+                          <>
+                            <FaDownload className="mr-2" /> Download
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    
+                    {downloadError && (
+                      <div className="mt-2 text-red-500 text-sm">
+                        {downloadError}
+                      </div>
+                    )}
+                    
+                    <div className="mt-3 text-xs text-gray-500">
+                      <p>Format descriptions:</p>
+                      <ul className="list-disc ml-5 mt-1">
+                        <li><strong>Shapefile (.zip)</strong>: Standard GIS format, compatible with most GIS software</li>
+                        <li><strong>KML (.kml)</strong>: Google Earth/Maps format for displaying geographic data</li>
+                        <li><strong>GPX (.gpx)</strong>: GPS Exchange Format, compatible with GPS devices</li>
+                        <li><strong>GeoJSON (.geojson)</strong>: Lightweight format for web mapping applications</li>
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-gray-500 mx-1">No polygon data available for export</p>
                 )}
               </div>
             </div>
