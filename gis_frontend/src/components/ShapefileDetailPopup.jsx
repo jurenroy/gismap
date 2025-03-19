@@ -85,9 +85,11 @@ const ShapefileDetailPopup = ({
   useEffect(() => {
     if (isOpen && requestFormId) {
       fetchPolygonData();
+      fetchFiles();
     } else {
       // Reset state when popup is closed
       setPolygonData(null);
+      setFiles([]);
       setLoading(false);
       setError(null);
     }
@@ -121,6 +123,33 @@ const ShapefileDetailPopup = ({
       console.error("Error details:", error.response ? error.response.data : "No response data");
       setError("Failed to fetch polygon data. Please try again later.");
       setLoading(false);
+    }
+  };
+
+  // Function to fetch files associated with the request form
+  const fetchFiles = async () => {
+    console.log(`=== FETCHING FILES FOR REQUEST FORM ID: ${requestFormId} ===`);
+    
+    try {
+      const response = await api.get(`/api/request-forms/${requestFormId}/files/`, {
+        headers: {
+          Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+        },
+      });
+      
+      console.log("Files response:", response.data);
+      
+      if (response.data && response.data.length > 0) {
+        console.log(`Found ${response.data.length} files`);
+        setFiles(response.data);
+      } else {
+        console.log("No files found for this request form");
+        setFiles([]);
+      }
+    } catch (error) {
+      console.error("Error fetching files:", error);
+      console.error("Error details:", error.response ? error.response.data : "No response data");
+      // Don't set error state here to avoid blocking the UI
     }
   };
 
@@ -163,6 +192,40 @@ const ShapefileDetailPopup = ({
             opacity: 0.7,
             fillOpacity: 0.3,
           },
+          onEachFeature: (feature, layer) => {
+            // Find the index of this feature in the features array
+            const featureIndex = polygonData.features.findIndex(f => 
+              JSON.stringify(f.geometry) === JSON.stringify(feature.geometry)
+            );
+            
+            // Add tooltip with polygon number
+            if (featureIndex !== -1) {
+              layer.bindTooltip(`Polygon ${featureIndex + 1}`, {
+                permanent: false,
+                direction: 'center',
+                className: 'polygon-tooltip'
+              });
+            }
+            
+            // Add click event to highlight the polygon
+            layer.on({
+              mouseover: (e) => {
+                const layer = e.target;
+                layer.setStyle({
+                  weight: 5,
+                  color: '#4F709C',
+                  fillOpacity: 0.5
+                });
+                layer.bringToFront();
+              },
+              mouseout: (e) => {
+                geoJsonLayer.resetStyle(e.target);
+              },
+              click: (e) => {
+                map.fitBounds(e.target.getBounds());
+              }
+            });
+          }
         }).addTo(map);
         
         // Fit map to bounds of the GeoJSON layer
@@ -258,6 +321,31 @@ const ShapefileDetailPopup = ({
     }, 1000);
   };
 
+  useEffect(() => {
+    // Add CSS for the polygon tooltip
+    const styleTag = document.createElement('style');
+    styleTag.textContent = `
+      .polygon-tooltip {
+        background-color: rgba(33, 53, 85, 0.8);
+        border: none;
+        border-radius: 4px;
+        color: white;
+        font-weight: bold;
+        padding: 5px 10px;
+        font-size: 14px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      }
+      .polygon-tooltip:before {
+        border-top-color: rgba(33, 53, 85, 0.8);
+      }
+    `;
+    document.head.appendChild(styleTag);
+
+    return () => {
+      document.head.removeChild(styleTag);
+    };
+  }, []);
+
   if (!isOpen) return null;
 
   return (
@@ -317,11 +405,11 @@ const ShapefileDetailPopup = ({
                     <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.user_phone_number : "N/A"}</span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Transaction ID:</span>
+                    <span className="font-medium w-[180px]">Index Code:</span>
                     <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.index_code : "N/A"}</span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Transaction Type:</span>
+                    <span className="font-medium w-[180px]">Type:</span>
                     <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.transaction_type : "N/A"}</span>
                   </div>
                   <div className="flex items-center">

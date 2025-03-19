@@ -928,6 +928,33 @@ class CreateRequestFormView(APIView):
                 proponent=proponent
             )
             
+            # Process and save any uploaded files
+            files = request.FILES.getlist('files')
+            print(f"Found {len(files)} files to process")
+            
+            for file in files:
+                # Determine file type based on extension
+                file_name = file.name
+                file_ext = file_name.split('.')[-1].lower() if '.' in file_name else ''
+                
+                if file_ext in ['pdf']:
+                    file_type = 'pdf'
+                elif file_ext in ['jpg', 'jpeg', 'png']:
+                    file_type = file_ext
+                elif file_ext in ['shp', 'kml', 'gpx']:
+                    file_type = file_ext
+                else:
+                    file_type = 'pdf'  # Default to PDF if unknown
+                
+                # Create RequestFile record
+                request_file = RequestFile.objects.create(
+                    request_form=request_form,
+                    file=file,
+                    file_name=file_name,
+                    file_type=file_type
+                )
+                print(f"Saved file: {request_file.file_name} ({request_file.file_type})")
+            
             # Log the created request form
             print(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
             
