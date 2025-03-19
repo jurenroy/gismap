@@ -1,14 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
 import api from "../../api";
 import { jwtDecode } from "jwt-decode"; // Import jwtDecode from v4.0.0
+import gd1 from "../../assets/carousel-pics/gd1.jpg";
+import gd2 from "../../assets/carousel-pics/gd2.jpg";
+import gd3 from "../../assets/carousel-pics/gd3.jpg";
+import gd4 from "../../assets/carousel-pics/gd4.jpg";
+import gd5 from "../../assets/carousel-pics/gd5.jpg";
+import gd6 from "../../assets/carousel-pics/gd6.jpg";
+import gd7 from "../../assets/carousel-pics/gd7.jpg";
+import gd8 from "../../assets/carousel-pics/gd8.jpg";
+import gd9 from "../../assets/carousel-pics/gd9.jpg";
+import gd10 from "../../assets/carousel-pics/gd10.jpg";
+import gd11 from "../../assets/carousel-pics/gd11.jpg";
+import gd12 from "../../assets/carousel-pics/gd12.jpg";
+import gd13 from "../../assets/carousel-pics/gd13.jpg";
 
 // Simple loading spinner component
 const LoadingSpinner = () => (
   <div className="w-5 h-5 border-2 border-t-transparent border-white rounded-full animate-spin"></div>
 );
+
+const carouselImages = [
+  { image: gd13, name: "MGB - X" },
+  { image: gd11, name: "MGB - X" },
+  { image: gd12, name: "MGB - X" },
+  { image: gd1, name: "MGB - X" },
+  { image: gd2, name: "MGB - X" },
+  { image: gd3, name: "MGB - X" },
+  { image: gd4, name: "MGB - X" },
+  { image: gd5, name: "MGB - X" },
+  { image: gd6, name: "MGB - X" },
+  { image: gd7, name: "MGB - X" },
+  { image: gd8, name: "MGB - X" },
+  { image: gd9, name: "MGB - X" },
+  { image: gd10, name: "MGB - X" },
+];
 
 export default function AdminLoginPage() {
   // State to store the form data
@@ -23,6 +52,27 @@ export default function AdminLoginPage() {
   const [touched, setTouched] = useState({ username: false, password: false });
   // Hook for navigation
   const navigate = useNavigate();
+
+  // Carousel states
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % carouselImages.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const nextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % carouselImages.length);
+  };
+
+  const prevSlide = () => {
+    setCurrentSlide(
+      (prev) => (prev - 1 + carouselImages.length) % carouselImages.length
+    );
+  };
 
   // Handle form input change
   const handleChange = (e) => {
@@ -47,14 +97,14 @@ export default function AdminLoginPage() {
       const response = await api.post("/auth/jwt/create/", {
         username: formData.username,
         password: formData.password,
-        is_admin_login: true
+        is_admin_login: true,
       });
 
       console.log("Login response:", response.data);
 
       if (response.status === 200) {
         const { access, refresh } = response.data;
-        
+
         // Store tokens first
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
@@ -63,12 +113,15 @@ export default function AdminLoginPage() {
         try {
           const userResponse = await api.get("/auth/users/me/", {
             headers: {
-              'Authorization': `Bearer ${access}`
-            }
+              Authorization: `Bearer ${access}`,
+            },
           });
 
           console.log("User data:", userResponse.data);
-          console.log("Is staff flag present:", userResponse.data.hasOwnProperty('is_staff'));
+          console.log(
+            "Is staff flag present:",
+            userResponse.data.hasOwnProperty("is_staff")
+          );
           console.log("Is staff value:", userResponse.data.is_staff);
 
           if (!userResponse.data.is_staff) {
@@ -76,19 +129,19 @@ export default function AdminLoginPage() {
           }
 
           // Store admin info
-          localStorage.setItem('isAdmin', 'true');
-          localStorage.setItem('adminUsername', formData.username);
+          localStorage.setItem("isAdmin", "true");
+          localStorage.setItem("adminUsername", formData.username);
 
           // Log stored data
           console.log("Stored auth data:", {
             access: !!localStorage.getItem(ACCESS_TOKEN),
             refresh: !!localStorage.getItem(REFRESH_TOKEN),
-            isAdmin: localStorage.getItem('isAdmin'),
-            adminUsername: localStorage.getItem('adminUsername')
+            isAdmin: localStorage.getItem("isAdmin"),
+            adminUsername: localStorage.getItem("adminUsername"),
           });
 
           console.log("Admin login successful, navigating to homepage...");
-          window.location.href = '/admin/homepage';
+          window.location.href = "/admin/homepage";
           return;
         } catch (userError) {
           console.error("Error verifying admin status:", userError);
@@ -108,7 +161,8 @@ export default function AdminLoginPage() {
       } else if (error.response?.data?.code === "account_deactivated") {
         errorMessage = "Your account has been deactivated";
       } else if (error.message === "Network Error") {
-        errorMessage = "Unable to connect to server. Please check your internet connection.";
+        errorMessage =
+          "Unable to connect to server. Please check your internet connection.";
       } else if (error.message === "Not an admin user") {
         errorMessage = "Access denied: Staff privileges required";
       }
@@ -116,8 +170,8 @@ export default function AdminLoginPage() {
       // Clear any tokens that might have been set
       localStorage.removeItem(ACCESS_TOKEN);
       localStorage.removeItem(REFRESH_TOKEN);
-      localStorage.removeItem('isAdmin');
-      localStorage.removeItem('adminUsername');
+      localStorage.removeItem("isAdmin");
+      localStorage.removeItem("adminUsername");
 
       setError(errorMessage);
     } finally {
@@ -262,16 +316,70 @@ export default function AdminLoginPage() {
         </form>
       </div>
 
-      {/* Right Panel - Map */}
-      <div className="w-2/3 hidden lg:block">
-        <iframe
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125782.66351101962!2d124.58497920736772!3d8.45423621854137!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x32ff8bf9f49051cf%3A0x70f92a2cf9b08a27!2sCagayan%20de%20Oro%2C%20Misamis%20Oriental!5e0!3m2!1sen!2sph!4v1707550250032!5m2!1sen!2sph"
-          width="100%"
-          height="100%"
-          style={{ border: 0 }}
-          allowFullScreen=""
-          loading="lazy"
-        ></iframe>
+      {/* Right Panel - Image Carousel */}
+      <div className="w-2/3 hidden lg:block relative overflow-hidden">
+        <div className="carousel relative h-full">
+          <div
+            className="carousel-inner h-full flex transition-transform duration-500 ease-in-out"
+            style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+          >
+            {carouselImages.map((slide, index) => (
+              <div
+                key={index}
+                className="carousel-item w-full h-full flex-shrink-0"
+              >
+                <div className="relative w-full h-full">
+                  <img
+                    src={slide.image}
+                    alt={slide.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute bottom-0 left-0 p-8 text-white bg-gradient-to-t from-black/50 to-transparent w-full">
+                    <h2 className="text-3xl font-light">{slide.name}</h2>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={prevSlide}
+            className="carousel-control prev absolute left-4 top-1/2 transform -translate-y-1/2 text-white bg-black/20 hover:bg-black/40 rounded-full w-12 h-12 flex items-center justify-center"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              className="w-8 h-8"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
+            </svg>
+          </button>
+          <button
+            onClick={nextSlide}
+            className="carousel-control next absolute right-4 top-1/2 transform -translate-y-1/2 text-white bg-black/20 hover:bg-black/40 rounded-full w-12 h-12 flex items-center justify-center"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              className="w-8 h-8"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5l7 7-7 7"
+              />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   );

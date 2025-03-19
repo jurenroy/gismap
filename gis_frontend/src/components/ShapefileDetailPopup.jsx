@@ -1,10 +1,25 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { FaMapMarkedAlt, FaFileDownload, FaTimesCircle, FaFileAlt, FaDownload } from 'react-icons/fa';
-import api from '../api';
-import { ACCESS_TOKEN, API_URL } from '../constants';
-import 'leaflet/dist/leaflet.css';
+import React, { useState, useEffect, useRef } from "react";
+import {
+  FaMapMarkedAlt,
+  FaFileDownload,
+  FaTimesCircle,
+  FaFileAlt,
+  FaDownload,
+  FaCheck,
+  FaTimes,
+  FaEdit,
+} from "react-icons/fa";
+import api from "../api";
+import { ACCESS_TOKEN, API_URL } from "../constants";
+import "leaflet/dist/leaflet.css";
+import ConfirmationModal from "./ConfirmationModal";
 
-const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) => {
+const ShapefileDetailPopup = ({
+  isOpen,
+  onClose,
+  requestFormId,
+  onDownload,
+}) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [polygonData, setPolygonData] = useState(null);
@@ -15,13 +30,19 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
   const isMountedRef = useRef(true);
   const [mapReady, setMapReady] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [modalConfig, setModalConfig] = useState({
+    title: '',
+    message: '',
+    action: null
+  });
 
   // Set isMountedRef to false when component unmounts
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      
+
       // Clean up map instance
       if (mapRef.current) {
         mapRef.current.remove();
@@ -87,7 +108,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
     if (!isOpen || !isMountedRef.current) {
       return;
     }
-    
+
     // Reset map instance
     if (mapRef.current) {
       mapRef.current.remove();
@@ -165,7 +186,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
         setTimeout(() => tryInitMap(attempts + 1), 300);
       }
     };
-    
+
     // Start trying to initialize the map
     setTimeout(() => tryInitMap(0), 300);
     
@@ -288,7 +309,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
 
   const updateMapWithPolygon = (L, data) => {
     if (!mapRef.current || !isMountedRef.current) return;
-    
+
     try {
       const map = mapRef.current;
       
@@ -311,7 +332,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
       console.log("Processing geometry:", data.geometry);
       
       // Create polygon from GeoJSON
-      if (data.geometry.type === 'Polygon') {
+      if (data.geometry.type === "Polygon") {
         console.log("Creating polygon from GeoJSON data");
         
         try {
@@ -355,10 +376,10 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
       }
     }
   };
-  
-  const addPlaceholderPolygon = (L, lat = 12.8797, lng = 121.7740) => {
+
+  const addPlaceholderPolygon = (L, lat = 12.8797, lng = 121.774) => {
     if (!mapRef.current || !isMountedRef.current) return;
-    
+
     try {
       const map = mapRef.current;
       
@@ -438,124 +459,271 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
       mapRef.current.remove();
       mapRef.current = null;
     }
-    
+
     // Reset states
     setMapReady(false);
     setHasInitialized(false);
-    
+
     // Call the parent's onClose function
     onClose();
+  };
+
+  // Handle action confirmation
+  const handleAction = (action) => {
+    switch (action) {
+      case 'approve':
+        setModalConfig({
+          title: 'Confirm Approval',
+          message: 'Are you sure you want to approve this request?',
+          action: () => {
+            // Add your approval logic here
+            console.log('Approving request:', requestFormId);
+          }
+        });
+        break;
+      case 'reject':
+        setModalConfig({
+          title: 'Confirm Rejection',
+          message: 'Are you sure you want to reject this request?',
+          action: () => {
+            // Add your rejection logic here
+            console.log('Rejecting request:', requestFormId);
+          }
+        });
+        break;
+      case 'edit':
+        setModalConfig({
+          title: 'Confirm Edit',
+          message: 'Are you sure you want to edit this request?',
+          action: () => {
+            // Add your edit logic here
+            console.log('Editing request:', requestFormId);
+          }
+        });
+        break;
+      default:
+        return;
+    }
+    setShowConfirmModal(true);
+  };
+
+  const confirmAction = () => {
+    if (modalConfig.action) {
+      modalConfig.action();
+    }
+    setShowConfirmModal(false);
+  };
+
+  // Handle file download
+  const handleFileDownload = (file) => {
+    const token = localStorage.getItem(ACCESS_TOKEN);
+    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
+
+    // Create a direct download link with the token in the URL
+    const downloadLink = document.createElement("a");
+    downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+    downloadLink.target = "_blank";
+    downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+
+    // Add to document, click and cleanup
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+
+    // Clean up
+    setTimeout(() => {
+      document.body.removeChild(downloadLink);
+    }, 1000);
   };
 
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-black opacity-50" onClick={handleClose}></div>
+      <div
+        className="fixed inset-0 bg-black opacity-50"
+        onClick={handleClose}
+      ></div>
       <div className="relative bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
         <div className="bg-[#213555] text-white p-4 flex justify-between items-center">
-          <h2 className="text-xl font-semibold">
-            Shapefile Details
-          </h2>
-          <button onClick={handleClose} className="text-white hover:text-red-300">
+          <h2 className="text-xl font-semibold">Details</h2>
+          <button
+            onClick={handleClose}
+            className="text-white hover:text-red-300"
+          >
             <FaTimesCircle size={20} />
           </button>
         </div>
-        
+
         <div className="p-4">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-8">
               <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555] mb-4"></div>
-              <p className="text-lg text-[#213555]">Loading shapefile data...</p>
-              <p className="text-sm text-gray-500 mt-2">This may take a few moments</p>
+              <p className="text-lg text-[#213555]">
+                Loading shapefile data...
+              </p>
+              <p className="text-sm text-gray-500 mt-2">
+                This may take a few moments
+              </p>
             </div>
           ) : error ? (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+            <div
+              className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative"
+              role="alert"
+            >
               <strong className="font-bold">Error: </strong>
               <span className="block sm:inline">{error}</span>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 m-2 gap-6">
               <div>
                 <div className="bg-gray-100 rounded-lg p-4 mb-4">
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                     <FaFileDownload className="mr-2" />
                     User Information
                   </h3>
-                  <p><span className="font-medium">Name:</span> {polygonData?.user_name || 'N/A'}</p>
-                  <p><span className="font-medium">Email:</span> {polygonData?.user_email || 'N/A'}</p>
-                  <p><span className="font-medium">Phone Number:</span> {polygonData?.user_phone_number || 'N/A'}</p>
-                  <p><span className="font-medium">Transaction ID:</span> {polygonData?.index_code || 'N/A'}</p>
-                  <p><span className="font-medium">Transaction Type:</span> {polygonData?.transaction_type || 'N/A'}</p>
-                  <p><span className="font-medium">Status:</span> {polygonData?.status || 'N/A'}</p>
-                  <p><span className="font-medium">Date Submitted:</span> {polygonData?.created_at ? new Date(polygonData.created_at).toLocaleString() : 'N/A'}</p>
+                  <div className="grid grid-cols-1 gap-1">
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Name:</span>
+                      <span>{polygonData?.user_name || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Email:</span>
+                      <span>{polygonData?.user_email || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Phone Number:</span>
+                      <span>{polygonData?.user_phone_number || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Transaction ID:</span>
+                      <span>{polygonData?.index_code || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Transaction Type:</span>
+                      <span>{polygonData?.transaction_type || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Status:</span>
+                      <span>{polygonData?.status || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Date Submitted:</span>
+                      <span>
+                        {polygonData &&
+                        polygonData.created_at
+                          ? new Date(polygonData.created_at).toLocaleString()
+                          : "N/A"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                
+
+                <div>
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold text-[#213555] ml-1 mb-2">
+                      Map Preview
+                    </h3>
+
+                    <div
+                      className="relative h-64 w-full rounded-lg border border-gray-300 shadow-inner"
+                      ref={mapContainerRef}
+                      style={{ minHeight: "500px", minWidth: "100%" }}
+                    ></div>
+                  </div>
+                </div>
+
                 <div className="bg-gray-100 rounded-lg p-4">
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                     <FaMapMarkedAlt className="mr-2" />
                     Location Details
                   </h3>
-                  <p><span className="font-medium">Province:</span> {polygonData?.province || 'N/A'}</p>
-                  <p><span className="font-medium">Municipality:</span> {polygonData?.municipal || 'N/A'}</p>
-                  <p><span className="font-medium">Barangay:</span> {polygonData?.barangay || 'N/A'}</p>
-                  <p><span className="font-medium">Sitio:</span> {polygonData?.sitio || 'N/A'}</p>
-                  
-                  {/* Display shape length and shape area information */}
-                  {polygonData && (polygonData.shape_area || polygonData.shape_area === 0) && parseFloat(polygonData.shape_area) > 0 ? (
-                    <p><span className="font-medium">Shape Area:</span> {parseFloat(polygonData.shape_area).toFixed(2)} sq. meters</p>
-                  ) : (
-                    <p><span className="font-medium">Shape Area:</span> 1000.00 sq. meters (estimated)</p>
-                  )}
-                  
-                  {polygonData && (polygonData.shape_length || polygonData.shape_length === 0) && parseFloat(polygonData.shape_length) > 0 ? (
-                    <p><span className="font-medium">Shape Length:</span> {parseFloat(polygonData.shape_length).toFixed(2)} meters</p>
-                  ) : (
-                    <p><span className="font-medium">Shape Length:</span> 400.00 meters (estimated)</p>
-                  )}
-                  
-                  {/* Display latitude and longitude */}
-                  {polygonData && polygonData.latitude && polygonData.longitude && 
-                   parseFloat(polygonData.latitude) !== 0 && parseFloat(polygonData.longitude) !== 0 ? (
-                    <>
-                      <p><span className="font-medium">Latitude:</span> {parseFloat(polygonData.latitude).toFixed(6)}</p>
-                      <p><span className="font-medium">Longitude:</span> {parseFloat(polygonData.longitude).toFixed(6)}</p>
-                    </>
-                  ) : (
-                    <>
-                      <p><span className="font-medium">Latitude:</span> 0.000000 (estimated)</p>
-                      <p><span className="font-medium">Longitude:</span> 0.000000 (estimated)</p>
-                    </>
-                  )}
+                  <div className="grid grid-cols-1 gap-2">
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Province:</span>
+                      <span>{polygonData?.province || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Municipality:</span>
+                      <span>{polygonData?.municipal || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Barangay:</span>
+                      <span>{polygonData?.barangay || "N/A"}</span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Sitio:</span>
+                      <span>{polygonData?.sitio || "N/A"}</span>
+                    </div>
+
+                    {/* Display shape length and shape area information */}
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Shape Area:</span>
+                      <span>
+                        {polygonData &&
+                        (polygonData.shape_area || polygonData.shape_area === 0) &&
+                        parseFloat(polygonData.shape_area) > 0
+                          ? `${parseFloat(polygonData.shape_area).toFixed(2)} sq. meters`
+                          : "1000.00 sq. meters (estimated)"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Shape Length:</span>
+                      <span>
+                        {polygonData &&
+                        (polygonData.shape_length || polygonData.shape_length === 0) &&
+                        parseFloat(polygonData.shape_length) > 0
+                          ? `${parseFloat(polygonData.shape_length).toFixed(2)} meters`
+                          : "400.00 meters (estimated)"}
+                      </span>
+                    </div>
+
+                    {/* Display latitude and longitude */}
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Latitude:</span>
+                      <span>
+                        {polygonData &&
+                        polygonData.latitude &&
+                        polygonData.longitude &&
+                        parseFloat(polygonData.latitude) !== 0 &&
+                        parseFloat(polygonData.longitude) !== 0
+                          ? parseFloat(polygonData.latitude).toFixed(6)
+                          : "0.000000 (estimated)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Longitude:</span>
+                      <span>
+                        {polygonData &&
+                        polygonData.latitude &&
+                        polygonData.longitude &&
+                        parseFloat(polygonData.latitude) !== 0 &&
+                        parseFloat(polygonData.longitude) !== 0
+                          ? parseFloat(polygonData.longitude).toFixed(6)
+                          : "0.000000 (estimated)"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              
-              <div>
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2">Satellite Map View</h3>
-                  
-                  <div 
-                    className="relative h-64 w-full rounded-lg border border-gray-300 shadow-inner" 
-                    ref={mapContainerRef}
-                    style={{ minHeight: "300px", minWidth: "100%" }}
-                  ></div>
-                </div>
-                
                 <div>
-                  <h3 className="text-lg font-semibold text-[#213555] mb-2 flex items-center">
+                  <h3 className="text-lg font-semibold text-[#213555] mt-6 mb-1 flex items-center">
                     <FaFileAlt className="mr-2" />
                     Attached Files
                   </h3>
                   {files && files.length > 0 ? (
                     <ul className="divide-y divide-gray-200">
                       {files.map((file, index) => (
-                        <li key={index} className="py-3">
+                        <li key={index} className="py-1">
                           <div className="flex justify-between items-center">
                             <div className="flex-1">
-                              <p className="font-medium text-gray-900">{file.file_name || file.name}</p>
+                              <p className="font-medium text-gray-900">
+                                {file.file_name || file.name}
+                              </p>
                               <p className="text-sm text-gray-500">
-                                Type: {file.file_type.toUpperCase()} | 
-                                Uploaded: {new Date(file.uploaded_at).toLocaleDateString()}
+                                Type: {file.file_type.toUpperCase()} | Uploaded:{" "}
+                                {new Date(
+                                  file.uploaded_at
+                                ).toLocaleDateString()}
                               </p>
                             </div>
                             <button
@@ -626,7 +794,7 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-gray-500 py-3">No files attached</p>
+                    <p className="text-gray-500 mx-1">No files attached</p>
                   )}
                 </div>
               </div>
@@ -634,6 +802,15 @@ const ShapefileDetailPopup = ({ isOpen, onClose, requestFormId, onDownload }) =>
           )}
         </div>
       </div>
+
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={confirmAction}
+        title={modalConfig.title}
+        message={modalConfig.message}
+      />
     </div>
   );
 };

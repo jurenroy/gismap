@@ -1,7 +1,7 @@
 import api from "../../api";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { IoLogOut, IoCamera } from "react-icons/io5";
+import { IoLogOut, IoCamera, IoMenu } from "react-icons/io5";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import profileImagePlaceholder from "../../assets/pedro-racoon.gif"; // Default image
 
@@ -79,11 +79,23 @@ export default function UserProfile() {
 
   return (
     <div className="flex h-screen bg-gray-100">
+      {/* Mobile toggle button */}
+      <button 
+        className={`fixed top-4 left-4 z-50 p-2 rounded-lg md:hidden transition-all duration-300 ${
+          isSidebarOpen
+            ? "bg-white text-[#213555] shadow-lg"
+            : "bg-[#213555] text-white"
+        }`}
+        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+      >
+        <IoMenu size={24} className="transform transition-transform duration-300" />
+      </button>
+
       {/* Sidebar */}
       <aside
-        className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] transition-transform ${
-          isSidebarOpen ? "translate-x-0" : "-translate-x-64"
-        } md:translate-x-0 fixed md:relative h-full`}
+        className={`bg-[#213555] w-80 p-5 border-r shadow-[0_4px_15px_rgba(255,255,255,0.5)] fixed md:relative h-full z-40 transition-transform duration-300 ease-in-out ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
       >
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center">
@@ -124,9 +136,9 @@ export default function UserProfile() {
       </aside>
 
       {/* Right Panel with Form */}
-      <div className="flex-1 flex flex-col items-center justify-center p-6 bg-white">
-        <div className="flex flex-col items-center mb-6 relative">
-          <div className="relative w-40 h-40 rounded-full overflow-hidden border-4 border-[#213555]">
+      <div className="flex-1 flex flex-col items-center justify-center p-4 md:p-6 bg-white">
+        <div className="flex flex-col items-center mb-6 relative w-full max-w-4xl">
+          <div className="relative w-32 h-32 md:w-40 md:h-40 rounded-full overflow-hidden border-4 border-[#213555]">
             <img
               src={profileImageUrl}
               alt="Profile"
@@ -138,45 +150,56 @@ export default function UserProfile() {
                 type="file"
                 onChange={handleImageChange}
                 className="hidden"
+                accept="image/*"
               />
             </label>
           </div>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4 w-3/5">
-          <div className="grid grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="space-y-4 w-full max-w-2xl px-4 md:px-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col">
-              <label className="text-[#213555] font-medium">First Name</label>
+              <label className="text-[#213555] font-medium mb-1">First Name</label>
               <input
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="border border-[#213555] rounded-md p-2"
+                className="border border-[#213555] rounded-md p-2 w-full"
               />
             </div>
             <div className="flex flex-col">
-              <label className="text-[#213555] font-medium">Middle Name</label>
+              <label className="text-[#213555] font-medium mb-1">Middle Name</label>
               <input
                 type="text"
                 value={middleName}
                 onChange={(e) => setMiddleName(e.target.value)}
-                className="border border-[#213555] rounded-md p-2"
+                className="border border-[#213555] rounded-md p-2 w-full"
               />
             </div>
           </div>
           <div className="flex flex-col">
-            <label className="text-[#213555] font-medium">Last Name</label>
+            <label className="text-[#213555] font-medium mb-1">Last Name</label>
             <input
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="border border-[#213555] rounded-md p-2"
+              className="border border-[#213555] rounded-md p-2 w-full"
+            />
+          </div>
+          <div className="flex flex-col">
+            <label className="text-[#213555] font-medium mb-1">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="border border-[#213555] rounded-md p-2 w-full"
+              disabled
             />
           </div>
           <button
             type="submit"
-            className="w-full bg-[#213555] text-white py-3 rounded-lg hover:bg-[#1a2a35]"
+            className="w-full bg-[#213555] text-white py-3 rounded-lg hover:bg-[#1a2a35] transition-colors duration-300"
           >
             Save Changes
           </button>
