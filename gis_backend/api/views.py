@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth import get_user_model
-from django.contrib.gis.geos import GEOSGeometry
+from django.contrib.gis.geos import GEOSGeometry, Polygon
 from django.contrib.gis.geos.error import GEOSException
 from django.contrib.gis.gdal import DataSource, OGRGeometry
 from django.contrib.gis.gdal.error import GDALException
@@ -831,9 +831,6 @@ class ExportPolygonView(APIView):
         return FileResponse(open(output_path, "rb"), as_attachment=True, filename=output_filename)
 
 
-
-
-
 class PolygonSubmissionsView(APIView):
     permission_classes = [IsAuthenticated]  # Change to IsAuthenticated for production
     
@@ -1081,55 +1078,108 @@ class CreatePolygonView(APIView):
         """
         Create a new polygon associated with a request form
         """
+        print(f"\n=== POLYGON CREATION STARTED FOR REQUEST FORM ID: {request_form_id} ===")
+        print(f"Request data: {request.data}")
+        
         try:
-            # Check if request form exists
-            request_form = RequestForm.objects.get(id=request_form_id)
+            # Get the request form
+            try:
+                request_form = RequestForm.objects.get(id=request_form_id)
+                print(f"Found request form: {request_form}")
+            except RequestForm.DoesNotExist:
+                print(f"Request form with ID {request_form_id} not found")
+                return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
             
-            # Log incoming data for debugging
-            print(f"Creating polygon for request form {request_form_id}")
-            print(f"Request data: {request.data}")
-            
-            # Extract geometry data from request
+            # Get geometry data from request
             geometry_wkt = request.data.get('geometry')
+            print(f"Geometry WKT: {geometry_wkt}")
             
             if not geometry_wkt:
-                return Response(
-                    {'error': 'No geometry data provided'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                print("No geometry data provided")
+                return Response({'error': 'No geometry data provided'}, status=status.HTTP_400_BAD_REQUEST)
             
-            print(f"Received geometry WKT: {geometry_wkt[:100]}...")
-            
+            # Parse and validate geometry
             try:
-                # Convert WKT to GEOSGeometry
+                print("Attempting to parse geometry from WKT...")
                 geometry = GEOSGeometry(geometry_wkt)
+                print(f"Geometry parsed successfully: {geometry}")
                 
                 # Validate geometry type
-                if geometry.geom_type not in ['Polygon', 'MultiPolygon']:
-                    return Response(
-                        {'error': f'Invalid geometry type: {geometry.geom_type}. Only Polygon and MultiPolygon are supported.'},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
+                if not isinstance(geometry, Polygon):
+                    print(f"Invalid geometry type: {type(geometry)}, expected Polygon")
+                    return Response({'error': 'Invalid geometry type, expected Polygon'}, status=status.HTTP_400_BAD_REQUEST)
+            except Exception as e:
+                print(f"Error parsing geometry: {str(e)}")
+                return Response({'error': f'Invalid geometry: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get other data from request
+            try:
+                # Get shape_area and convert to float
+                shape_area_raw = request.data.get('shape_area')
+                print(f"Raw shape_area: {shape_area_raw} (type: {type(shape_area_raw)})")
                 
-                print(f"Geometry type: {geometry.geom_type}")
-                print(f"Geometry is valid: {geometry.valid}")
-                
-                if not geometry.valid:
-                    print(f"Geometry validation error: {geometry.valid_reason}")
-                    # Try to make the geometry valid
+                if shape_area_raw is not None:
                     try:
-                        geometry = geometry.buffer(0)
-                        print(f"Geometry fixed with buffer(0). Now valid: {geometry.valid}")
-                    except Exception as e:
-                        print(f"Failed to fix geometry: {str(e)}")
+                        shape_area = float(shape_area_raw)
+                        print(f"Converted shape_area to float: {shape_area}")
+                    except (ValueError, TypeError):
+                        print(f"Could not convert shape_area to float: {shape_area_raw}")
+                        shape_area = None
+                else:
+                    print("shape_area is None")
+                    shape_area = None
                 
-                # Extract other data from request
-                shape_area = request.data.get('shape_area', 0)
-                shape_length = request.data.get('shape_length', 0)
-                latitude = request.data.get('latitude', 0)
-                longitude = request.data.get('longitude', 0)
+                # Get shape_length and convert to float
+                shape_length_raw = request.data.get('shape_length')
+                print(f"Raw shape_length: {shape_length_raw} (type: {type(shape_length_raw)})")
                 
-                # Create a new polygon
+                if shape_length_raw is not None:
+                    try:
+                        shape_length = float(shape_length_raw)
+                        print(f"Converted shape_length to float: {shape_length}")
+                    except (ValueError, TypeError):
+                        print(f"Could not convert shape_length to float: {shape_length_raw}")
+                        shape_length = None
+                else:
+                    print("shape_length is None")
+                    shape_length = None
+                
+                # Get latitude and convert to float
+                latitude_raw = request.data.get('latitude')
+                print(f"Raw latitude: {latitude_raw} (type: {type(latitude_raw)})")
+                
+                if latitude_raw is not None:
+                    try:
+                        latitude = float(latitude_raw)
+                        print(f"Converted latitude to float: {latitude}")
+                    except (ValueError, TypeError):
+                        print(f"Could not convert latitude to float: {latitude_raw}")
+                        latitude = None
+                else:
+                    print("latitude is None")
+                    latitude = None
+                
+                # Get longitude and convert to float
+                longitude_raw = request.data.get('longitude')
+                print(f"Raw longitude: {longitude_raw} (type: {type(longitude_raw)})")
+                
+                if longitude_raw is not None:
+                    try:
+                        longitude = float(longitude_raw)
+                        print(f"Converted longitude to float: {longitude}")
+                    except (ValueError, TypeError):
+                        print(f"Could not convert longitude to float: {longitude_raw}")
+                        longitude = None
+                else:
+                    print("longitude is None")
+                    longitude = None
+            except Exception as e:
+                print(f"Error processing polygon attributes: {str(e)}")
+                return Response({'error': f'Error processing polygon attributes: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Create and save the polygon
+            try:
+                print("Creating polygon object...")
                 polygon = Polygons(
                     request_form=request_form,
                     geometry=geometry,
@@ -1139,33 +1189,21 @@ class CreatePolygonView(APIView):
                     longitude=longitude
                 )
                 
-                # Save the polygon
+                print("Saving polygon to database...")
                 polygon.save()
-                
-                print(f"Polygon created successfully with ID: {polygon.id}")
+                print(f"Polygon saved successfully with ID: {polygon.id}")
                 
                 # Return the created polygon
                 serializer = PolygonsSerializer(polygon)
+                print(f"Returning serialized polygon: {serializer.data}")
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
-                
-            except (GDALException, GEOSException) as e:
-                print(f"Geometry processing error: {str(e)}")
-                return Response(
-                    {'error': f'Invalid geometry: {str(e)}'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-                
-        except RequestForm.DoesNotExist:
-            return Response(
-                {'error': f'Request form with ID {request_form_id} does not exist'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            except Exception as e:
+                print(f"Error saving polygon: {str(e)}")
+                return Response({'error': f'Error saving polygon: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
         except Exception as e:
-            print(f"Unexpected error creating polygon: {str(e)}")
-            return Response(
-                {'error': str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            print(f"Unexpected error in polygon creation: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class UserRequestFormsView(APIView):

@@ -14,7 +14,7 @@
  * - Shapefile submission to PostGIS database
  */
 
-import React, { useRef, useContext, useEffect } from "react";
+import React, { useRef, useContext, useEffect, useState } from "react";
 import "../../assets/styles.css";
 import CustomZoomControl from "../../components/CustomZoomControl";
 import MapSearch from "../../components/MapSearch";
@@ -48,6 +48,8 @@ const UserMapPage = () => {
   const navigate = useNavigate();
   const mapRef = useRef(null);
   const editableLayersRef = useRef(null);
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   
   // Function to handle map initialization
   const MapInitializer = () => {
@@ -76,21 +78,119 @@ const UserMapPage = () => {
   
   // Handle polygon submission completion
   const handlePolygonSubmit = (polygons) => {
+    console.log("=== POLYGON SUBMISSION HANDLER STARTED ===");
     console.log("Polygons submitted:", polygons);
+    
+    // Ensure the polygons are saved to localStorage
+    if (polygons && polygons.length > 0) {
+      console.log(`Found ${polygons.length} polygons to save to localStorage`);
+      
+      // Save the drawn polygons to localStorage
+      const polygonsJson = JSON.stringify(polygons);
+      localStorage.setItem("drawn_polygons", polygonsJson);
+      localStorage.setItem("polygon_ready", "true");
+      
+      console.log("Saved drawn_polygons to localStorage:", polygonsJson);
+      console.log("Set polygon_ready to true");
+      
+      // For backward compatibility, also save the first polygon's data
+      const firstPolygon = polygons[0];
+      if (firstPolygon) {
+        console.log("Saving first polygon data for backward compatibility:", firstPolygon);
+        
+        localStorage.setItem("polygon_geometry", firstPolygon.geometry);
+        localStorage.setItem("shape_area", firstPolygon.shape_area.toString());
+        localStorage.setItem("shape_length", firstPolygon.shape_length.toString());
+        localStorage.setItem("latitude", firstPolygon.latitude.toString());
+        localStorage.setItem("longitude", firstPolygon.longitude.toString());
+        
+        console.log("Saved numeric values to localStorage");
+        
+        // Also save formatted values if available
+        if (firstPolygon.formatted_area) {
+          localStorage.setItem("formatted_area", firstPolygon.formatted_area);
+          console.log("Saved formatted_area:", firstPolygon.formatted_area);
+        }
+        if (firstPolygon.formatted_length) {
+          localStorage.setItem("formatted_length", firstPolygon.formatted_length);
+          console.log("Saved formatted_length:", firstPolygon.formatted_length);
+        }
+      }
+      
+      // Dispatch a custom event to notify other components that polygons have been updated
+      const event = new CustomEvent('polygonsUpdated', { 
+        detail: { count: polygons.length } 
+      });
+      document.dispatchEvent(event);
+      console.log("Dispatched polygonsUpdated event with count:", polygons.length);
+    } else {
+      console.warn("No polygons to save to localStorage");
+    }
+    
+    // Verify localStorage after saving
+    console.log("Verifying localStorage after saving:");
+    console.log("polygon_ready:", localStorage.getItem("polygon_ready"));
+    console.log("drawn_polygons:", localStorage.getItem("drawn_polygons"));
+    console.log("polygon_geometry:", localStorage.getItem("polygon_geometry"));
+    console.log("shape_area:", localStorage.getItem("shape_area"));
+    console.log("shape_length:", localStorage.getItem("shape_length"));
+    
+    // Try to parse the drawn_polygons to verify it's valid JSON
+    try {
+      const parsedPolygons = JSON.parse(localStorage.getItem("drawn_polygons"));
+      console.log("Successfully parsed drawn_polygons:", parsedPolygons);
+    } catch (e) {
+      console.error("Error parsing drawn_polygons:", e);
+    }
+    
+    // Show success message before closing
+    setShowSuccessMessage(true);
+    // Set a timeout to close the map after showing the message
+    setTimeout(() => {
+      setIsClosing(true);
+      // Actually close the map after the fade animation
+      setTimeout(() => {
+        window.close();
+        // As a fallback, navigate if window.close() doesn't work
+        navigate("/user/homepage");
+      }, 1000);
+    }, 2000);
   };
   
   // Handle map close
   const handleClose = () => {
-    navigate("/user/dashboard");
+    // Just set the closing state to trigger the fade out animation
+    setIsClosing(true);
+    // Actually close after animation
+    setTimeout(() => {
+      window.close();
+      // As a fallback, navigate if window.close() doesn't work
+      navigate("/user/homepage");
+    }, 1000);
   };
   
   return (
     // DrawingProvider component
     // This component provides the drawing context to its child components
     <DrawingProvider>
+      {/* Success message overlay */}
+      {showSuccessMessage && (
+        <div className="fixed inset-0 flex items-center justify-center z-[9999] bg-black bg-opacity-50">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md text-center">
+            <div className="text-green-600 text-5xl mb-4">✓</div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-2">Success!</h2>
+            <p className="text-gray-600 mb-4">Your polygon has been successfully created.</p>
+            <p className="text-sm text-gray-500">The map will close automatically...</p>
+          </div>
+        </div>
+      )}
+      
       {/* Main container with full viewport height and width */}
       {/* This div element serves as the main container for the map and its controls */}
-      <div style={{ height: "100vh", width: "100%" }}>
+      <div 
+        style={{ height: "100vh", width: "100%" }}
+        className={`transition-opacity duration-1000 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
+      >
         {/* MapContainer component
         This component renders the map and its controls */}
         <MapContainer

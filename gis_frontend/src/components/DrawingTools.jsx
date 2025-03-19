@@ -22,6 +22,7 @@ import L from "leaflet";
 import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
 import "leaflet-geometryutil"; // Import GeometryUtil for area calculations
+import * as turf from '@turf/turf'; // Import Turf.js for shape metrics calculations
 import { useDrawing } from "../context/DrawingContext";
 import api from "../api";
 import {
@@ -140,6 +141,49 @@ const calculatePolylineLength = (polyline) => {
   } catch (error) {
     console.error("Error calculating polyline length:", error);
     return "0";
+  }
+};
+
+/**
+ * Calculates area, perimeter, and centroid for a polygon
+ * @param {Array} coordinates - Array of [lng, lat] coordinates
+ * @returns {Object} Object with area, length, and centroid
+ */
+const calculateShapeMetrics = (coordinates) => {
+  if (!coordinates || coordinates.length < 3) {
+    console.warn("Invalid coordinates for shape metrics calculation");
+    return { area: 0, length: 0, centroid: [0, 0] };
+  }
+  
+  try {
+    // Create a GeoJSON polygon
+    const geojson = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [coordinates]
+      }
+    };
+    
+    // Calculate area in square meters
+    const area = turf.area(geojson);
+    
+    // Calculate perimeter (length) in meters
+    const length = turf.length(geojson, { units: 'meters' }) * 1000;
+    
+    // Calculate centroid
+    const centroid = turf.centroid(geojson);
+    const centroidCoords = centroid.geometry.coordinates;
+    
+    return {
+      area,
+      length,
+      centroid: centroidCoords
+    };
+  } catch (error) {
+    console.error("Error calculating shape metrics:", error);
+    return { area: 0, length: 0, centroid: [0, 0] };
   }
 };
 
@@ -717,6 +761,7 @@ const DrawingTools = () => {
     if (!drawnItemsRef.current) return;
 
     const layers = [];
+    const polygons = []; // Array to store polygon data for localStorage
 
     drawnItemsRef.current.eachLayer((layer) => {
       try {
@@ -759,6 +804,62 @@ const DrawingTools = () => {
         }
 
         layers.push(geoJson);
+
+        // For polygon-like shapes, extract data for localStorage
+        if (layer.getLatLngs && (layer.feature.properties.type === "Polygon" || 
+                                layer.feature.properties.type === "Rectangle")) {
+          try {
+            // Get coordinates
+            const latLngs = layer.getLatLngs()[0];
+            
+            // Convert to array of [lng, lat] for GeoJSON
+            const geoJsonCoords = latLngs.map(coord => [coord.lng, coord.lat]);
+            
+            // Calculate metrics
+            const area = layer.feature.properties.Area ? 
+              parseFloat(layer.feature.properties.Area.replace(/[^0-9.]/g, '')) : 0;
+            const perimeter = layer.feature.properties.Perimeter ? 
+              parseFloat(layer.feature.properties.Perimeter.replace(/[^0-9.]/g, '')) : 0;
+            
+            // Get center coordinates
+            const center = L.polygon(latLngs).getBounds().getCenter();
+            
+            // Create WKT representation
+            let geometryWKT;
+            if (latLngs.length > 0) {
+              const firstPoint = latLngs[0];
+              const lastPoint = latLngs[latLngs.length - 1];
+              
+              if (firstPoint.lat !== lastPoint.lat || firstPoint.lng !== lastPoint.lng) {
+                // If the first and last points are not the same, add the first point to close the polygon
+                geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}, ${firstPoint.lng} ${firstPoint.lat}))`;
+                console.log("Closed polygon by adding first point to the end");
+              } else {
+                geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}))`;
+              }
+            } else {
+              geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}))`;
+            }
+            
+            // Create polygon object
+            const polygon = {
+              geometry: geometryWKT,
+              shape_area: area,
+              shape_length: perimeter,
+              latitude: center.lat,
+              longitude: center.lng,
+              formatted_area: layer.feature.properties.Area,
+              formatted_length: layer.feature.properties.Perimeter,
+              id: layer.feature.properties.id
+            };
+            
+            // Add to polygons array
+            polygons.push(polygon);
+            console.log(`Added polygon with area ${polygon.formatted_area} and perimeter ${polygon.formatted_length}`);
+          } catch (e) {
+            console.error("Error processing polygon for localStorage:", e);
+          }
+        }
       } catch (error) {
         console.error("Error saving layer to state:", error);
       }
@@ -767,6 +868,30 @@ const DrawingTools = () => {
     // Save to state
     setSavedDrawings(layers);
     console.log(`Saved ${layers.length} drawn items to state`);
+    
+    // Save polygons to localStorage if we have any
+    if (polygons.length > 0) {
+      localStorage.setItem("drawn_polygons", JSON.stringify(polygons));
+      console.log(`Saved ${polygons.length} polygons to localStorage`);
+      
+      // For backward compatibility, also save the first polygon's data
+      const firstPolygon = polygons[0];
+      localStorage.setItem("polygon_geometry", firstPolygon.geometry);
+      localStorage.setItem("shape_area", firstPolygon.shape_area.toString());
+      localStorage.setItem("shape_length", firstPolygon.shape_length.toString());
+      localStorage.setItem("latitude", firstPolygon.latitude.toString());
+      localStorage.setItem("longitude", firstPolygon.longitude.toString());
+      localStorage.setItem("formatted_area", firstPolygon.formatted_area);
+      localStorage.setItem("formatted_length", firstPolygon.formatted_length);
+      localStorage.setItem("polygon_ready", "true");
+      
+      // Dispatch a custom event to notify other components
+      const event = new CustomEvent('polygonsUpdated', { 
+        detail: { count: polygons.length } 
+      });
+      document.dispatchEvent(event);
+      console.log("Dispatched polygonsUpdated event with count:", polygons.length);
+    }
 
     // Set hasUnsavedChanges to false since we just saved
     setHasUnsavedChanges(false);
@@ -965,6 +1090,7 @@ const DrawingTools = () => {
     };
 
     document.addEventListener("clearDrawingType", handleClearDrawingType);
+
     return () => {
       document.removeEventListener("clearDrawingType", handleClearDrawingType);
     };
