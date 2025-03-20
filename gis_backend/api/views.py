@@ -19,7 +19,7 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     PolygonsSerializer
 )
-from gis.models import User, Staff, Polygons, RequestForm, RequestFile
+from gis.models import User, Staff, Polygons, RequestForm, RequestFile, generate_index_code
 import datetime
 import uuid
 import tempfile

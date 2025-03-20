@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
-import { FaFileDownload, FaMapMarkedAlt, FaFileAlt, FaTimesCircle, FaDownload } from "react-icons/fa";
+import {
+  FaFileDownload,
+  FaMapMarkedAlt,
+  FaFileAlt,
+  FaTimesCircle,
+  FaDownload,
+} from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
 import "leaflet/dist/leaflet.css";
 import ConfirmationModal from "./ConfirmationModal";
-import L from 'leaflet';
+import L from "leaflet";
 
 const ShapefileDetailPopup = ({
   isOpen,
@@ -24,9 +30,9 @@ const ShapefileDetailPopup = ({
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [activeTab, setActiveTab] = useState("map");
   const [modalConfig, setModalConfig] = useState({
-    title: '',
-    message: '',
-    action: null
+    title: "",
+    message: "",
+    action: null,
   });
   // Add state for download format and loading
   const [downloadFormat, setDownloadFormat] = useState("shp");
@@ -43,10 +49,10 @@ const ShapefileDetailPopup = ({
   useEffect(() => {
     isMountedRef.current = true;
     setComponentMounted(true);
-    
+
     return () => {
       isMountedRef.current = false;
-      
+
       // Clean up map instance when component unmounts
       if (mapRef.current) {
         console.log("Cleaning up map instance");
@@ -63,7 +69,7 @@ const ShapefileDetailPopup = ({
     setError(null);
     setLoading(true);
     setActiveTab("map");
-    
+
     // Clear map if it exists
     if (mapRef.current) {
       console.log("Clearing map");
@@ -102,29 +108,41 @@ const ShapefileDetailPopup = ({
   const fetchPolygonData = async () => {
     setLoading(true);
     setError(null);
-    console.log(`=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`);
-    
+    console.log(
+      `=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`
+    );
+
     try {
-      const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`, {
-        headers: {
-          Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-        },
-      });
-      
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/polygons/`,
+        {
+          headers: {
+            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
       console.log("Polygon data response:", response.data);
-      
-      if (response.data && response.data.features && response.data.features.length > 0) {
+
+      if (
+        response.data &&
+        response.data.features &&
+        response.data.features.length > 0
+      ) {
         console.log(`Found ${response.data.features.length} polygon features`);
         setPolygonData(response.data);
       } else {
         console.log("No polygon data found for this request form");
         setPolygonData(null);
       }
-      
+
       setLoading(false);
     } catch (error) {
       console.error("Error fetching polygon data:", error);
-      console.error("Error details:", error.response ? error.response.data : "No response data");
+      console.error(
+        "Error details:",
+        error.response ? error.response.data : "No response data"
+      );
       setError("Failed to fetch polygon data. Please try again later.");
       setLoading(false);
     }
@@ -133,16 +151,19 @@ const ShapefileDetailPopup = ({
   // Function to fetch files associated with the request form
   const fetchFiles = async () => {
     console.log(`=== FETCHING FILES FOR REQUEST FORM ID: ${requestFormId} ===`);
-    
+
     try {
-      const response = await api.get(`/api/request-forms/${requestFormId}/files/`, {
-        headers: {
-          Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-        },
-      });
-      
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/files/`,
+        {
+          headers: {
+            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
       console.log("Files response:", response.data);
-      
+
       if (response.data && response.data.length > 0) {
         console.log(`Found ${response.data.length} files`);
         setFiles(response.data);
@@ -152,42 +173,53 @@ const ShapefileDetailPopup = ({
       }
     } catch (error) {
       console.error("Error fetching files:", error);
-      console.error("Error details:", error.response ? error.response.data : "No response data");
+      console.error(
+        "Error details:",
+        error.response ? error.response.data : "No response data"
+      );
       // Don't set error state here to avoid blocking the UI
     }
   };
 
   // Initialize map when popup is open and container is ready
   useEffect(() => {
-    if (!isOpen || !isMountedRef.current || !componentMounted || !mapContainerRef.current) {
+    if (
+      !isOpen ||
+      !isMountedRef.current ||
+      !componentMounted ||
+      !mapContainerRef.current
+    ) {
       return;
     }
-    
+
     if (!polygonData) {
       console.log("No polygon data available for map");
       return;
     }
-    
+
     console.log("=== INITIALIZING MAP WITH POLYGON DATA ===");
-    
+
     // Create map instance
     const map = L.map(mapContainerRef.current).setView([14.5995, 120.9842], 13);
     mapRef.current = map;
-    
+
     // Add tile layer
     L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-      attribution:
-        'Google Maps',
+      attribution: "Google Maps",
     }).addTo(map);
-    
+
     // Create layer for drawn items
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
-    
+
     // Add GeoJSON data to map if available
-    if (polygonData && polygonData.features && polygonData.features.length > 0) {
+    if (
+      polygonData &&
+      polygonData.features &&
+      polygonData.features.length > 0
+    ) {
       console.log("Adding GeoJSON data to map");
-      
+
       try {
         const geoJsonLayer = L.geoJSON(polygonData, {
           style: {
@@ -198,27 +230,28 @@ const ShapefileDetailPopup = ({
           },
           onEachFeature: (feature, layer) => {
             // Find the index of this feature in the features array
-            const featureIndex = polygonData.features.findIndex(f => 
-              JSON.stringify(f.geometry) === JSON.stringify(feature.geometry)
+            const featureIndex = polygonData.features.findIndex(
+              (f) =>
+                JSON.stringify(f.geometry) === JSON.stringify(feature.geometry)
             );
-            
+
             // Add tooltip with polygon number
             if (featureIndex !== -1) {
               layer.bindTooltip(`Polygon ${featureIndex + 1}`, {
                 permanent: false,
-                direction: 'center',
-                className: 'polygon-tooltip'
+                direction: "center",
+                className: "polygon-tooltip",
               });
             }
-            
+
             // Add click event to highlight the polygon
             layer.on({
               mouseover: (e) => {
                 const layer = e.target;
                 layer.setStyle({
                   weight: 5,
-                  color: '#4F709C',
-                  fillOpacity: 0.5
+                  color: "#4F709C",
+                  fillOpacity: 0.5,
                 });
                 layer.bringToFront();
               },
@@ -227,11 +260,11 @@ const ShapefileDetailPopup = ({
               },
               click: (e) => {
                 map.fitBounds(e.target.getBounds());
-              }
+              },
             });
-          }
+          },
         }).addTo(map);
-        
+
         // Fit map to bounds of the GeoJSON layer
         map.fitBounds(geoJsonLayer.getBounds());
         console.log("Map fitted to GeoJSON bounds");
@@ -240,14 +273,14 @@ const ShapefileDetailPopup = ({
       }
     } else {
       console.log("No features found in polygon data for map");
-      
+
       // If no polygon data, center map on default location
       map.setView([14.5995, 120.9842], 13);
     }
-    
+
     // Set map as ready
     setMapReady(true);
-    
+
     // Cleanup function
     return () => {
       if (mapRef.current) {
@@ -261,34 +294,34 @@ const ShapefileDetailPopup = ({
   // Function to handle closing the popup
   const handleAction = (action) => {
     switch (action) {
-      case 'approve':
+      case "approve":
         setModalConfig({
-          title: 'Confirm Approval',
-          message: 'Are you sure you want to approve this request?',
+          title: "Confirm Approval",
+          message: "Are you sure you want to approve this request?",
           action: () => {
             // Add your approval logic here
-            console.log('Approving request:', requestFormId);
-          }
+            console.log("Approving request:", requestFormId);
+          },
         });
         break;
-      case 'reject':
+      case "reject":
         setModalConfig({
-          title: 'Confirm Rejection',
-          message: 'Are you sure you want to reject this request?',
+          title: "Confirm Rejection",
+          message: "Are you sure you want to reject this request?",
           action: () => {
             // Add your rejection logic here
-            console.log('Rejecting request:', requestFormId);
-          }
+            console.log("Rejecting request:", requestFormId);
+          },
         });
         break;
-      case 'edit':
+      case "edit":
         setModalConfig({
-          title: 'Confirm Edit',
-          message: 'Are you sure you want to edit this request?',
+          title: "Confirm Edit",
+          message: "Are you sure you want to edit this request?",
           action: () => {
             // Add your edit logic here
-            console.log('Editing request:', requestFormId);
-          }
+            console.log("Editing request:", requestFormId);
+          },
         });
         break;
       default:
@@ -313,7 +346,8 @@ const ShapefileDetailPopup = ({
     const downloadLink = document.createElement("a");
     downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
     downloadLink.target = "_blank";
-    downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+    downloadLink.download =
+      file.file_name || `file_${file.id}.${file.file_type}`;
 
     // Add to document, click and cleanup
     document.body.appendChild(downloadLink);
@@ -416,7 +450,7 @@ const ShapefileDetailPopup = ({
 
   useEffect(() => {
     // Add CSS for the polygon tooltip
-    const styleTag = document.createElement('style');
+    const styleTag = document.createElement("style");
     styleTag.textContent = `
       .polygon-tooltip {
         background-color: rgba(33, 53, 85, 0.8);
@@ -487,33 +521,64 @@ const ShapefileDetailPopup = ({
                 <div className="grid grid-cols-1 gap-1">
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Name:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.user_name : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.user_name
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Email:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.user_email : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.user_email
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Phone Number:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.user_phone_number : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.user_phone_number
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Index Code:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.index_code : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.index_code
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Type:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.transaction_type : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.transaction_type
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Status:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.status : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.status
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Date Submitted:</span>
+                    <span className="font-medium w-[180px]">
+                      Date Submitted:
+                    </span>
                     <span>
-                      {polygonData && polygonData.features && polygonData.features.length > 0 && polygonData.features[0].properties.created_at
-                        ? new Date(polygonData.features[0].properties.created_at).toLocaleString()
+                      {polygonData &&
+                      polygonData.features &&
+                      polygonData.features.length > 0 &&
+                      polygonData.features[0].properties.created_at
+                        ? new Date(
+                            polygonData.features[0].properties.created_at
+                          ).toLocaleString()
                         : "N/A"}
                     </span>
                   </div>
@@ -525,77 +590,110 @@ const ShapefileDetailPopup = ({
                   <FaMapMarkedAlt className="mr-2" />
                   Location Details
                 </h3>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-1 gap-1">
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Province:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.province : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.province
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Municipality:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.municipal : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.municipal
+                        : "N/A"}
+                    </span>
                   </div>
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Barangay:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.barangay : "N/A"}</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.barangay
+                        : "N/A"}
+                    </span>
                   </div>
-                  <div className="flex items-center">
+                  <div className="flex items-center mb-1">
                     <span className="font-medium w-[180px]">Sitio:</span>
-                    <span>{polygonData?.features && polygonData.features.length > 0 ? polygonData.features[0].properties.sitio : "N/A"}</span>
-                  </div>
-
-                  {/* Display polygon count */}
-                  <div className="flex items-center mt-4">
-                    <span className="font-medium w-[180px]">Number of Polygons:</span>
-                    <span className="font-semibold text-[#213555]">
-                      {polygonData && polygonData.features ? polygonData.features.length : 0}
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.sitio
+                        : "N/A"}
                     </span>
                   </div>
 
                   {/* Display shape details for each polygon */}
-                  {polygonData && polygonData.features && polygonData.features.map((feature, index) => (
-                    <div key={index} className="mt-2 p-3 border border-gray-200 rounded-md">
-                      <h4 className="font-semibold text-[#213555] mb-2">Polygon {index + 1}</h4>
-                      <div className="grid grid-cols-1 gap-1">
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">Shape Area:</span>
-                          <span>
-                            {feature.properties.shape_area
-                              ? `${parseFloat(feature.properties.shape_area).toFixed(2)} sq. meters`
-                              : "Not available"}
-                          </span>
+                  <div className="mt-2 grid grid-cols-4 gap-3">
+                    {polygonData &&
+                      polygonData.features &&
+                      polygonData.features.map((feature, index) => (
+                        <div
+                          key={index}
+                          className="p-3 border border-gray-200 rounded-md"
+                        >
+                          <h4 className="font-semibold text-[#213555] mb-2">
+                            Polygon {index + 1}
+                          </h4>
+                          <div className="space-y-2">
+                            <div className="flex items-center">
+                              <span className="font-medium w-[100px]">
+                                Area:
+                              </span>
+                              <span>
+                                {feature.properties.shape_area
+                                  ? `${parseFloat(
+                                      feature.properties.shape_area
+                                    ).toFixed(2)} sq. meters`
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium w-[100px]">
+                                Length:
+                              </span>
+                              <span>
+                                {feature.properties.shape_length
+                                  ? `${parseFloat(
+                                      feature.properties.shape_length
+                                    ).toFixed(2)} meters`
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium w-[100px]">
+                                Lat:
+                              </span>
+                              <span>
+                                {feature.properties.latitude
+                                  ? parseFloat(
+                                      feature.properties.latitude
+                                    ).toFixed(6)
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium w-[100px]">
+                                Long:
+                              </span>
+                              <span>
+                                {feature.properties.longitude
+                                  ? parseFloat(
+                                      feature.properties.longitude
+                                    ).toFixed(6)
+                                  : "Not available"}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">Shape Length:</span>
-                          <span>
-                            {feature.properties.shape_length
-                              ? `${parseFloat(feature.properties.shape_length).toFixed(2)} meters`
-                              : "Not available"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">Latitude:</span>
-                          <span>
-                            {feature.properties.latitude
-                              ? parseFloat(feature.properties.latitude).toFixed(6)
-                              : "Not available"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">Longitude:</span>
-                          <span>
-                            {feature.properties.longitude
-                              ? parseFloat(feature.properties.longitude).toFixed(6)
-                              : "Not available"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                      ))}
+                  </div>
                 </div>
               </div>
 
               <div>
-                <div className="mb-4">
+                <div className="mb-1">
                   <h3 className="text-lg font-semibold text-[#213555] ml-1 mb-2">
                     Map Preview
                   </h3>
@@ -615,7 +713,7 @@ const ShapefileDetailPopup = ({
               </div>
 
               <div>
-                <h3 className="text-lg font-semibold text-[#213555] mt-6 mb-1 flex items-center">
+                <h3 className="text-lg font-semibold text-[#213555] mb-1 flex items-center">
                   <FaFileAlt className="mr-2" />
                   Attached Files
                 </h3>
@@ -629,25 +727,35 @@ const ShapefileDetailPopup = ({
                               {file.file_name || file.name}
                             </p>
                             <p className="text-sm text-gray-500">
-                              Type: {file.file_type?.toUpperCase() || 'Unknown'} | Uploaded:{" "}
-                              {file.uploaded_at ? new Date(file.uploaded_at).toLocaleDateString() : 'Unknown date'}
+                              Type: {file.file_type?.toUpperCase() || "Unknown"}{" "}
+                              | Uploaded:{" "}
+                              {file.uploaded_at
+                                ? new Date(
+                                    file.uploaded_at
+                                  ).toLocaleDateString()
+                                : "Unknown date"}
                             </p>
                           </div>
                           <button
                             onClick={() => {
                               const token = localStorage.getItem(ACCESS_TOKEN);
                               console.log("Token from localStorage:", token);
-                              
+
                               // Method 1: Direct download with token in URL
                               try {
                                 const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
-                                
+
                                 // Create a direct download link with the token in the URL
-                                const downloadLink = document.createElement("a");
-                                downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+                                const downloadLink =
+                                  document.createElement("a");
+                                downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(
+                                  token
+                                )}`;
                                 downloadLink.target = "_blank";
-                                downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
-                                
+                                downloadLink.download =
+                                  file.file_name ||
+                                  `file_${file.id}.${file.file_type}`;
+
                                 // Add to document, click and cleanup
                                 document.body.appendChild(downloadLink);
                                 downloadLink.click();
@@ -657,39 +765,54 @@ const ShapefileDetailPopup = ({
                                   document.body.removeChild(downloadLink);
                                 }, 1000);
                               } catch (error) {
-                                console.error("Error downloading file with direct link:", error);
-                                
+                                console.error(
+                                  "Error downloading file with direct link:",
+                                  error
+                                );
+
                                 // Fallback: Use API with Blob response
-                                api.get(`/api/request-forms/files/${file.id}/download/`, {
-                                  headers: {
-                                    Authorization: `JWT ${token}`,
-                                  },
-                                  responseType: 'blob'
-                                })
-                                .then(response => {
-                                  // Create a blob URL for the file
-                                  const blob = new Blob([response.data]);
-                                  const url = window.URL.createObjectURL(blob);
-                                  
-                                  // Create a download link
-                                  const link = document.createElement('a');
-                                  link.href = url;
-                                  link.download = file.file_name || `file_${file.id}.${file.file_type}`;
-                                  
-                                  // Add to document, click and cleanup
-                                  document.body.appendChild(link);
-                                  link.click();
-                                  
-                                  // Clean up
-                                  setTimeout(() => {
-                                    window.URL.revokeObjectURL(url);
-                                    document.body.removeChild(link);
-                                  }, 1000);
-                                })
-                                .catch(error => {
-                                  console.error("Error downloading file with API:", error);
-                                  alert("Failed to download file. Please try again.");
-                                });
+                                api
+                                  .get(
+                                    `/api/request-forms/files/${file.id}/download/`,
+                                    {
+                                      headers: {
+                                        Authorization: `JWT ${token}`,
+                                      },
+                                      responseType: "blob",
+                                    }
+                                  )
+                                  .then((response) => {
+                                    // Create a blob URL for the file
+                                    const blob = new Blob([response.data]);
+                                    const url =
+                                      window.URL.createObjectURL(blob);
+
+                                    // Create a download link
+                                    const link = document.createElement("a");
+                                    link.href = url;
+                                    link.download =
+                                      file.file_name ||
+                                      `file_${file.id}.${file.file_type}`;
+
+                                    // Add to document, click and cleanup
+                                    document.body.appendChild(link);
+                                    link.click();
+
+                                    // Clean up
+                                    setTimeout(() => {
+                                      window.URL.revokeObjectURL(url);
+                                      document.body.removeChild(link);
+                                    }, 1000);
+                                  })
+                                  .catch((error) => {
+                                    console.error(
+                                      "Error downloading file with API:",
+                                      error
+                                    );
+                                    alert(
+                                      "Failed to download file. Please try again."
+                                    );
+                                  });
                               }
                             }}
                             className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
