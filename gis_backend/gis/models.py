@@ -156,17 +156,24 @@ class RequestFile(models.Model):
     
 
 class Polygons(models.Model):
+    GEOMETRY_TYPES = [
+        ('Polygon', 'Polygon'),
+        ('LineString', 'LineString'),
+        ('Point', 'Point'),
+    ]
+    
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, blank=True)
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, null=True, blank=True)
     request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)  
-    geometry = models.GeometryField(srid=4326)  # Stores actual polygon shape
+    geometry = models.GeometryField(srid=4326)  # Stores actual geometry (polygon, line, or point)
+    geometry_type = models.CharField(max_length=20, choices=GEOMETRY_TYPES, default='Polygon')
     shape_length = models.FloatField(null=True, blank=True)
     shape_area = models.FloatField(null=True, blank=True)
-    latitude = models.FloatField(null=True, blank=True)  # Centroid latitude
-    longitude = models.FloatField(null=True, blank=True)  # Centroid longitude
+    latitude = models.FloatField(null=True, blank=True)  # Centroid or point latitude
+    longitude = models.FloatField(null=True, blank=True)  # Centroid or point longitude
 
     def __str__(self):
-        return f"Polygon for {self.request_form.index_code}"
+        return f"{self.geometry_type} for {self.request_form.index_code}"
     
     
 

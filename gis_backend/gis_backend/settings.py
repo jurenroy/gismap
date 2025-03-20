@@ -169,7 +169,7 @@ AUTH_USER_MODEL = 'mgb_gis.User'
 DATABASES = {
     'default': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': 'gis_db1',
+        'NAME': 'gis_db',
         'USER': 'postgres',
         'PASSWORD': 'postgres',
         'HOST': 'localhost',
