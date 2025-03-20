@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers
-from gis.models import User, Polygons, Staff
+from gis.models import User, Polygons, Staff, RequestForm
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.exceptions import AuthenticationFailed
@@ -300,8 +300,23 @@ class PolygonsSerializer(serializers.ModelSerializer):
         }
 
     def create(self, validated_data):
-        """Ensure the user is assigned automatically when creating a polygon"""
-        request = self.context.get('request')  # Get request from context
-        if request and request.user:
-            validated_data['user'] = request.user  # Assign the logged-in user
-        return super().create(validated_data)
+        """Create a new polygon"""
+        # Get request form ID from the URL or request data
+        request = self.context.get('request')
+        if request:
+            # First try to get request_form from validated_data
+            request_form = validated_data.get('request_form')
+            
+            # If not in validated_data, check request data
+            if not request_form and 'request_form_id' in request.data:
+                try:
+                    request_form_id = request.data.get('request_form_id')
+                    request_form = RequestForm.objects.get(id=request_form_id)
+                    validated_data['request_form'] = request_form
+                except RequestForm.DoesNotExist:
+                    pass
+        
+        # Create the polygon with or without request_form
+        polygon = super().create(validated_data)
+        print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
+        return polygon

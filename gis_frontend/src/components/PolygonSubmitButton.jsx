@@ -48,7 +48,144 @@ const PolygonSubmitButton = ({
       setError(null);
       
       // Get all drawn items from the map
-      await submitPolygonData();
+      const allDrawnItems = [];
+      
+      if (window.drawnItemsLayerGroup) {
+        window.drawnItemsLayerGroup.eachLayer((layer) => {
+          // Extract layer data
+          let layerData = {
+            geometry_type: null,
+            coordinates: null,
+            // Move properties to top level for backward compatibility
+            shape_area: 0,
+            shape_length: 0,
+            latitude: 0,
+            longitude: 0,
+            properties: {}
+          };
+          
+          // Determine geometry type and extract coordinates
+          let geometryType;
+          if (layer instanceof L.Circle) {
+            geometryType = "Polygon"; // Treat circles as polygons
+          } else if (layer instanceof L.Polygon) {
+            if (layer.options.layerType === "circle" || layer.options.layerType === "circlemarker") {
+              geometryType = "Polygon"; // Treat circles as polygons
+            } else if (layer.options.layerType === "rectangle") {
+              geometryType = "Polygon"; // Treat rectangles as polygons
+            } else {
+              geometryType = "Polygon";
+            }
+          } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+            geometryType = "LineString";
+          } else if (layer instanceof L.Marker) {
+            geometryType = "Point";
+          } else {
+            console.warn("Unknown layer type:", layer);
+            return; // Skip this layer and continue with the next one
+          }
+          
+          layerData.geometry_type = geometryType;
+          
+          // Extract coordinates based on geometry type
+          if (geometryType === "Polygon") {
+            if (layer instanceof L.Circle) {
+              const center = layer.getLatLng();
+              const radius = layer.getRadius();
+              
+              // Approximate circle with polygon points
+              const points = 32;
+              const coordinates = [];
+              
+              for (let i = 0; i <= points; i++) {
+                const angle = (i / points) * 2 * Math.PI;
+                const lng = center.lng + ((radius * Math.cos(angle)) / 111320) * Math.cos((center.lat * Math.PI) / 180);
+                const lat = center.lat + (radius * Math.sin(angle)) / 110574;
+                coordinates.push([lng, lat]);
+              }
+              
+              layerData.coordinates = coordinates;
+              
+              // Calculate metrics
+              const area = Math.PI * radius * radius;
+              const length = 2 * Math.PI * radius;
+              layerData.properties = {
+                area: area,
+                length: length,
+                centroid: [center.lng, center.lat],
+                radius: radius
+              };
+              // Set top-level properties for backward compatibility
+              layerData.shape_area = area;
+              layerData.shape_length = length;
+              layerData.latitude = center.lat;
+              layerData.longitude = center.lng;
+            } else {
+              const latlngs = layer.getLatLngs()[0];
+              layerData.coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
+              
+              // Ensure the polygon is closed
+              if (layerData.coordinates.length > 0 && 
+                  (layerData.coordinates[0][0] !== layerData.coordinates[layerData.coordinates.length - 1][0] || 
+                   layerData.coordinates[0][1] !== layerData.coordinates[layerData.coordinates.length - 1][1])) {
+                layerData.coordinates.push([...layerData.coordinates[0]]);
+              }
+              
+              // Calculate area and length
+              const area = calculateArea(layerData.coordinates);
+              const length = calculateLength(layerData.coordinates);
+              const centroid = calculateCentroid(layerData.coordinates);
+              
+              layerData.properties = {
+                area: area,
+                length: length,
+                centroid: centroid
+              };
+              // Set top-level properties for backward compatibility
+              layerData.shape_area = area;
+              layerData.shape_length = length;
+              layerData.latitude = centroid[1];
+              layerData.longitude = centroid[0];
+            }
+          } else if (geometryType === "LineString") {
+            const latlngs = layer.getLatLngs();
+            layerData.coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
+            
+            // Calculate length
+            const length = calculateLength(layerData.coordinates);
+            layerData.properties = {
+              length: length
+            };
+            // Set top-level properties for backward compatibility
+            layerData.shape_length = length;
+            layerData.shape_area = 0;
+            if (layerData.coordinates.length > 0) {
+              layerData.latitude = latlngs[0].lat;
+              layerData.longitude = latlngs[0].lng;
+            }
+          } else if (geometryType === "Point") {
+            const latlng = layer.getLatLng();
+            layerData.coordinates = [[latlng.lng, latlng.lat]];
+            layerData.properties = {
+              latitude: latlng.lat,
+              longitude: latlng.lng
+            };
+            // Set top-level properties for backward compatibility
+            layerData.shape_area = 0;
+            layerData.shape_length = 0;
+            layerData.latitude = latlng.lat;
+            layerData.longitude = latlng.lng;
+          }
+          
+          // Add to collection if valid
+          if (layerData.geometry_type && layerData.coordinates) {
+            allDrawnItems.push(layerData);
+          }
+        });
+      }
+      
+      // Submit the collected drawn items
+      await submitPolygonData(allDrawnItems);
       
       // If we have an onPolygonSubmit callback, call it
       if (onPolygonSubmit) {
@@ -56,7 +193,7 @@ const PolygonSubmitButton = ({
         onPolygonSubmit(drawnPolygons);
       }
       
-      // If we have an onClose callback, call it after a delay to allow time for the success message to be seen
+      // If we have an onClose callback, call it after a delay
       setTimeout(() => {
         if (onClose) {
           onClose();
@@ -80,48 +217,53 @@ const PolygonSubmitButton = ({
 
   const calculateShapeMetrics = (coordinates) => {
     // Calculate area and length for polygon
-    const area = calculatePolygonArea(coordinates);
-    const length = calculatePolygonLength(coordinates);
-    const centroid = calculatePolygonCentroid(coordinates);
+    const area = calculateArea(coordinates);
+    const length = calculateLength(coordinates);
+    const centroid = calculateCentroid(coordinates);
     
     return { area, length, centroid };
   };
 
-  const calculatePolygonArea = (coordinates) => {
-    // Calculate area using the Shoelace formula
+  // Helper functions for geometry calculations
+  const calculateArea = (coordinates) => {
+    if (coordinates.length < 3) return 0;
+    
     let area = 0;
-    for (let i = 0; i < coordinates.length; i++) {
-      const j = (i + 1) % coordinates.length;
-      area += coordinates[i][0] * coordinates[j][1];
-      area -= coordinates[j][0] * coordinates[i][1];
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      area += coordinates[i][0] * coordinates[i + 1][1] - coordinates[i + 1][0] * coordinates[i][1];
     }
-    area = Math.abs(area) / 2;
-    return area;
+    return Math.abs(area / 2);
   };
 
-  const calculatePolygonLength = (coordinates) => {
-    // Calculate length by summing up the distances between consecutive points
+  const calculateLength = (coordinates) => {
     let length = 0;
-    for (let i = 0; i < coordinates.length; i++) {
-      const j = (i + 1) % coordinates.length;
-      const dx = coordinates[j][0] - coordinates[i][0];
-      const dy = coordinates[j][1] - coordinates[i][1];
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const dx = coordinates[i + 1][0] - coordinates[i][0];
+      const dy = coordinates[i + 1][1] - coordinates[i][1];
       length += Math.sqrt(dx * dx + dy * dy);
     }
     return length;
   };
 
-  const calculatePolygonCentroid = (coordinates) => {
-    // Calculate centroid using the average of all points
-    let sumX = 0;
-    let sumY = 0;
-    for (let i = 0; i < coordinates.length; i++) {
-      sumX += coordinates[i][0];
-      sumY += coordinates[i][1];
+  const calculateCentroid = (coordinates) => {
+    if (coordinates.length < 3) return [0, 0];
+    
+    let area = 0;
+    let cx = 0;
+    let cy = 0;
+    
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const factor = coordinates[i][0] * coordinates[i + 1][1] - coordinates[i + 1][0] * coordinates[i][1];
+      area += factor;
+      cx += (coordinates[i][0] + coordinates[i + 1][0]) * factor;
+      cy += (coordinates[i][1] + coordinates[i + 1][1]) * factor;
     }
-    const centroidX = sumX / coordinates.length;
-    const centroidY = sumY / coordinates.length;
-    return [centroidX, centroidY];
+    
+    area = area / 2;
+    cx = cx / (6 * area);
+    cy = cy / (6 * area);
+    
+    return [cx, cy];
   };
 
   const validatePolygonCompletion = () => {
@@ -423,390 +565,55 @@ const PolygonSubmitButton = ({
     };
   }, []); // Empty dependency array means this effect runs once on mount
 
-  const submitPolygonData = async () => {
+  const submitPolygonData = async (allDrawnItems) => {
+    console.log("Processing drawn items:", allDrawnItems);
+    
     try {
-      if (!validatePolygonCompletion()) {
-        setError("Please draw a shape or upload a geo file before proceeding.");
-        return;
-      }
+      // Save all drawn items to localStorage
+      localStorage.setItem("drawn_polygons", JSON.stringify(allDrawnItems));
+      console.log("Saved drawn items to localStorage:", allDrawnItems);
       
-      console.log("Submitting polygon data...");
+      // Count the different types of shapes
+      let polygonCount = 0;
+      let lineCount = 0;
+      let pointCount = 0;
       
-      // Get all drawn items from the map
-      const allDrawnItems = [];
-      
-      if (window.drawnItemsLayerGroup) {
-        window.drawnItemsLayerGroup.eachLayer((layer) => {
-          // Extract layer data
-          let layerData = {
-            geometry_type: null,
-            coordinates: null,
-            properties: {}
-          };
-          
-          // Determine geometry type and extract coordinates
-          let geometryType;
-          if (layer instanceof L.Circle) {
-            geometryType = "Polygon"; // Treat circles as polygons
-          } else if (layer instanceof L.Polygon) {
-            if (layer.options.layerType === "circle" || layer.options.layerType === "circlemarker") {
-              geometryType = "Polygon"; // Treat circles as polygons
-            } else if (layer.options.layerType === "rectangle") {
-              geometryType = "Polygon"; // Treat rectangles as polygons
-            } else {
-              geometryType = "Polygon";
-            }
-          } else if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-            geometryType = "LineString";
-          } else if (layer instanceof L.Marker) {
-            geometryType = "Point";
-          } else {
-            console.warn("Unknown layer type:", layer);
-            return; // Skip this layer and continue with the next one
-          }
-          
-          layerData.geometry_type = geometryType;
-          
-          // Extract coordinates based on geometry type
-          if (geometryType === "Polygon") {
-            if (layer instanceof L.Circle) {
-              const center = layer.getLatLng();
-              const radius = layer.getRadius();
-              
-              // Approximate circle with polygon points
-              const points = 32;
-              const coordinates = [];
-              
-              for (let i = 0; i <= points; i++) {
-                const angle = (i / points) * 2 * Math.PI;
-                const lng = center.lng + ((radius * Math.cos(angle)) / 111320) * Math.cos((center.lat * Math.PI) / 180);
-                const lat = center.lat + (radius * Math.sin(angle)) / 110574;
-                coordinates.push([lng, lat]);
-              }
-              
-              layerData.coordinates = coordinates;
-              
-              // Calculate metrics
-              const metrics = calculateShapeMetrics(layerData.coordinates);
-              layerData.properties = {
-                area: metrics.area,
-                length: metrics.length,
-                centroid: metrics.centroid,
-                radius: radius
-              };
-            } else {
-              const latlngs = layer.getLatLngs()[0];
-              layerData.coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
-              
-              // Ensure the polygon is closed (first and last points are the same)
-              if (layerData.coordinates.length > 0 && 
-                  (layerData.coordinates[0][0] !== layerData.coordinates[layerData.coordinates.length - 1][0] || 
-                   layerData.coordinates[0][1] !== layerData.coordinates[layerData.coordinates.length - 1][1])) {
-                layerData.coordinates.push([...layerData.coordinates[0]]);
-              }
-              
-              // Calculate metrics
-              const metrics = calculateShapeMetrics(layerData.coordinates);
-              layerData.properties = {
-                area: metrics.area,
-                length: metrics.length,
-                centroid: metrics.centroid
-              };
-            }
-          } else if (geometryType === "LineString") {
-            const latlngs = layer.getLatLngs();
-            layerData.coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
-            
-            // Calculate length
-            let length = 0;
-            for (let i = 0; i < layerData.coordinates.length - 1; i++) {
-              const dx = layerData.coordinates[i+1][0] - layerData.coordinates[i][0];
-              const dy = layerData.coordinates[i+1][1] - layerData.coordinates[i][1];
-              length += Math.sqrt(dx * dx + dy * dy);
-            }
-            layerData.properties = {
-              length: length
-            };
-          } else if (geometryType === "Point") {
-            const latlng = layer.getLatLng();
-            layerData.coordinates = [[latlng.lng, latlng.lat]];
-            layerData.properties = {
-              latitude: latlng.lat,
-              longitude: latlng.lng
-            };
-          }
-          
-          // Add to collection if valid
-          if (layerData.geometry_type && layerData.coordinates) {
-            allDrawnItems.push(layerData);
-          }
-        });
-      }
-      
-      console.log(`Found ${allDrawnItems.length} drawn items on the map`);
-      
-      // If no items found, check localStorage as fallback
-      if (allDrawnItems.length === 0) {
-        const storedCoordinates = getPolygonCoordinates();
-        const geometryType = localStorage.getItem("geometry_type");
-        
-        if (storedCoordinates && geometryType) {
-          console.log("Using stored coordinates from localStorage");
-          
-          const layerData = {
-            geometry_type: geometryType,
-            coordinates: storedCoordinates,
-            properties: {}
-          };
-          
-          // Calculate metrics based on geometry type
-          if (geometryType === "Polygon") {
-            const metrics = calculateShapeMetrics(layerData.coordinates);
-            layerData.properties = {
-              area: metrics.area,
-              length: metrics.length,
-              centroid: metrics.centroid
-            };
-          } else if (geometryType === "LineString") {
-            let length = 0;
-            for (let i = 0; i < storedCoordinates.length - 1; i++) {
-              const dx = storedCoordinates[i+1][0] - storedCoordinates[i][0];
-              const dy = storedCoordinates[i+1][1] - storedCoordinates[i][1];
-              length += Math.sqrt(dx * dx + dy * dy);
-            }
-            layerData.properties = {
-              length: length
-            };
-          } else if (geometryType === "Point") {
-            layerData.properties = {
-              latitude: storedCoordinates[0][1],
-              longitude: storedCoordinates[0][0]
-            };
-          }
-          
-          allDrawnItems.push(layerData);
-        }
-      }
-      
-      if (allDrawnItems.length === 0) {
-        console.error("No drawn items found");
-        setError("No shapes found. Please draw at least one shape or upload a geo file.");
-        return;
-      }
-      
-      console.log(`Submitting ${allDrawnItems.length} shapes to the backend...`);
-      console.log("Shape types:", allDrawnItems.map(item => item.geometry_type));
-      
-      // Process and submit each drawn item
-      const submissionPromises = allDrawnItems.map(async (item, index) => {
-        // Convert coordinates to WKT format based on geometry type
-        let geometryWKT;
-        
-        console.log(`Processing shape ${index + 1} (${item.geometry_type})...`);
-        console.log(`Shape ${index + 1} coordinates:`, item.coordinates);
-        
-        if (item.geometry_type === "Polygon") {
-          // Ensure polygon has at least 4 points (3 unique points + closing point)
-          if (item.coordinates.length < 4) {
-            console.error(`Polygon ${index + 1} has too few points:`, item.coordinates.length);
-            throw new Error(`Polygon must have at least 3 points (has ${item.coordinates.length - 1})`);
-          }
-          
-          geometryWKT = `POLYGON((${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")}))`;
-        } else if (item.geometry_type === "LineString") {
-          // Ensure line has at least 2 points
-          if (item.coordinates.length < 2) {
-            console.error(`LineString ${index + 1} has too few points:`, item.coordinates.length);
-            throw new Error(`LineString must have at least 2 points (has ${item.coordinates.length})`);
-          }
-          
-          geometryWKT = `LINESTRING(${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")})`;
-        } else if (item.geometry_type === "Point") {
-          // Ensure point has coordinates
-          if (item.coordinates.length < 1) {
-            console.error(`Point ${index + 1} has no coordinates`);
-            throw new Error("Point must have coordinates");
-          }
-          
-          geometryWKT = `POINT(${item.coordinates[0][0]} ${item.coordinates[0][1]})`;
-        } else {
-          console.error(`Unsupported geometry type for shape ${index + 1}:`, item.geometry_type);
-          throw new Error(`Unsupported geometry type: ${item.geometry_type}`);
-        }
-        
-        console.log(`Created WKT for shape ${index + 1} (${item.geometry_type}):`, geometryWKT);
-        
-        // Create polygon object for submission
-        const polygonData = {
-          geometry: geometryWKT,
-          request_form_id: localStorage.getItem("request_form_id") || null,
-          geometry_type: item.geometry_type
-        };
-        
-        // Add appropriate properties based on geometry type
-        if (item.geometry_type === "Polygon") {
-          polygonData.shape_area = item.properties.area || 0;
-          polygonData.shape_length = item.properties.length || 0;
-          if (item.properties.centroid) {
-            polygonData.latitude = item.properties.centroid[1];
-            polygonData.longitude = item.properties.centroid[0];
-          }
-        } else if (item.geometry_type === "LineString") {
-          polygonData.shape_length = item.properties.length || 0;
-          // For lines, use the midpoint as the representative point
-          if (item.coordinates && item.coordinates.length > 0) {
-            const midIndex = Math.floor(item.coordinates.length / 2);
-            polygonData.longitude = item.coordinates[midIndex][0];
-            polygonData.latitude = item.coordinates[midIndex][1];
-          }
-        } else if (item.geometry_type === "Point") {
-          // For points, use the point coordinates
-          if (item.coordinates && item.coordinates.length > 0) {
-            polygonData.longitude = item.coordinates[0][0];
-            polygonData.latitude = item.coordinates[0][1];
-          }
-        }
-        
-        console.log("Submitting geometry:", polygonData);
-        
-        // Submit to API
-        try {
-          // In Vite, use import.meta.env instead of process.env
-          const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-          
-          // Use the correct endpoint with request_form_id if available
-          const endpoint = polygonData.request_form_id 
-            ? `${API_URL}/api/request-forms/${polygonData.request_form_id}/polygons/`
-            : `${API_URL}/api/request-forms/polygons/`;
-            
-          console.log(`Using endpoint: ${endpoint}`);
-          
-          const response = await axios.post(
-            endpoint,
-            polygonData,
-            {
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `JWT ${localStorage.getItem('access')}`
-              }
-            }
-          );
-          
-          console.log(`Shape ${index + 1} submitted successfully:`, response.data);
-          return { success: true, data: response.data };
-        } catch (error) {
-          console.error(`Error submitting polygon:`, error.response?.data || error.message);
-          
-          // Provide more detailed error message
-          let errorMessage = "Unknown error";
-          if (error.response) {
-            // The request was made and the server responded with a status code
-            // that falls out of the range of 2xx
-            errorMessage = error.response.data?.detail || 
-                          error.response.data?.error || 
-                          `Server error: ${error.response.status}`;
-            console.log(`Error details for shape ${index + 1}:`, JSON.stringify(error.response.data));
-          } else if (error.request) {
-            // The request was made but no response was received
-            errorMessage = "No response from server";
-          } else {
-            // Something happened in setting up the request that triggered an Error
-            errorMessage = error.message;
-          }
-          
-          return { success: false, error: errorMessage };
-        }
+      allDrawnItems.forEach(item => {
+        if (item.geometry_type === "Polygon") polygonCount++;
+        else if (item.geometry_type === "LineString") lineCount++;
+        else if (item.geometry_type === "Point") pointCount++;
       });
       
-      // Use Promise.allSettled to handle partial failures
-      const results = await Promise.allSettled(submissionPromises);
-      
-      console.log("Submission results:", results);
-      
-      // Count successful and failed submissions
-      const successful = results.filter(result => result.status === "fulfilled" && result.value.success).length;
-      const failed = results.filter(result => result.status === "rejected" || (result.status === "fulfilled" && !result.value.success)).length;
-      
-      // Log detailed error messages for failed submissions
-      results.forEach((result, index) => {
-        if (result.status === "rejected" || (result.status === "fulfilled" && !result.value.success)) {
-          console.error(`Shape ${index + 1} submission failed:`, result.reason || result.value.error);
-        }
-      });
-      
-      // Count successful submissions by type
-      const successfulResults = results.filter(result => result.status === 'fulfilled' && result.value.success).map(result => result.value.data);
-      const polygonCount = successfulResults.filter(result => result.geometry_type === 'Polygon').length;
-      const lineCount = successfulResults.filter(result => result.geometry_type === 'LineString').length;
-      const pointCount = successfulResults.filter(result => result.geometry_type === 'Point').length;
-      
-      console.log(`Successfully submitted: ${polygonCount} polygons, ${lineCount} lines, ${pointCount} points`);
-      
-      // Update submission counts in localStorage
+      // Save counts to localStorage
       localStorage.setItem("polygon_count", polygonCount);
       localStorage.setItem("line_count", lineCount);
       localStorage.setItem("point_count", pointCount);
-      localStorage.setItem("total_shapes", successfulResults.length);
       
-      // Force the counts to be immediately available
-      window.dispatchEvent(new Event('storage'));
-      
-      // Display success/failure message
-      if (failed === 0) {
-        // All submissions successful
-        let successMessage = `Successfully submitted ${successful} shape${successful !== 1 ? 's' : ''}`;
-        if (polygonCount > 0 || lineCount > 0 || pointCount > 0) {
-          const typeCounts = [];
-          if (polygonCount > 0) typeCounts.push(`${polygonCount} polygon${polygonCount !== 1 ? 's' : ''}`);
-          if (lineCount > 0) typeCounts.push(`${lineCount} line${lineCount !== 1 ? 's' : ''}`);
-          if (pointCount > 0) typeCounts.push(`${pointCount} point${pointCount !== 1 ? 's' : ''}`);
-          successMessage += ` (${typeCounts.join(', ')})`;
-        }
-        toast.success(successMessage);
-      } else if (successful === 0) {
-        // All submissions failed
-        toast.error(`Failed to submit ${failed} shape${failed !== 1 ? 's' : ''}. Please check the console for details.`);
-      } else {
-        // Partial success
-        toast.warning(`Submitted ${successful} shape${successful !== 1 ? 's' : ''} successfully, but ${failed} failed. Please check the console for details.`);
+      // Display success message
+      let successMessage = `Successfully saved ${allDrawnItems.length} shape${allDrawnItems.length !== 1 ? 's' : ''}`;
+      if (polygonCount > 0 || lineCount > 0 || pointCount > 0) {
+        const typeCounts = [];
+        if (polygonCount > 0) typeCounts.push(`${polygonCount} polygon${polygonCount !== 1 ? 's' : ''}`);
+        if (lineCount > 0) typeCounts.push(`${lineCount} line${lineCount !== 1 ? 's' : ''}`);
+        if (pointCount > 0) typeCounts.push(`${pointCount} point${pointCount !== 1 ? 's' : ''}`);
+        successMessage += ` (${typeCounts.join(', ')})`;
       }
+      toast.success(successMessage);
       
       // Set success message
-      const successMessage = `Successfully submitted ${successfulResults.length} shape${successfulResults.length !== 1 ? 's' : ''} (${polygonCount} polygon${polygonCount !== 1 ? 's' : ''}, ${lineCount} line${lineCount !== 1 ? 's' : ''}, ${pointCount} point${pointCount !== 1 ? 's' : ''})`;
       setSuccess(successMessage);
       
-      // Only navigate if we have a request form ID (meaning we're in the form submission flow)
+      // Only navigate if we have a request form ID
       const requestFormId = localStorage.getItem("request_form_id");
       if (requestFormId) {
         console.log(`Request form ID found: ${requestFormId}. Navigating back to form page...`);
-        
-        // Clear the drawn items from localStorage
-        localStorage.removeItem("drawn_polygons");
-        localStorage.removeItem("coordinates");
-        localStorage.removeItem("geometry_type");
-        localStorage.removeItem("polygon_ready");
-        
-        // Set submission success flag
-        localStorage.setItem("polygon_submission_success", "true");
-        
-        // Navigate back to user homepage
-        setTimeout(() => {
-          navigate("/user/homepage");
-        }, 2000);
-      } else {
-        console.log("No request form ID found. Staying on the current page.");
-        
-        // Update the UI to reflect the successful submission
-        // This will trigger the storage event listener in UserDashboard
-        localStorage.setItem("polygon_submission_success", "true");
-        window.dispatchEvent(new Event('storage'));
+        navigate("/user/dashboard");
       }
       
     } catch (error) {
-      console.error("Error in polygon submission:", error);
-      setError(`Error submitting shapes: ${error.response?.data?.error || error.message || 'Unknown error'}`);
-    } finally {
-      setIsSubmitting(false);
+      console.error("Error saving polygon data:", error);
+      toast.error("Failed to save polygon data. Please try again.");
+      setError("Failed to save polygon data");
     }
   };
 

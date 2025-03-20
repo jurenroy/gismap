@@ -173,7 +173,10 @@ class Polygons(models.Model):
     longitude = models.FloatField(null=True, blank=True)  # Centroid or point longitude
 
     def __str__(self):
-        return f"{self.geometry_type} for {self.request_form.index_code}"
+        """String representation of the polygon"""
+        if self.request_form:
+            return f"{self.geometry_type} for {self.request_form.index_code}"
+        return f"Standalone {self.geometry_type}"
     
     
 
