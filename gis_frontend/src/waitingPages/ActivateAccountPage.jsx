@@ -40,7 +40,9 @@ export default function ActivateAccountPage() {
         // First attempt at activation
         try {
           console.log("Attempting activation with:", { uid, token });
-          await api.post("/auth/users/activation/", { uid, token });
+          const response = await api.post("/auth/users/activation/", { uid, token });
+          setStatus('success');
+          // Handle successful activation
           
           // Try to log in automatically
           try {

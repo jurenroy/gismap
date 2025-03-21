@@ -791,11 +791,11 @@ export default function UserDashboard() {
       <div className="flex items-center mt-2 md:mt-0 md:ml-4">
         <div className="flex items-center">
           <div
-            className={`w-4 h-4 rounded-full mr-2 ${
+            className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${
               polygonStatus.isComplete ? "bg-green-500" : "bg-red-500"
             }`}
           ></div>
-          <span className="text-sm">
+          <span className="font-medium text-sm md:text-base">
             {polygonStatus.polygonCount} polygon(s) ready for submission
           </span>
         </div>
@@ -1134,13 +1134,13 @@ export default function UserDashboard() {
                   disabled={!isDropdownOpen}
                 />
               </div>
-              <div className="flex items-center w-full mx-2 text-[#213555]">
-                <label htmlFor="fileUpload">Upload File Attachments:</label>
+              <div className="flex flex-col md:flex-row items-start md:items-center w-full mx-2 text-[#213555] space-y-2 md:space-y-0">
+                <label htmlFor="fileUpload" className="whitespace-nowrap md:mr-4">Upload File Attachments:</label>
                 <input
                   type="file"
                   id="fileUpload"
                   name="fileUpload"
-                  className={`mt-2 ml-4 mb-2 border ${
+                  className={`w-full border ${
                     formSubmitted && !fileUpload.length
                       ? "border-red-500"
                       : "border-gray-300"
@@ -1149,7 +1149,7 @@ export default function UserDashboard() {
                   required={!usingDrawnPolygon}
                   onChange={(e) => setFileUpload(e.target.files)}
                 />
-                <p className="text-sm text-gray-500 ml-5 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   Note: Please upload PDF or image files. Max size: 5GB.
                 </p>
               </div>
