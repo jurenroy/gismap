@@ -297,6 +297,22 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   };
 
   useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        handleClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('keydown', handleKeyDown);
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, handleClose]);
+
+  useEffect(() => {
     // Add CSS for the polygon tooltip
     const styleTag = document.createElement("style");
     styleTag.textContent = `
