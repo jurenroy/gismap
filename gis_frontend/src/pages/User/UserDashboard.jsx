@@ -47,7 +47,7 @@ export default function UserDashboard() {
     hasGeoFile: false,
     polygons: 0,
     lines: 0,
-    points: 0
+    points: 0,
   });
   const [polygonGeometry, setPolygonGeometry] = useState("");
   const [shapeArea, setShapeArea] = useState("");
@@ -97,12 +97,20 @@ export default function UserDashboard() {
     console.log("geoFileUploaded:", geoFileUploaded);
 
     // Check for total shapes count from submission
-    const totalShapes = parseInt(localStorage.getItem("total_shapes") || "0", 10);
-    const polygonCount = parseInt(localStorage.getItem("polygon_count") || "0", 10);
+    const totalShapes = parseInt(
+      localStorage.getItem("total_shapes") || "0",
+      10
+    );
+    const polygonCount = parseInt(
+      localStorage.getItem("polygon_count") || "0",
+      10
+    );
     const lineCount = parseInt(localStorage.getItem("line_count") || "0", 10);
     const pointCount = parseInt(localStorage.getItem("point_count") || "0", 10);
-    
-    console.log(`Shape counts from localStorage: total=${totalShapes}, polygons=${polygonCount}, lines=${lineCount}, points=${pointCount}`);
+
+    console.log(
+      `Shape counts from localStorage: total=${totalShapes}, polygons=${polygonCount}, lines=${lineCount}, points=${pointCount}`
+    );
 
     // Determine if polygon is complete based on all checks
     const polygonComplete =
@@ -123,15 +131,18 @@ export default function UserDashboard() {
     });
 
     // Use the total shapes count if available, otherwise use drawn polygons count
-    const totalCount = totalShapes > 0 ? totalShapes : drawnPolygons.length || (polygonComplete ? 1 : 0);
-    
+    const totalCount =
+      totalShapes > 0
+        ? totalShapes
+        : drawnPolygons.length || (polygonComplete ? 1 : 0);
+
     setPolygonStatus({
       isComplete: polygonComplete,
       polygonCount: totalCount,
       hasGeoFile: geoFileUploaded,
       polygons: polygonCount,
       lines: lineCount,
-      points: pointCount
+      points: pointCount,
     });
 
     setShowPolygonStatus(true);
@@ -175,7 +186,7 @@ export default function UserDashboard() {
       checkPolygonStatus();
     };
 
-    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
 
     // Set state variables
     setPolygonGeometry(polygonGeometry || "");
@@ -195,7 +206,7 @@ export default function UserDashboard() {
 
     // Clean up
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, []);
 
@@ -424,7 +435,14 @@ export default function UserDashboard() {
     setLatitude("");
     setLongitude("");
     setDrawnPolygons([]);
-    setPolygonStatus({ isComplete: false, polygonCount: 0, hasGeoFile: false, polygons: 0, lines: 0, points: 0 });
+    setPolygonStatus({
+      isComplete: false,
+      polygonCount: 0,
+      hasGeoFile: false,
+      polygons: 0,
+      lines: 0,
+      points: 0,
+    });
 
     // Clear polygon data from localStorage
     localStorage.removeItem("polygon_ready");
@@ -442,12 +460,15 @@ export default function UserDashboard() {
     localStorage.removeItem("line_count");
     localStorage.removeItem("point_count");
     localStorage.removeItem("geo_file_uploaded");
-    localStorage.removeItem("polygons_submitted");  // Clear the submitted flag
+    localStorage.removeItem("polygons_submitted"); // Clear the submitted flag
     // Don't remove request_form_id when resetting polygon data
     // We want to keep it for subsequent polygon submissions
 
     console.log("Cleared polygon data from localStorage");
-    console.log("Keeping request_form_id in localStorage:", localStorage.getItem("request_form_id"));
+    console.log(
+      "Keeping request_form_id in localStorage:",
+      localStorage.getItem("request_form_id")
+    );
 
     console.log("Cleared all polygon data from localStorage");
 
@@ -459,7 +480,7 @@ export default function UserDashboard() {
       hasGeoFile: false,
       polygons: 0,
       lines: 0,
-      points: 0
+      points: 0,
     });
     setPolygonGeometry("");
     setShapeArea("");
@@ -472,9 +493,9 @@ export default function UserDashboard() {
 
     // Force a re-check of polygon status
     checkPolygonStatus();
-    
+
     // Trigger a storage event to notify other components
-    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event("storage"));
   };
 
   const handleSubmit = async (e) => {
@@ -579,7 +600,7 @@ export default function UserDashboard() {
       // Get the request form ID
       const requestFormId = response.data.id;
       console.log("Request form ID:", requestFormId);
-      
+
       // Save the request form ID to localStorage for polygon submission
       localStorage.setItem("request_form_id", requestFormId);
       console.log("Saved request form ID to localStorage:", requestFormId);
@@ -588,31 +609,37 @@ export default function UserDashboard() {
       if (polygonStatus.isComplete) {
         try {
           console.log("Submitting polygons...");
-          
+
           // Get drawn polygons from localStorage
-          const drawnPolygons = JSON.parse(localStorage.getItem("drawn_polygons") || "[]");
+          const drawnPolygons = JSON.parse(
+            localStorage.getItem("drawn_polygons") || "[]"
+          );
           console.log("Found drawn polygons:", drawnPolygons);
-          
+
           // Submit each polygon
           for (let item of drawnPolygons) {
             console.log("Processing shape:", item);
-            
+
             // Convert coordinates to WKT format based on geometry type
             let geometryWKT;
             if (item.geometry_type === "Polygon") {
-              geometryWKT = `POLYGON((${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")}))`;
+              geometryWKT = `POLYGON((${item.coordinates
+                .map((coord) => `${coord[0]} ${coord[1]}`)
+                .join(", ")}))`;
             } else if (item.geometry_type === "LineString") {
-              geometryWKT = `LINESTRING(${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")})`;
+              geometryWKT = `LINESTRING(${item.coordinates
+                .map((coord) => `${coord[0]} ${coord[1]}`)
+                .join(", ")})`;
             } else if (item.geometry_type === "Point") {
               geometryWKT = `POINT(${item.coordinates[0][0]} ${item.coordinates[0][1]})`;
             }
-            
+
             const polygonData = {
               geometry: geometryWKT,
               geometry_type: item.geometry_type,
-              request_form_id: requestFormId
+              request_form_id: requestFormId,
             };
-            
+
             // Add shape-specific properties
             if (item.geometry_type === "Polygon") {
               polygonData.shape_area = item.properties.area || 0;
@@ -631,9 +658,9 @@ export default function UserDashboard() {
               polygonData.latitude = item.coordinates[0][1];
               polygonData.longitude = item.coordinates[0][0];
             }
-            
+
             console.log("Submitting polygon data:", polygonData);
-            
+
             const response = await api.post(
               `/api/request-forms/${requestFormId}/polygons/`,
               polygonData,
@@ -644,18 +671,17 @@ export default function UserDashboard() {
                 },
               }
             );
-            
+
             console.log("Polygon submission successful:", response.data);
           }
-          
+
           // Clear polygon data after successful submission
           localStorage.removeItem("drawn_polygons");
           localStorage.removeItem("polygon_count");
           localStorage.removeItem("line_count");
           localStorage.removeItem("point_count");
-          
+
           console.log("All polygons submitted successfully");
-          
         } catch (error) {
           console.error("Error submitting polygons:", error);
           setError(`Error submitting polygons: ${error.message}`);
@@ -725,7 +751,7 @@ export default function UserDashboard() {
         hasGeoFile: false,
         polygons: 0,
         lines: 0,
-        points: 0
+        points: 0,
       });
       setPolygonGeometry("");
       setShapeArea("");
@@ -738,9 +764,9 @@ export default function UserDashboard() {
 
       // Force a re-check of polygon status
       checkPolygonStatus();
-      
+
       // Trigger a storage event to notify other components
-      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new Event("storage"));
     } catch (error) {
       console.error("Error resetting polygon:", error);
     }
@@ -750,10 +776,16 @@ export default function UserDashboard() {
     return (
       <div className="flex items-center mt-2 md:mt-0 md:ml-4">
         <div className="flex items-center">
-          <div className={`w-4 h-4 rounded-full mr-2 ${polygonStatus.isComplete ? "bg-green-500" : "bg-red-500"}`}></div>
+          <div
+            className={`w-4 h-4 rounded-full mr-2 ${
+              polygonStatus.isComplete ? "bg-green-500" : "bg-red-500"
+            }`}
+          ></div>
           <span className="text-sm">
-            {polygonStatus.isComplete 
-              ? `${polygonStatus.polygonCount} shape${polygonStatus.polygonCount !== 1 ? 's' : ''} ready for submission` 
+            {polygonStatus.isComplete
+              ? `${polygonStatus.polygonCount} shape${
+                  polygonStatus.polygonCount !== 1 ? "s" : ""
+                } ready for submission`
               : "No shapes drawn yet"}
           </span>
         </div>
@@ -916,34 +948,6 @@ export default function UserDashboard() {
               </div>
               <div
                 className={`border ${
-                  formSubmitted && !municipality
-                    ? "border-red-500"
-                    : "border-gray-300"
-                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
-              >
-                <select
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                    formSubmitted && !municipality
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
-                  id="municipality"
-                  name="municipality"
-                  value={municipality}
-                  onChange={(e) => setMunicipality(e.target.value)}
-                  required
-                  disabled={!isDropdownOpen || !province}
-                >
-                  <option value="">Select Municipality/City</option>
-                  {availableMunicipalities.map((mun) => (
-                    <option key={mun} value={mun}>
-                      {mun}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div
-                className={`border ${
                   formSubmitted && !province
                     ? "border-red-500"
                     : "border-gray-300"
@@ -966,6 +970,34 @@ export default function UserDashboard() {
                   {provinces.map((prov) => (
                     <option key={prov} value={prov}>
                       {prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div
+                className={`border ${
+                  formSubmitted && !municipality
+                    ? "border-red-500"
+                    : "border-gray-300"
+                } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
+              >
+                <select
+                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
+                    formSubmitted && !municipality
+                      ? "placeholder-red-400"
+                      : "placeholder-gray-400"
+                  }`}
+                  id="municipality"
+                  name="municipality"
+                  value={municipality}
+                  onChange={(e) => setMunicipality(e.target.value)}
+                  required
+                  disabled={!isDropdownOpen || !province}
+                >
+                  <option value="">Select Municipality/City</option>
+                  {availableMunicipalities.map((mun) => (
+                    <option key={mun} value={mun}>
+                      {mun}
                     </option>
                   ))}
                 </select>
@@ -1051,7 +1083,12 @@ export default function UserDashboard() {
                 />
               </div>
               <div className="flex flex-col md:flex-row items-start md:items-center w-full mx-2 text-[#213555] space-y-2 md:space-y-0">
-                <label htmlFor="fileUpload" className="whitespace-nowrap md:mr-4">Upload File Attachments:</label>
+                <label
+                  htmlFor="fileUpload"
+                  className="whitespace-nowrap md:mr-4"
+                >
+                  Upload File Attachments:
+                </label>
                 <input
                   type="file"
                   id="fileUpload"
@@ -1065,7 +1102,7 @@ export default function UserDashboard() {
                   required={!usingDrawnPolygon}
                   onChange={(e) => setFileUpload(e.target.files)}
                 />
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-1 md:ml-4">
                   Note: Please upload PDF or image files. Max size: 5GB.
                 </p>
               </div>
@@ -1100,9 +1137,7 @@ export default function UserDashboard() {
                 >
                   Go to Map Page
                 </button>
-                {showPolygonStatus && (
-                  <PolygonSubmissionStatus />
-                )}
+                {showPolygonStatus && <PolygonSubmissionStatus />}
               </div>
             </div>
 

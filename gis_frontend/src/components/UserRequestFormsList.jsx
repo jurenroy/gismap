@@ -125,9 +125,9 @@ const UserRequestFormsList = ({ userId }) => {
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div style={{ maxHeight: '330px', overflowY: 'auto' }}>
       <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
+        <thead className="sticky top-0 bg-gray-50">
           <tr>
             <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Status
@@ -176,9 +176,6 @@ const UserRequestFormsList = ({ userId }) => {
                   {form.date_submitted || (form.created_at ? new Date(form.created_at).toLocaleString() : 'N/A')}
                 </div>
               </td>
-
-
-              {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
                 {form.status === "approved" && form.pdf_file ? (
                   <button
@@ -193,9 +190,6 @@ const UserRequestFormsList = ({ userId }) => {
                   </span>
                 )}
               </td>
-
-
-
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
                 <div className="flex justify-center space-x-4 items-center">
                   <button
@@ -204,7 +198,6 @@ const UserRequestFormsList = ({ userId }) => {
                   >
                     See Details
                   </button>
-                  
                   {form.status === "approved" && (
                     <button
                       onClick={() => handleDownload(form.id)}
@@ -220,7 +213,6 @@ const UserRequestFormsList = ({ userId }) => {
           ))}
         </tbody>
       </table>
-
       <UserShapefileDetailPopup
         isOpen={isPopupOpen}
         onClose={closePopup}
