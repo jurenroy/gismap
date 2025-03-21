@@ -169,6 +169,52 @@ const UserMapPage = () => {
     }, 1000);
   };
   
+  // Effect to handle polygon submission success
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e && e.key === "polygon_submission_success" && e.newValue === "true") {
+        console.log("Polygon submission success detected");
+        setShowSuccessMessage(true);
+        
+        // Clear the success flag after a delay
+        setTimeout(() => {
+          localStorage.removeItem("polygon_submission_success");
+          setShowSuccessMessage(false);
+        }, 5000);
+      }
+    };
+    
+    // Check for existing success flag on mount
+    if (localStorage.getItem("polygon_submission_success") === "true") {
+      console.log("Polygon submission success flag found on mount");
+      setShowSuccessMessage(true);
+      
+      // Clear the success flag after a delay
+      setTimeout(() => {
+        localStorage.removeItem("polygon_submission_success");
+        setShowSuccessMessage(false);
+      }, 5000);
+    }
+    
+    // Add event listener for storage changes
+    window.addEventListener("storage", handleStorageChange);
+    
+    // Also listen for the custom storage event
+    window.addEventListener("storageUpdated", () => {
+      if (localStorage.getItem("polygon_submission_success") === "true") {
+        handleStorageChange({ 
+          key: "polygon_submission_success", 
+          newValue: "true" 
+        });
+      }
+    });
+    
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("storageUpdated", () => {});
+    };
+  }, []);
+  
   return (
     // DrawingProvider component
     // This component provides the drawing context to its child components

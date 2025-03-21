@@ -37,14 +37,17 @@ export default function UserDashboard() {
   const [success, setSuccess] = useState(null);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [submissions, setSubmissions] = useState([]);
-  const [showDrawingInstructions, setShowDrawingInstructions] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: "", message: "" });
   const [drawnPolygons, setDrawnPolygons] = useState([]);
+  const [showPolygonStatus, setShowPolygonStatus] = useState(false);
   const [polygonStatus, setPolygonStatus] = useState({
     isComplete: false,
     polygonCount: 0,
     hasGeoFile: false,
+    polygons: 0,
+    lines: 0,
+    points: 0
   });
   const [polygonGeometry, setPolygonGeometry] = useState("");
   const [shapeArea, setShapeArea] = useState("");
@@ -70,39 +73,42 @@ export default function UserDashboard() {
         console.log(
           `Found ${drawnPolygons.length} drawn polygons in localStorage`
         );
+        setDrawnPolygons(drawnPolygons);
       } catch (e) {
-        console.error("Error parsing drawn polygons:", e);
+        console.error("Error parsing drawn polygons from localStorage:", e);
+        setDrawnPolygons([]);
       }
+    } else {
+      setDrawnPolygons([]);
     }
 
-    // Get coordinates from localStorage
-    const coordinatesStr = localStorage.getItem("coordinates");
-    let hasCoordinates = false;
+    // Check for coordinates in the old format
+    const hasCoordinates = localStorage.getItem("coordinates") !== null;
+    console.log("hasCoordinates:", hasCoordinates);
 
-    if (coordinatesStr) {
-      try {
-        const coordinates = JSON.parse(coordinatesStr);
-        hasCoordinates = Array.isArray(coordinates) && coordinates.length > 0;
-        console.log("Coordinates found:", hasCoordinates);
-      } catch (e) {
-        console.error("Error parsing coordinates:", e);
-      }
-    }
-
-    // Check if we have the required data
+    // Check for latitude and longitude
     const hasLatitude = localStorage.getItem("latitude") !== null;
     const hasLongitude = localStorage.getItem("longitude") !== null;
-    const hasArea = localStorage.getItem("shape_area") !== null;
-    const hasLength = localStorage.getItem("shape_length") !== null;
+    console.log("hasLatitude:", hasLatitude, "hasLongitude:", hasLongitude);
 
-    // Check if a geo file has been uploaded
+    // Check for geo file upload
     const geoFileUploaded =
       localStorage.getItem("geo_file_uploaded") === "true";
+    console.log("geoFileUploaded:", geoFileUploaded);
+
+    // Check for total shapes count from submission
+    const totalShapes = parseInt(localStorage.getItem("total_shapes") || "0", 10);
+    const polygonCount = parseInt(localStorage.getItem("polygon_count") || "0", 10);
+    const lineCount = parseInt(localStorage.getItem("line_count") || "0", 10);
+    const pointCount = parseInt(localStorage.getItem("point_count") || "0", 10);
+    
+    console.log(`Shape counts from localStorage: total=${totalShapes}, polygons=${polygonCount}, lines=${lineCount}, points=${pointCount}`);
 
     // Determine if polygon is complete based on all checks
     const polygonComplete =
       (polygonReady && hasCoordinates && hasLatitude && hasLongitude) ||
       drawnPolygons.length > 0 ||
+      totalShapes > 0 ||
       geoFileUploaded;
 
     console.log("Polygon status:", {
@@ -110,20 +116,26 @@ export default function UserDashboard() {
       hasCoordinates,
       hasLatitude,
       hasLongitude,
-      hasArea,
-      hasLength,
-      drawnPolygonsCount: drawnPolygons.length,
       geoFileUploaded,
+      drawnPolygonsCount: drawnPolygons.length,
+      totalShapes,
       polygonComplete,
     });
 
-    // Update state based on the checks
+    // Use the total shapes count if available, otherwise use drawn polygons count
+    const totalCount = totalShapes > 0 ? totalShapes : drawnPolygons.length || (polygonComplete ? 1 : 0);
+    
     setPolygonStatus({
       isComplete: polygonComplete,
-      polygonCount: drawnPolygons.length || (polygonComplete ? 1 : 0),
+      polygonCount: totalCount,
       hasGeoFile: geoFileUploaded,
+      polygons: polygonCount,
+      lines: lineCount,
+      points: pointCount
     });
 
+    setShowPolygonStatus(true);
+    setPolygonReady(polygonComplete);
     return polygonComplete;
   };
 
@@ -147,17 +159,23 @@ export default function UserDashboard() {
     if (drawnPolygonsStr) {
       try {
         const parsedPolygons = JSON.parse(drawnPolygonsStr);
-        if (Array.isArray(parsedPolygons) && parsedPolygons.length > 0) {
-          setDrawnPolygons(parsedPolygons);
-          console.log(
-            `Loaded ${parsedPolygons.length} drawn polygons from localStorage`
-          );
-        }
+        console.log(
+          `Loaded ${parsedPolygons.length} drawn polygons from localStorage`
+        );
+        setDrawnPolygons(parsedPolygons);
       } catch (e) {
-        console.error("Error parsing drawn polygons:", e);
+        console.error("Error parsing drawn polygons from localStorage:", e);
         setDrawnPolygons([]);
       }
     }
+
+    // Add storage event listener to update polygon status when localStorage changes
+    const handleStorageChange = () => {
+      console.log("Storage changed, updating polygon status");
+      checkPolygonStatus();
+    };
+
+    window.addEventListener('storage', handleStorageChange);
 
     // Set state variables
     setPolygonGeometry(polygonGeometry || "");
@@ -175,6 +193,13 @@ export default function UserDashboard() {
       console.log(`Geo file uploaded: ${fileName} (${fileType})`);
     }
 
+    // Clean up
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
+
+  useEffect(() => {
     // Fetch user data
     const fetchUserData = async () => {
       try {
@@ -399,21 +424,57 @@ export default function UserDashboard() {
     setLatitude("");
     setLongitude("");
     setDrawnPolygons([]);
-    setPolygonStatus({ isComplete: false, polygonCount: 0, hasGeoFile: false });
+    setPolygonStatus({ isComplete: false, polygonCount: 0, hasGeoFile: false, polygons: 0, lines: 0, points: 0 });
 
     // Clear polygon data from localStorage
     localStorage.removeItem("polygon_ready");
     localStorage.removeItem("polygon_geometry");
-    localStorage.removeItem("coordinates");
     localStorage.removeItem("shape_area");
     localStorage.removeItem("shape_length");
     localStorage.removeItem("latitude");
     localStorage.removeItem("longitude");
-    localStorage.removeItem("drawn_polygons");
     localStorage.removeItem("formatted_area");
     localStorage.removeItem("formatted_length");
+    localStorage.removeItem("coordinates");
+    localStorage.removeItem("drawn_polygons");
+    localStorage.removeItem("total_shapes");
+    localStorage.removeItem("polygon_count");
+    localStorage.removeItem("line_count");
+    localStorage.removeItem("point_count");
+    localStorage.removeItem("geo_file_uploaded");
+    localStorage.removeItem("polygons_submitted");  // Clear the submitted flag
+    // Don't remove request_form_id when resetting polygon data
+    // We want to keep it for subsequent polygon submissions
 
-    console.log("Reset form and cleared polygon data");
+    console.log("Cleared polygon data from localStorage");
+    console.log("Keeping request_form_id in localStorage:", localStorage.getItem("request_form_id"));
+
+    console.log("Cleared all polygon data from localStorage");
+
+    // Reset state variables
+    setPolygonReady(false);
+    setPolygonStatus({
+      isComplete: false,
+      polygonCount: 0,
+      hasGeoFile: false,
+      polygons: 0,
+      lines: 0,
+      points: 0
+    });
+    setPolygonGeometry("");
+    setShapeArea("");
+    setShapeLength("");
+    setLatitude("");
+    setLongitude("");
+    setDrawnPolygons([]);
+
+    console.log("Reset all polygon-related state variables");
+
+    // Force a re-check of polygon status
+    checkPolygonStatus();
+    
+    // Trigger a storage event to notify other components
+    window.dispatchEvent(new Event('storage'));
   };
 
   const handleSubmit = async (e) => {
@@ -518,187 +579,62 @@ export default function UserDashboard() {
       // Get the request form ID
       const requestFormId = response.data.id;
       console.log("Request form ID:", requestFormId);
+      
+      // Save the request form ID to localStorage for polygon submission
+      localStorage.setItem("request_form_id", requestFormId);
+      console.log("Saved request form ID to localStorage:", requestFormId);
 
-      // Check if we have polygon data to submit
-      const polygonReadyStr = localStorage.getItem("polygon_ready");
-      const polygonReady = polygonReadyStr === "true";
-
-      console.log("=== POLYGON SUBMISSION PROCESS STARTED ===");
-      console.log("Polygon ready:", polygonReady);
-      console.log("Checking drawn_polygons in localStorage...");
-
-      const drawnPolygonsStr = localStorage.getItem("drawn_polygons");
-      console.log(
-        "drawn_polygons string:",
-        drawnPolygonsStr
-          ? `Found (${drawnPolygonsStr.length} chars)`
-          : "Not found"
-      );
-
-      let polygonSubmissionSuccess = false;
-
-      if (polygonReady && drawnPolygonsStr) {
+      // Submit polygons if they exist
+      if (polygonStatus.isComplete) {
         try {
-          const drawnPolygons = JSON.parse(drawnPolygonsStr);
-          console.log(
-            `Found ${drawnPolygons.length} polygons to submit:`,
-            drawnPolygons
-          );
-
+          console.log("Submitting polygons...");
+          
+          // Get drawn polygons from localStorage
+          const drawnPolygons = JSON.parse(localStorage.getItem("drawn_polygons") || "[]");
+          console.log("Found drawn polygons:", drawnPolygons);
+          
           // Submit each polygon
-          for (let i = 0; i < drawnPolygons.length; i++) {
-            const polygon = drawnPolygons[i];
-            console.log(`Submitting polygon ${i + 1}:`, polygon);
-
-            try {
-              // Ensure we have numeric values for the backend
-              const polygonData = {
-                geometry: polygon.geometry,
-                shape_area:
-                  typeof polygon.shape_area === "string"
-                    ? parseFloat(polygon.shape_area)
-                    : polygon.shape_area,
-                shape_length:
-                  typeof polygon.shape_length === "string"
-                    ? parseFloat(polygon.shape_length)
-                    : polygon.shape_length,
-                latitude:
-                  typeof polygon.latitude === "string"
-                    ? parseFloat(polygon.latitude)
-                    : polygon.latitude,
-                longitude:
-                  typeof polygon.longitude === "string"
-                    ? parseFloat(polygon.longitude)
-                    : polygon.longitude,
-              };
-
-              console.log(
-                `Processed polygon data for submission:`,
-                polygonData
-              );
-              console.log(
-                `Submitting to endpoint: /api/request-forms/${requestFormId}/polygons/`
-              );
-
-              const polygonResponse = await api.post(
-                `/api/request-forms/${requestFormId}/polygons/`,
-                polygonData,
-                {
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Token ${localStorage.getItem(
-                      ACCESS_TOKEN
-                    )}`,
-                  },
-                }
-              );
-
-              console.log(
-                `Polygon ${i + 1} submitted successfully:`,
-                polygonResponse.data
-              );
-              polygonSubmissionSuccess = true;
-            } catch (polygonError) {
-              console.error(`Error submitting polygon ${i + 1}:`, polygonError);
-              console.error(
-                `Error details:`,
-                polygonError.response
-                  ? polygonError.response.data
-                  : "No response data"
-              );
-              setError(
-                `Error submitting polygon ${i + 1}: ${polygonError.message}`
-              );
+          for (let item of drawnPolygons) {
+            console.log("Processing shape:", item);
+            
+            // Convert coordinates to WKT format based on geometry type
+            let geometryWKT;
+            if (item.geometry_type === "Polygon") {
+              geometryWKT = `POLYGON((${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")}))`;
+            } else if (item.geometry_type === "LineString") {
+              geometryWKT = `LINESTRING(${item.coordinates.map(coord => `${coord[0]} ${coord[1]}`).join(", ")})`;
+            } else if (item.geometry_type === "Point") {
+              geometryWKT = `POINT(${item.coordinates[0][0]} ${item.coordinates[0][1]})`;
             }
-          }
-
-          if (polygonSubmissionSuccess) {
-            console.log("At least one polygon submitted successfully");
-          } else {
-            console.error("Failed to submit any polygons");
-          }
-        } catch (parseError) {
-          console.error("Error parsing drawn polygons:", parseError);
-          setError(`Error parsing drawn polygons: ${parseError.message}`);
-        }
-      } else {
-        if (!polygonReady) {
-          console.log("No polygon data to submit - polygon_ready is not true");
-        }
-        if (!drawnPolygonsStr) {
-          console.log(
-            "No polygon data to submit - drawn_polygons not found in localStorage"
-          );
-        }
-      }
-
-      // Clear localStorage only if polygon submission was successful or no polygon was ready
-      if (polygonSubmissionSuccess || !polygonReady) {
-        console.log("Clearing localStorage polygon data");
-        localStorage.removeItem("polygon_ready");
-        localStorage.removeItem("polygon_geometry");
-        localStorage.removeItem("coordinates");
-        localStorage.removeItem("shape_area");
-        localStorage.removeItem("shape_length");
-        localStorage.removeItem("latitude");
-        localStorage.removeItem("longitude");
-        localStorage.removeItem("drawn_polygons");
-        localStorage.removeItem("formatted_area");
-        localStorage.removeItem("formatted_length");
-      } else {
-        console.log("Keeping polygon data in localStorage for retry");
-      }
-
-      // Show success message
-      setStatusMessage({
-        type: "success",
-        message: "Form submitted successfully!",
-      });
-      setShowStatusModal(true);
-
-      // Test polygon submission directly
-      try {
-        console.log("=== TESTING DIRECT POLYGON SUBMISSION ===");
-        const drawnPolygonsStr = localStorage.getItem("drawn_polygons");
-        if (drawnPolygonsStr) {
-          const drawnPolygons = JSON.parse(drawnPolygonsStr);
-          console.log(
-            `Found ${drawnPolygons.length} polygons to submit directly:`,
-            drawnPolygons
-          );
-
-          // Submit the first polygon directly
-          if (drawnPolygons.length > 0) {
-            const polygon = drawnPolygons[0];
-            console.log(`Submitting polygon directly:`, polygon);
-
-            // Ensure we have numeric values for the backend
+            
             const polygonData = {
-              geometry: polygon.geometry,
-              shape_area:
-                typeof polygon.shape_area === "string"
-                  ? parseFloat(polygon.shape_area)
-                  : polygon.shape_area,
-              shape_length:
-                typeof polygon.shape_length === "string"
-                  ? parseFloat(polygon.shape_length)
-                  : polygon.shape_length,
-              latitude:
-                typeof polygon.latitude === "string"
-                  ? parseFloat(polygon.latitude)
-                  : polygon.latitude,
-              longitude:
-                typeof polygon.longitude === "string"
-                  ? parseFloat(polygon.longitude)
-                  : polygon.longitude,
+              geometry: geometryWKT,
+              geometry_type: item.geometry_type,
+              request_form_id: requestFormId
             };
-
-            console.log(
-              `Processed polygon data for direct submission:`,
-              polygonData
-            );
-
-            const directPolygonResponse = await api.post(
+            
+            // Add shape-specific properties
+            if (item.geometry_type === "Polygon") {
+              polygonData.shape_area = item.properties.area || 0;
+              polygonData.shape_length = item.properties.length || 0;
+              if (item.properties.centroid) {
+                polygonData.latitude = item.properties.centroid[1];
+                polygonData.longitude = item.properties.centroid[0];
+              }
+            } else if (item.geometry_type === "LineString") {
+              polygonData.shape_length = item.properties.length || 0;
+              if (item.coordinates && item.coordinates.length > 0) {
+                polygonData.latitude = item.coordinates[0][1];
+                polygonData.longitude = item.coordinates[0][0];
+              }
+            } else if (item.geometry_type === "Point") {
+              polygonData.latitude = item.coordinates[0][1];
+              polygonData.longitude = item.coordinates[0][0];
+            }
+            
+            console.log("Submitting polygon data:", polygonData);
+            
+            const response = await api.post(
               `/api/request-forms/${requestFormId}/polygons/`,
               polygonData,
               {
@@ -708,18 +644,30 @@ export default function UserDashboard() {
                 },
               }
             );
-
-            console.log(
-              `Direct polygon submission response:`,
-              directPolygonResponse.data
-            );
+            
+            console.log("Polygon submission successful:", response.data);
           }
-        } else {
-          console.log("No drawn polygons found for direct submission");
+          
+          // Clear polygon data after successful submission
+          localStorage.removeItem("drawn_polygons");
+          localStorage.removeItem("polygon_count");
+          localStorage.removeItem("line_count");
+          localStorage.removeItem("point_count");
+          
+          console.log("All polygons submitted successfully");
+          
+        } catch (error) {
+          console.error("Error submitting polygons:", error);
+          setError(`Error submitting polygons: ${error.message}`);
         }
-      } catch (directError) {
-        console.error("Error in direct polygon submission:", directError);
       }
+
+      // Show success message
+      setStatusMessage({
+        type: "success",
+        message: "Form submitted successfully!",
+      });
+      setShowStatusModal(true);
 
       // Reset form
       resetForm();
@@ -760,15 +708,24 @@ export default function UserDashboard() {
       localStorage.removeItem("formatted_length");
       localStorage.removeItem("coordinates");
       localStorage.removeItem("drawn_polygons");
+      localStorage.removeItem("total_shapes");
+      localStorage.removeItem("polygon_count");
+      localStorage.removeItem("line_count");
+      localStorage.removeItem("point_count");
+      localStorage.removeItem("geo_file_uploaded");
+      localStorage.removeItem("request_form_id");
 
       console.log("Cleared all polygon data from localStorage");
 
       // Reset state variables
-      setPolygonReady("false");
+      setPolygonReady(false);
       setPolygonStatus({
         isComplete: false,
         polygonCount: 0,
         hasGeoFile: false,
+        polygons: 0,
+        lines: 0,
+        points: 0
       });
       setPolygonGeometry("");
       setShapeArea("");
@@ -781,6 +738,9 @@ export default function UserDashboard() {
 
       // Force a re-check of polygon status
       checkPolygonStatus();
+      
+      // Trigger a storage event to notify other components
+      window.dispatchEvent(new Event('storage'));
     } catch (error) {
       console.error("Error resetting polygon:", error);
     }
@@ -790,57 +750,13 @@ export default function UserDashboard() {
     return (
       <div className="flex items-center mt-2 md:mt-0 md:ml-4">
         <div className="flex items-center">
-          <div
-            className={`w-5 h-5 mr-2 rounded-full flex items-center justify-center ${
-              polygonStatus.isComplete ? "bg-green-500" : "bg-red-500"
-            }`}
-          ></div>
-          <span className="font-medium text-sm md:text-base">
-            {polygonStatus.polygonCount} polygon(s) ready for submission
+          <div className={`w-4 h-4 rounded-full mr-2 ${polygonStatus.isComplete ? "bg-green-500" : "bg-red-500"}`}></div>
+          <span className="text-sm">
+            {polygonStatus.isComplete 
+              ? `${polygonStatus.polygonCount} shape${polygonStatus.polygonCount !== 1 ? 's' : ''} ready for submission` 
+              : "No shapes drawn yet"}
           </span>
         </div>
-      </div>
-    );
-  };
-
-  const PolygonDetails = () => {
-    if (!polygonStatus.isComplete || drawnPolygons.length === 0) {
-      return null;
-    }
-
-    return (
-      <div className="mt-4 p-4 bg-gray-100 rounded-md">
-        <h3 className="text-lg font-semibold mb-2">Polygon Details</h3>
-
-        {drawnPolygons.map((polygon, index) => (
-          <div key={index} className="mb-4 p-3 bg-white rounded shadow">
-            <h4 className="font-medium">Polygon {index + 1}</h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
-              <div>
-                <p className="text-sm text-gray-600">Area:</p>
-                <p className="font-medium">
-                  {polygon.formatted_area ||
-                    `${polygon.shape_area.toFixed(2)} sq. meters`}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Perimeter:</p>
-                <p className="font-medium">
-                  {polygon.formatted_length ||
-                    `${polygon.shape_length.toFixed(2)} meters`}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Latitude:</p>
-                <p className="font-medium">{polygon.latitude.toFixed(6)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Longitude:</p>
-                <p className="font-medium">{polygon.longitude.toFixed(6)}</p>
-              </div>
-            </div>
-          </div>
-        ))}
       </div>
     );
   };
@@ -1184,10 +1100,12 @@ export default function UserDashboard() {
                 >
                   Go to Map Page
                 </button>
-                <PolygonSubmissionStatus />
+                {showPolygonStatus && (
+                  <PolygonSubmissionStatus />
+                )}
               </div>
             </div>
-            <PolygonDetails />
+
             <div className="flex justify-end mt-6 space-x-4">
               <button
                 type="button"

@@ -130,9 +130,18 @@ const ShapefileDetailPopup = ({
         response.data.features.length > 0
       ) {
         console.log(`Found ${response.data.features.length} polygon features`);
+        
+        // Log each feature's geometry type for debugging
+        response.data.features.forEach((feature, index) => {
+          console.log(`Feature ${index + 1} geometry type: ${feature.geometry.type}`);
+        });
+        
         setPolygonData(response.data);
+      } else if (response.data && response.data.type === "FeatureCollection") {
+        console.log("Found FeatureCollection but no features");
+        setPolygonData(null);
       } else {
-        console.log("No polygon data found for this request form");
+        console.log("No polygon data found or invalid format:", response.data);
         setPolygonData(null);
       }
 
@@ -143,7 +152,11 @@ const ShapefileDetailPopup = ({
         "Error details:",
         error.response ? error.response.data : "No response data"
       );
-      setError("Failed to fetch polygon data. Please try again later.");
+      console.error(
+        "Error status:",
+        error.response ? error.response.status : "No status"
+      );
+      setError(`Failed to fetch polygon data: ${error.message}`);
       setLoading(false);
     }
   };
@@ -181,105 +194,37 @@ const ShapefileDetailPopup = ({
     }
   };
 
-  // Initialize map when popup is open and container is ready
+  // Initialize map when component mounts
   useEffect(() => {
-    if (
-      !isOpen ||
-      !isMountedRef.current ||
-      !componentMounted ||
-      !mapContainerRef.current
-    ) {
-      return;
+    if (!isOpen || !componentMounted || !mapContainerRef.current) return;
+
+    // Initialize the map
+    if (!mapRef.current) {
+      console.log("Initializing map");
+      
+      mapRef.current = L.map(mapContainerRef.current, {
+        center: [12.8797, 121.7740], // Philippines center
+        zoom: 6,
+        zoomControl: false,
+        attributionControl: true,
+      });
+
+      // Add base layer
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(mapRef.current);
+
+      // Add zoom control
+      L.control.zoom({ position: "topright" }).addTo(mapRef.current);
+      
+      setMapReady(true);
     }
 
-    if (!polygonData) {
-      console.log("No polygon data available for map");
-      return;
+    // Render polygons if data is available
+    if (mapRef.current && polygonData) {
+      renderPolygonsOnMap();
     }
-
-    console.log("=== INITIALIZING MAP WITH POLYGON DATA ===");
-
-    // Create map instance
-    const map = L.map(mapContainerRef.current).setView([14.5995, 120.9842], 13);
-    mapRef.current = map;
-
-    // Add tile layer
-    L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-      attribution: "Google Maps",
-    }).addTo(map);
-
-    // Create layer for drawn items
-    const drawnItems = new L.FeatureGroup();
-    map.addLayer(drawnItems);
-
-    // Add GeoJSON data to map if available
-    if (
-      polygonData &&
-      polygonData.features &&
-      polygonData.features.length > 0
-    ) {
-      console.log("Adding GeoJSON data to map");
-
-      try {
-        const geoJsonLayer = L.geoJSON(polygonData, {
-          style: {
-            color: "#E52020",
-            weight: 3,
-            opacity: 0.7,
-            fillOpacity: 0.3,
-          },
-          onEachFeature: (feature, layer) => {
-            // Find the index of this feature in the features array
-            const featureIndex = polygonData.features.findIndex(
-              (f) =>
-                JSON.stringify(f.geometry) === JSON.stringify(feature.geometry)
-            );
-
-            // Add tooltip with polygon number
-            if (featureIndex !== -1) {
-              layer.bindTooltip(`Polygon ${featureIndex + 1}`, {
-                permanent: false,
-                direction: "center",
-                className: "polygon-tooltip",
-              });
-            }
-
-            // Add click event to highlight the polygon
-            layer.on({
-              mouseover: (e) => {
-                const layer = e.target;
-                layer.setStyle({
-                  weight: 5,
-                  color: "#4F709C",
-                  fillOpacity: 0.5,
-                });
-                layer.bringToFront();
-              },
-              mouseout: (e) => {
-                geoJsonLayer.resetStyle(e.target);
-              },
-              click: (e) => {
-                map.fitBounds(e.target.getBounds());
-              },
-            });
-          },
-        }).addTo(map);
-
-        // Fit map to bounds of the GeoJSON layer
-        map.fitBounds(geoJsonLayer.getBounds());
-        console.log("Map fitted to GeoJSON bounds");
-      } catch (error) {
-        console.error("Error adding GeoJSON to map:", error);
-      }
-    } else {
-      console.log("No features found in polygon data for map");
-
-      // If no polygon data, center map on default location
-      map.setView([14.5995, 120.9842], 13);
-    }
-
-    // Set map as ready
-    setMapReady(true);
 
     // Cleanup function
     return () => {
@@ -287,11 +232,147 @@ const ShapefileDetailPopup = ({
         console.log("Cleaning up map");
         mapRef.current.remove();
         mapRef.current = null;
+        setMapReady(false);
       }
     };
   }, [isOpen, componentMounted, polygonData]);
 
-  // Function to handle closing the popup
+  // Separate effect to handle rendering polygons when data changes
+  useEffect(() => {
+    if (mapRef.current && mapReady && polygonData) {
+      console.log("Rendering polygons after data change");
+      renderPolygonsOnMap();
+    }
+  }, [polygonData, mapReady]);
+
+  const renderPolygonsOnMap = () => {
+    if (!mapRef.current || !polygonData) return;
+
+    console.log("Rendering polygons on map:", polygonData);
+
+    // Clear existing layers
+    if (polygonLayerRef.current) {
+      mapRef.current.removeLayer(polygonLayerRef.current);
+    }
+
+    // Initialize counters for each geometry type
+    let polygonCount = 0;
+    let lineCount = 0;
+    let pointCount = 0;
+
+    try {
+      // Create a new GeoJSON layer
+      polygonLayerRef.current = L.geoJSON(polygonData, {
+        style: (feature) => {
+          if (feature.geometry.type === "Polygon") {
+            polygonCount++;
+            return { color: "#E52020", weight: 3, opacity: 0.8 };
+          } else if (feature.geometry.type === "LineString") {
+            lineCount++;
+            return { color: "#4F709C", weight: 3, opacity: 0.8 };
+          }
+        },
+        pointToLayer: (feature, latlng) => {
+          pointCount++;
+          return L.marker(latlng, {
+            icon: L.divIcon({
+              className: 'custom-div-icon',
+              html: `<div style="background-color: #213555; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white;"></div>`,
+              iconSize: [12, 12],
+              iconAnchor: [6, 6]
+            })
+          });
+        },
+        onEachFeature: (feature, layer) => {
+          // Find the index of this feature in the features array
+          const featureIndex = polygonData.features.findIndex(
+            (f) => JSON.stringify(f.geometry) === JSON.stringify(feature.geometry)
+          );
+
+          // Determine the geometry type for the tooltip
+          let geometryType = "Shape";
+          if (feature.geometry.type === "Point") {
+            geometryType = "Marker";
+          } else if (feature.geometry.type === "LineString") {
+            geometryType = "Line";
+          } else if (feature.geometry.type === "Polygon") {
+            geometryType = "Polygon";
+          }
+
+          // Add tooltip with shape type and number
+          if (featureIndex !== -1) {
+            layer.bindTooltip(`${geometryType} ${featureIndex + 1}`, {
+              permanent: false,
+              direction: "center",
+              className: "polygon-tooltip",
+            });
+          }
+
+          // Add click event to highlight the shape
+          layer.on({
+            mouseover: (e) => {
+              const layer = e.target;
+              if (feature.geometry.type === "Point") {
+                // For markers, we can't style them the same way as polygons
+                // Just show the tooltip
+                layer.openTooltip();
+              } else {
+                // For lines and polygons, change the style
+                layer.setStyle({
+                  weight: 5,
+                  color: "#4F709C",
+                  fillOpacity: 0.5,
+                });
+              }
+              if (feature.geometry.type !== "Point") {
+                layer.bringToFront();
+              }
+            },
+            mouseout: (e) => {
+              if (feature.geometry.type === "Point") {
+                // Close tooltip for markers
+                e.target.closeTooltip();
+              } else {
+                // Reset line/polygon style
+                polygonLayerRef.current.resetStyle(e.target);
+              }
+            },
+            click: (e) => {
+              if (feature.geometry.type === "Point") {
+                // For points, just pan to the location
+                mapRef.current.setView(e.latlng, 15);
+              } else {
+                // For lines and polygons, fit to bounds
+                mapRef.current.fitBounds(e.target.getBounds());
+              }
+            },
+          });
+        },
+      }).addTo(mapRef.current);
+
+      // Update the geometry counts display
+      const geometryCountsElement = document.getElementById('geometry-counts');
+      if (geometryCountsElement) {
+        geometryCountsElement.innerHTML = `
+          <div class="text-sm font-semibold">Geometry Count</div>
+          <div class="text-xs">Polygons: ${polygonCount}</div>
+          <div class="text-xs">Lines: ${lineCount}</div>
+          <div class="text-xs">Points: ${pointCount}</div>
+          <div class="text-xs font-semibold mt-1">Total: ${polygonCount + lineCount + pointCount}</div>
+        `;
+      }
+
+      // Fit the map to the bounds of the GeoJSON layer
+      if (polygonLayerRef.current.getBounds().isValid()) {
+        mapRef.current.fitBounds(polygonLayerRef.current.getBounds(), {
+          padding: [20, 20],
+        });
+      }
+    } catch (error) {
+      console.error("Error rendering polygons on map:", error);
+    }
+  };
+
   const handleAction = (action) => {
     switch (action) {
       case "approve":
@@ -703,11 +784,31 @@ const ShapefileDetailPopup = ({
                     ref={mapContainerRef}
                     style={{ minHeight: "500px", minWidth: "100%" }}
                   >
-                    {!mapReady && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-70">
-                        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555]"></div>
-                      </div>
-                    )}
+                    <div className="h-full">
+                      {loading ? (
+                        <div className="flex h-full items-center justify-center">
+                          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500"></div>
+                        </div>
+                      ) : error ? (
+                        <div className="flex h-full items-center justify-center">
+                          <div className="text-red-500">{error}</div>
+                        </div>
+                      ) : (
+                        <div className="h-full relative">
+                          <div
+                            id="geometry-counts"
+                            className="absolute bottom-4 left-4 bg-white p-2 rounded-md shadow-md z-[1000]"
+                          >
+                            {/* Geometry counts will be populated by renderPolygonsOnMap */}
+                          </div>
+                          {!mapReady && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-70">
+                              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555]"></div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

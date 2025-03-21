@@ -1417,6 +1417,10 @@ const DrawingTools = () => {
       const perimeter = calculatePerimeter(layer);
       layer.feature.properties.Perimeter = perimeter;
 
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Polygon");
+      localStorage.setItem("polygonCompleted", "true");
+
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
@@ -1440,6 +1444,10 @@ const DrawingTools = () => {
       // Calculate length
       const length = calculatePolylineLength(layer);
       layer.feature.properties.length = length;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "LineString");
+      localStorage.setItem("polygonCompleted", "true");
     }
 
     // Add coordinates for markers and circles
@@ -1452,6 +1460,10 @@ const DrawingTools = () => {
       // Store the actual coordinates for GeoJSON conversion
       layer.feature.properties.lat = latlng.lat;
       layer.feature.properties.long = latlng.lng;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Point");
+      localStorage.setItem("polygonCompleted", "true");
 
       // Ensure marker is properly added to the map
       if (!map.hasLayer(layer)) {
@@ -1522,6 +1534,10 @@ const DrawingTools = () => {
       // Store the radius explicitly to ensure it's preserved
       layer.feature.properties._isCircle = true;
       layer.feature.properties._radius = radius;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Circle");
+      localStorage.setItem("polygonCompleted", "true");
 
       // Store data for saving to backend
       const data = {
@@ -2159,9 +2175,28 @@ const DrawingTools = () => {
               setSavedDrawings([]);
               // Reset drawn items data
               setDrawnItemsData([]);
+              
+              // Clear localStorage items related to polygon submission
+              localStorage.removeItem("coordinates");
+              localStorage.removeItem("latitude");
+              localStorage.removeItem("longitude");
+              localStorage.removeItem("shape_area");
+              localStorage.removeItem("shape_length");
+              localStorage.removeItem("geometry_type");
+              localStorage.removeItem("polygonCompleted");
+              localStorage.removeItem("geo_file_uploaded");
+              localStorage.removeItem("uploaded_file_type");
+              localStorage.removeItem("drawn_polygons");
+              localStorage.removeItem("popup_polygon_completed");
+              
               // Dispatch an event to notify other components (like LayersControl)
               const event = new CustomEvent("drawingsClearedEvent");
               document.dispatchEvent(event);
+              
+              // Dispatch an event to notify PolygonSubmitButton component
+              const polygonClearedEvent = new CustomEvent("polygonClearedEvent");
+              document.dispatchEvent(polygonClearedEvent);
+              
               // Force a re-render of the map to ensure all layers are removed
               if (map) {
                 // Remove and re-add the feature group to force a refresh

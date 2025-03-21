@@ -74,4 +74,7 @@ urlpatterns = [
 
     # Create a polygon for a request form
     path('request-forms/<int:request_form_id>/polygons/', CreatePolygonView.as_view(), name='create-polygon-for-request-form'),
+    path('request-forms/polygons/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon-no-id'),
+    # Direct endpoint for polygon creation (request_form_id in request body)
+    path('polygons/create/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon'),
 ]
