@@ -588,7 +588,7 @@ const ShapefileDetailPopup = ({
         className="fixed inset-0 bg-black opacity-50"
         onClick={handleClose}
       ></div>
-      <div className="relative bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-white rounded-lg shadow-lg max-w-6xl w-full max-h-[90vh] overflow-y-auto">
         <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-10">
           <h2 className="text-xl font-semibold">Details</h2>
           <button
@@ -619,15 +619,15 @@ const ShapefileDetailPopup = ({
               <span className="block sm:inline">{error}</span>
             </div>
           ) : (
-            <div className="grid grid-cols-1 m-2 gap-6">
-              <div className="bg-gray-100 rounded-lg p-4 mb-4">
+            <div className="grid grid-cols-1 gap-4">
+              <div className="bg-gray-100 rounded-lg p-4">
                 <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                   <FaFileDownload className="mr-2" />
                   User Information
                 </h3>
                 <div className="grid grid-cols-1 gap-1">
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Name:</span>
+                    <span className="font-medium min-w-[180px]">Name:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.user_name
@@ -635,7 +635,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Email:</span>
+                    <span className="font-medium min-w-[180px]">Email:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.user_email
@@ -643,7 +643,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Phone Number:</span>
+                    <span className="font-medium min-w-[180px]">Phone Number:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.user_phone_number
@@ -651,7 +651,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Index Code:</span>
+                    <span className="font-medium min-w-[180px]">Index Code:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.index_code
@@ -659,7 +659,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Type:</span>
+                    <span className="font-medium min-w-[180px]">Type:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.transaction_type
@@ -667,7 +667,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Status:</span>
+                    <span className="font-medium min-w-[180px]">Status:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.status
@@ -675,7 +675,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">
+                    <span className="font-medium min-w-[180px]">
                       Date Submitted:
                     </span>
                     <span>
@@ -699,7 +699,7 @@ const ShapefileDetailPopup = ({
                 </h3>
                 <div className="grid grid-cols-1 gap-1">
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Province:</span>
+                    <span className="font-medium min-w-[180px]">Province:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.province
@@ -707,7 +707,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Municipality:</span>
+                    <span className="font-medium min-w-[180px]">Municipality:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.municipal
@@ -715,7 +715,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
-                    <span className="font-medium w-[180px]">Barangay:</span>
+                    <span className="font-medium min-w-[180px]">Barangay:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.barangay
@@ -723,7 +723,7 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center mb-1">
-                    <span className="font-medium w-[180px]">Sitio:</span>
+                    <span className="font-medium min-w-[180px]">Sitio:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
                         ? polygonData.features[0].properties.sitio
@@ -732,7 +732,7 @@ const ShapefileDetailPopup = ({
                   </div>
 
                   {/* Display shape details for each polygon */}
-                  <div className="mt-2 grid grid-cols-4 gap-3">
+                  <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                     {polygonData &&
                       polygonData.features &&
                       polygonData.features.map((feature, index) => (
@@ -745,7 +745,7 @@ const ShapefileDetailPopup = ({
                           </h4>
                           <div className="space-y-2">
                             <div className="flex items-center">
-                              <span className="font-medium w-[100px]">
+                              <span className="font-medium min-w-[100px]">
                                 Area:
                               </span>
                               <span>
@@ -757,7 +757,7 @@ const ShapefileDetailPopup = ({
                               </span>
                             </div>
                             <div className="flex items-center">
-                              <span className="font-medium w-[100px]">
+                              <span className="font-medium min-w-[100px]">
                                 Length:
                               </span>
                               <span>
@@ -769,7 +769,7 @@ const ShapefileDetailPopup = ({
                               </span>
                             </div>
                             <div className="flex items-center">
-                              <span className="font-medium w-[100px]">
+                              <span className="font-medium min-w-[100px]">
                                 Lat:
                               </span>
                               <span>
@@ -781,7 +781,7 @@ const ShapefileDetailPopup = ({
                               </span>
                             </div>
                             <div className="flex items-center">
-                              <span className="font-medium w-[100px]">
+                              <span className="font-medium min-w-[100px]">
                                 Long:
                               </span>
                               <span>
@@ -805,11 +805,11 @@ const ShapefileDetailPopup = ({
                     Map Preview
                   </h3>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <div
-                      className="flex-1 relative h-64 w-full rounded-lg border border-gray-300 shadow-inner"
+                      className="flex-1 relative h-64 w-[full] rounded-lg border border-gray-300 shadow-inner"
                       ref={mapContainerRef}
-                      style={{ minHeight: "500px", minWidth: "60%" }}
+                      style={{ minHeight: "500px", minWidth: "65%" }}
                     >
                       <div className="h-full">
                         {loading ? (
@@ -838,20 +838,13 @@ const ShapefileDetailPopup = ({
                       </div>
                     </div>
                     {/* Export Polygon Section */}
-                    <div className="w-full sm:w-1/3">
+                    <div className="w-full sm:w-1/4 mt-10">
                       <div className="bg-gray-100 rounded-lg p-4">
                         <div className="flex items-center justify-between mb-4">
-                          <h3 className="text-lg font-semibold text-[#213555]">
+                          <h3 className="flex items-center text-lg font-semibold text-[#213555]">
                             <FaFileDownload className="mr-2" />
                             Export Polygon Data
                           </h3>
-                          <button
-                            onClick={() => setActiveTab('map')}
-                            className="text-gray-500 hover:text-gray-700"
-                            title="Back to map"
-                          >
-                            <FaTimesCircle />
-                          </button>
                         </div>
 
                         {polygonData && polygonData.features && polygonData.features.length > 0 ? (
@@ -872,11 +865,13 @@ const ShapefileDetailPopup = ({
                                   <option value="gpx">GPX (.gpx)</option>
                                   <option value="geojson">GeoJSON (.geojson)</option>
                                 </select>
+                              </div>
 
+                              <div className="flex justify-center">
                                 <button
                                   onClick={() => handleExportPolygon(downloadFormat)}
                                   disabled={isDownloading}
-                                  className="flex-1 sm:flex-none bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center justify-center"
+                                  className="w-full sm:w-auto bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center justify-center"
                                 >
                                   {isDownloading ? (
                                     <>
@@ -947,7 +942,7 @@ const ShapefileDetailPopup = ({
                             </p>
                             <p className="text-sm text-gray-500">
                               Type: {file.file_type?.toUpperCase() || "Unknown"}{" "}
-                              | Uploaded:{" "}
+                              | Uploaded: {" "}
                               {file.uploaded_at
                                 ? new Date(
                                     file.uploaded_at
