@@ -94,6 +94,14 @@ export default function AdminLoginPage() {
     try {
       console.log("Attempting admin login with:", formData.username);
 
+      // First, clear any existing tokens
+      localStorage.removeItem('adminAccessToken');
+      localStorage.removeItem('adminRefreshToken');
+      localStorage.removeItem('isAdmin');
+      localStorage.removeItem('adminUsername');
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+
       const response = await api.post("/auth/jwt/create/", {
         username: formData.username,
         password: formData.password,
@@ -105,9 +113,9 @@ export default function AdminLoginPage() {
       if (response.status === 200) {
         const { access, refresh } = response.data;
 
-        // Store tokens first
-        localStorage.setItem(ACCESS_TOKEN, access);
-        localStorage.setItem(REFRESH_TOKEN, refresh);
+        // Store tokens in admin-specific storage
+        localStorage.setItem('adminAccessToken', access);
+        localStorage.setItem('adminRefreshToken', refresh);
 
         // Then verify admin status with backend
         try {
@@ -125,6 +133,9 @@ export default function AdminLoginPage() {
           console.log("Is staff value:", userResponse.data.is_staff);
 
           if (!userResponse.data.is_staff) {
+            // Clear tokens if not admin
+            localStorage.removeItem('adminAccessToken');
+            localStorage.removeItem('adminRefreshToken');
             throw new Error("Not an admin user");
           }
 
@@ -134,8 +145,8 @@ export default function AdminLoginPage() {
 
           // Log stored data
           console.log("Stored auth data:", {
-            access: !!localStorage.getItem(ACCESS_TOKEN),
-            refresh: !!localStorage.getItem(REFRESH_TOKEN),
+            access: !!localStorage.getItem('adminAccessToken'),
+            refresh: !!localStorage.getItem('adminRefreshToken'),
             isAdmin: localStorage.getItem("isAdmin"),
             adminUsername: localStorage.getItem("adminUsername"),
           });
@@ -145,6 +156,11 @@ export default function AdminLoginPage() {
           return;
         } catch (userError) {
           console.error("Error verifying admin status:", userError);
+          // Clear any tokens that might have been set
+          localStorage.removeItem('adminAccessToken');
+          localStorage.removeItem('adminRefreshToken');
+          localStorage.removeItem("isAdmin");
+          localStorage.removeItem("adminUsername");
           throw new Error("Not an admin user");
         }
       }
@@ -168,8 +184,8 @@ export default function AdminLoginPage() {
       }
 
       // Clear any tokens that might have been set
-      localStorage.removeItem(ACCESS_TOKEN);
-      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem('adminAccessToken');
+      localStorage.removeItem('adminRefreshToken');
       localStorage.removeItem("isAdmin");
       localStorage.removeItem("adminUsername");
 

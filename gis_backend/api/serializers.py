@@ -75,13 +75,16 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             user.phone_number = phone_number
             user.is_active = False
             
+            # Assign default role (3 is for regular users)
+            user.role_id = 3
+            
             # Save the changes
-            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'phone_number', 'is_active'])
+            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'role_id'])
             
             # Verify the data was saved
             user.refresh_from_db()
             logger.info(f"User created and verified - username: {user.username}")
-            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}'")
+            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}', role_id: {user.role_id}")
             
             return user
             
@@ -224,66 +227,44 @@ class StaffLoginSerializer(serializers.Serializer):
             raise
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        user = self.user
+        is_admin_login = self.context['request'].data.get('is_admin_login', False)
+
+        if not user.is_active:
+            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")
+
+        if user.is_deactivated:
+            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
+
+        # For admin login, verify staff status
+        if is_admin_login:
+            if not user.is_staff:
+                raise AuthenticationFailed("Access denied: Staff privileges required", code="not_staff")
+            data['is_admin'] = True
+        else:
+            # For regular user login, verify they're not trying to access admin resources
+            if user.is_staff:
+                raise AuthenticationFailed("Please use admin login for staff accounts", code="use_admin_login")
+            data['is_admin'] = False
+
+        # Add user info to response data
+        data['is_staff'] = user.is_staff
+        data['username'] = user.username
+        data['user_id'] = user.id
+        return data
+
     def get_token(self, user):
         token = super().get_token(user)
+        is_admin_login = self.context['request'].data.get('is_admin_login', False)
+        
         # Add custom claims
         token['is_staff'] = user.is_staff
+        token['is_admin_session'] = is_admin_login  # Add this to distinguish admin sessions
         token['username'] = user.username
         token['user_id'] = user.id
         return token
-
-    def validate(self, attrs):
-        try:
-            data = super().validate(attrs)
-            user = self.user
-
-            if not user.is_active:
-                raise AuthenticationFailed("Account Not Activated", code="account_not_activated")
-
-            if user.is_deactivated:
-                raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
-
-            # Check if this is an admin login attempt
-            is_admin_login = self.context['request'].data.get('is_admin_login', False)
-            if is_admin_login and not user.is_staff:
-                raise AuthenticationFailed("Access Denied: Staff Only", code="staff_only")
-            elif not is_admin_login and user.is_staff:
-                raise AuthenticationFailed("Please use the admin login page", code="use_admin_login")
-
-            # Add custom claims to access token
-            token = self.get_token(user)
-            
-            # Get the access token and add is_staff claim directly to it
-            from rest_framework_simplejwt.tokens import AccessToken
-            access_token = AccessToken().for_user(user)
-            access_token['is_staff'] = user.is_staff
-            access_token['username'] = user.username
-            access_token['user_id'] = user.id
-            
-            # Replace the access token with our modified one
-            data['access'] = str(access_token)
-            data['refresh'] = str(token)
-
-            # Add user data to response
-            data.update({
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "first_name": user.first_name,
-                "middle_name": user.middle_name,
-                "last_name": user.last_name,
-                "phone_number": user.phone_number,
-                "is_active": user.is_active,
-                "is_deactivated": user.is_deactivated,
-                "is_staff": user.is_staff
-            })
-
-            logger.info(f"Login successful for user {user.username} (staff: {user.is_staff})")
-            return data
-
-        except Exception as e:
-            logger.error(f"Error in token validation: {str(e)}")
-            raise
 
 class PolygonsSerializer(serializers.ModelSerializer):
     class Meta:

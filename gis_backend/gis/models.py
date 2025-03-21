@@ -17,6 +17,52 @@ from django.utils.timezone import now
 
 logger = logging.getLogger(__name__)
 
+
+
+class Role(models.Model):
+    
+    ADMIN = 'admin'
+    STAFF = 'staff'
+    USER = 'user'
+
+    ROLE_CHOICES = [
+        (ADMIN, 'Admin'),
+        (STAFF, 'Staff'),
+        (USER, 'User'),
+    ]
+    
+    name = models.CharField(max_length=50, unique=True, choices=ROLE_CHOICES)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+class Permission(models.Model):
+    
+    VIEW_REQUESTS = 'view_requests'
+    CREATE_REQUESTS = 'create_requests'
+    APPROVE_REQUESTS = 'approve_requests'
+    REVIEW_REQUESTS = 'review_requests'
+    MANAGE_USERS = 'manage_users'
+
+    PERMISSION_CHOICES = [
+    (VIEW_REQUESTS, 'View Requests'),
+    (CREATE_REQUESTS, 'Create Requests'),
+    (APPROVE_REQUESTS, 'Approve Requests'),
+    (REVIEW_REQUESTS, 'Review Requests'),
+    (MANAGE_USERS, 'Manage Users'),
+]
+    
+    name = models.CharField(max_length=50, unique=True)
+    codename = models.CharField(max_length=50, unique=True, choices=PERMISSION_CHOICES)
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+    
+    
 # Create your models here.
 class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
@@ -24,6 +70,7 @@ class User(AbstractUser):
     is_activated = models.BooleanField(default=False)
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=11, default="")
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
 
     def save(self, *args, **kwargs):
         # Log the incoming data
@@ -55,6 +102,14 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"
+    
+class RolePermission(models.Model):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE)
+    permission = models.ForeignKey(Permission, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('role', 'permission')
 
 class Staff(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -74,6 +129,8 @@ class Staff(models.Model):
     class Meta:
         verbose_name = 'Staff User'
         verbose_name_plural = 'Staff Users'
+        
+        
         
         
         
@@ -108,6 +165,8 @@ class RequestForm(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
                                   null=True, blank=True, related_name="approved_requests")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name="reviewed_requests")
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided

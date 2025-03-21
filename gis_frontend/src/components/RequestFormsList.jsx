@@ -43,14 +43,14 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const fetchRequestForms = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
+      const token = localStorage.getItem("adminAccessToken");
       if (!token) {
         throw new Error("Authentication token not found");
       }
 
       const response = await axios.get(`${API_URL}/admin/request-forms/`, {
         headers: {
-          Authorization: `JWT ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -66,13 +66,13 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
+      const token = localStorage.getItem("adminAccessToken");
       await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
         {
           headers: {
-            Authorization: `JWT ${token}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -102,7 +102,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         {},
         {
           headers: {
-            Authorization: `JWT ${token}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -140,7 +140,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         {},
         {
           headers: {
-            Authorization: `JWT ${token}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -398,25 +398,12 @@ const RequestFormsList = ({ filter = "Pending" }) => {
 
                       {form.status === "approved" && (
                         <span className="text-gray-400">
-                          Approved by: {form.approved_by || "Admin"}
+                          Done {form.approved_by || "N/A"}
                         </span>
                       )}
 
                       {form.status === "rejected" && (
                         <span className="text-gray-400">Rejected</span>
-                      )}
-
-                      {form.status === "approved" && form.pdf_file && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // Prevent row click event
-                            handleDownload(form.id);
-                          }}
-                          className="text-blue-600 hover:text-blue-900"
-                          title="Download PDF"
-                        >
-                          <FaDownload />
-                        </button>
                       )}
                     </div>
                   </td>

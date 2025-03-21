@@ -1,14 +1,16 @@
 // ProtectedRoute Component
-// Ensures that the user is authenticated before accessing certain routes.
+// Ensures that the user is authenticated and has the required permissions before accessing certain routes.
 import { Navigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import api from "../api";
 import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
 import { useState, useEffect } from "react";
+import { usePermissions } from "../context/PermissionContext";
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute({ children, requiredPermission }) {
   const [isAuthorized, setIsAuthorized] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
 
   // Function to refresh the access token using the refresh token
   const refreshToken = async () => {
@@ -35,6 +37,7 @@ function ProtectedRoute({ children }) {
       localStorage.removeItem(ACCESS_TOKEN);
       localStorage.removeItem(REFRESH_TOKEN);
       localStorage.removeItem('userData');
+      localStorage.removeItem('userPermissions');
       setIsAuthorized(false);
       setIsLoading(false);
       return false;
@@ -47,59 +50,69 @@ function ProtectedRoute({ children }) {
       const decoded = jwtDecode(token);
       const now = Date.now() / 1000;
       return decoded.exp > now;
-    } catch (error) {
-      console.error('Token validation failed:', error);
+    } catch {
       return false;
     }
   };
 
-  // Function to check authentication status
-  const checkAuth = async () => {
-    try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      
-      if (!token) {
-        setIsAuthorized(false);
-        setIsLoading(false);
-        return;
-      }
-
-      if (isTokenValid(token)) {
-        setIsAuthorized(true);
-        setIsLoading(false);
-        return;
-      }
-
-      // Token is expired, try to refresh
-      const refreshSuccessful = await refreshToken();
-      setIsAuthorized(refreshSuccessful);
-      setIsLoading(false);
-    } catch (error) {
-      console.error('Auth check failed:', error);
-      setIsAuthorized(false);
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const checkAuth = async () => {
+      let accessToken = localStorage.getItem(ACCESS_TOKEN);
+
+      // If no access token, try refresh token
+      if (!accessToken) {
+        const refreshed = await refreshToken();
+        if (!refreshed) {
+          setIsAuthorized(false);
+          setIsLoading(false);
+          return;
+        }
+        accessToken = localStorage.getItem(ACCESS_TOKEN);
+      }
+
+      // Check if access token is expired
+      if (!isTokenValid(accessToken)) {
+        const refreshed = await refreshToken();
+        if (!refreshed) {
+          setIsAuthorized(false);
+          setIsLoading(false);
+          return;
+        }
+        accessToken = localStorage.getItem(ACCESS_TOKEN);
+      }
+
+      // At this point we have a valid access token
+      setIsAuthorized(true);
+      setIsLoading(false);
+    };
+
     checkAuth();
   }, []);
 
-  // Show loading state
-  if (isLoading) {
+  // Show loading spinner while checking auth or permissions
+  if (isLoading || permissionsLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
       </div>
     );
   }
 
-  // Redirect to login if not authorized
+  // If not authorized, redirect to login
   if (!isAuthorized) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/" />;
   }
 
-  // Render protected content
+  // If permission is required but user doesn't have it
+  if (requiredPermission && !hasPermission(requiredPermission)) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen">
+        <div className="text-red-500 text-xl mb-4">Access Denied</div>
+        <div className="text-gray-600">You don't have permission to access this page.</div>
+      </div>
+    );
+  }
+
   return children;
 }
 

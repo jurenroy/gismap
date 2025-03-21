@@ -160,14 +160,27 @@ export default function LoginPage() {
       localStorage.setItem(REFRESH_TOKEN, res.data.refresh);
 
       try {
+        // Fetch user data
         const userResponse = await api.get("/auth/users/me/", {
           headers: {
             Authorization: `JWT ${res.data.access}`,
           },
         });
         localStorage.setItem("userData", JSON.stringify(userResponse.data));
+
+        // Fetch user permissions
+        const permissionsResponse = await api.get("/api/user/permissions/", {
+          headers: {
+            Authorization: `JWT ${res.data.access}`,
+          },
+        });
+        localStorage.setItem("userPermissions", JSON.stringify(permissionsResponse.data));
       } catch (userError) {
         console.error("Error fetching user data:", userError);
+        // Remove tokens if we can't get user data
+        localStorage.removeItem(ACCESS_TOKEN);
+        localStorage.removeItem(REFRESH_TOKEN);
+        throw userError;
       }
 
       navigate("/user/homepage");

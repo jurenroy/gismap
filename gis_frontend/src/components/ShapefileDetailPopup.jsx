@@ -245,9 +245,9 @@ const ShapefileDetailPopup = ({
       mapRef.current.on("wheelend", handleWheelEnd);
 
       // Add base layer
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
         attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          'Google Maps © Google',
       }).addTo(mapRef.current);
 
       // Add zoom control
@@ -304,18 +304,20 @@ const ShapefileDetailPopup = ({
             return { color: "#E52020", weight: 3, opacity: 0.8 };
           } else if (feature.geometry.type === "LineString") {
             lineCount++;
-            return { color: "#4F709C", weight: 3, opacity: 0.8 };
+            return { color: "#E52020", weight: 4, opacity: 0.8 };
           }
         },
         pointToLayer: (feature, latlng) => {
           pointCount++;
           return L.marker(latlng, {
-            icon: L.divIcon({
-              className: "custom-div-icon",
-              html: `<div style="background-color: #213555; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white;"></div>`,
-              iconSize: [12, 12],
-              iconAnchor: [6, 6],
-            }),
+            icon: L.icon({
+              iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+              shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+              iconSize: [25, 41],
+              iconAnchor: [12, 41],
+              popupAnchor: [1, -34],
+              shadowSize: [41, 41]
+            })
           });
         },
         onEachFeature: (feature, layer) => {

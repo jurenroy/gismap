@@ -1,9 +1,9 @@
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.contrib.auth import get_user_model
-from rest_framework import status, renderers
+from rest_framework import status, renderers, generics
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser, BasePermission
 from rest_framework.decorators import api_view, permission_classes, action
 from django.contrib.gis.geos import GEOSGeometry
 from django.contrib.gis.gdal import DataSource, OGRGeometry
@@ -47,8 +47,12 @@ from django.utils import timezone
 from rest_framework.permissions import IsAdminUser, BasePermission
 from rest_framework import status
 from djoser.views import UserViewSet
-
-logger = logging.getLogger(__name__)
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from gis.models import RequestForm, RequestFile
+from gis.decorators import has_permission
 
 User = get_user_model()
 
@@ -87,6 +91,7 @@ def home(request):
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+    permission_classes = [AllowAny]  # Ensure login is always accessible
 
     def post(self, request, *args, **kwargs):
         try:
@@ -99,22 +104,20 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 return Response({'detail': 'Invalid username or password'}, 
                               status=status.HTTP_401_UNAUTHORIZED)
 
-            if not user.is_active:
-                return Response({'detail': 'Account not activated'}, 
-                              status=status.HTTP_401_UNAUTHORIZED)
-
-            if hasattr(user, 'is_deactivated') and user.is_deactivated:
-                return Response({'detail': 'Account deactivated'}, 
-                              status=status.HTTP_401_UNAUTHORIZED)
-
-            # For admin login, check staff status
+            # If this is an admin login attempt but the user is not staff
             if is_admin_login and not user.is_staff:
-                return Response({'detail': 'Access denied. Staff privileges required.'}, 
+                return Response({'detail': 'User is not authorized for admin access'}, 
                               status=status.HTTP_403_FORBIDDEN)
-
+                
             response = super().post(request, *args, **kwargs)
+            
+            if response.status_code == 200:
+                # Add user role to response data
+                response.data['user_role'] = user.role.name if user.role else None
+                response.data['is_staff'] = user.is_staff
+                
             return response
-
+            
         except Exception as e:
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -148,8 +151,20 @@ class CustomUserViewSet(UserViewSet):
 # Custom permission class for staff user check
 class IsStaffUser(BasePermission):
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_staff)
+        return request.user and request.user.is_staff
 
+class IsStaff(BasePermission):
+    """
+    Custom permission to only allow staff members to access the view.
+    """
+    def has_permission(self, request, view):
+        try:
+            token = request.META.get('HTTP_AUTHORIZATION', '').split(' ')[1]
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+            return payload.get('is_staff', False)
+        except Exception as e:
+            logger.error(f"Token validation error: {str(e)}")
+            return False
 
 class AdminHomePageView(APIView):
     permission_classes = [IsStaffUser]  # Only allow staff users
@@ -404,7 +419,7 @@ class GeoUploadView(APIView):
             
             # Get the file name and extension
             file_name = geofile.name
-            file_extension = file_name.split('.')[-1].lower()
+            file_extension = file_name.split('.')[-1].lower() if '.' in file_name else ''
             
             # Create a temporary directory to store the uploaded file(s)
             with tempfile.TemporaryDirectory() as temp_dir:
@@ -559,88 +574,6 @@ class GeoUploadView(APIView):
                 'detail': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-
-class IsStaff(BasePermission):
-    """
-    Custom permission to only allow staff members to access the view.
-    """
-    def has_permission(self, request, view):
-        try:
-            token = request.META.get('HTTP_AUTHORIZATION', '').split(' ')[1]
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
-            return payload.get('is_staff', False)
-        except Exception as e:
-            logger.error(f"Token validation error: {str(e)}")
-            return False
-
-class StaffDashboardView(generics.RetrieveAPIView):
-    permission_classes = [AllowAny]
-    
-    def get(self, request):
-        try:
-            # Extract the token from the request
-            auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-            if not auth_header:
-                return Response(
-                    {'error': 'Authorization header is required'}, 
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-                
-            token = auth_header.split(' ')[1]
-            
-            try:
-                # Try to decode the token
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
-                
-                # Check if it's a staff token
-                staff_id = payload.get('staff_id')
-                if staff_id:
-                    try:
-                        # Get the staff user
-                        staff = Staff.objects.get(id=staff_id)
-                        
-                        # Return staff data
-                        return Response({
-                            'status': 'success',
-                            'message': 'Staff dashboard data retrieved successfully',
-                            'data': {
-                                'id': str(staff.id),
-                                'username': staff.username,
-                                'email': staff.email,
-                                'first_name': staff.first_name,
-                                'middle_name': staff.middle_name,
-                                'last_name': staff.last_name,
-                                'is_active': staff.is_active
-                            }
-                        })
-                    except Staff.DoesNotExist:
-                        return Response(
-                            {'error': 'Staff user not found'}, 
-                            status=status.HTTP_404_NOT_FOUND
-                        )
-                else:
-                    return Response(
-                        {'error': 'Not a staff token'}, 
-                        status=status.HTTP_403_FORBIDDEN
-                    )
-                    
-            except jwt.ExpiredSignatureError:
-                return Response(
-                    {'error': 'Token has expired'}, 
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-            except jwt.InvalidTokenError:
-                return Response(
-                    {'error': 'Invalid token'}, 
-                    status=status.HTTP_401_UNAUTHORIZED
-                )
-                
-        except Exception as e:
-            logger.error(f"Staff dashboard error: {str(e)}")
-            return Response(
-                {'error': str(e)}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
 
 class IsAdmin(BasePermission):
     def has_permission(self, request, view):
@@ -1128,6 +1061,7 @@ class CreatePolygonView(APIView):
     permission_classes = [IsAuthenticated]
     http_method_names = ['get', 'post']  # Explicitly allow POST method
     
+    @has_permission('view_requests')
     def get(self, request, request_form_id):
         """
         Retrieve polygons associated with a request form
@@ -1221,9 +1155,9 @@ class CreatePolygonView(APIView):
                             "transaction_type": request_form.transaction_type,
                             "status": request_form.status,
                             "created_at": request_form.created_at.strftime('%Y-%m-%d') if request_form.created_at else 'Unknown date',
-                            "user_name": f"{request_form.user.first_name} {request_form.user.last_name}" if request_form.user else "Unknown User",
-                            "user_email": request_form.user.email if request_form.user else "",
-                            "user_phone_number": request_form.user.phone_number if request_form.user else "",
+                            "user_name": f"{request.user.first_name} {request.user.last_name}" if request.user else "Unknown User",
+                            "user_email": request.user.email if request.user else "",
+                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
                             "province": request_form.province,
                             "municipal": request_form.municipal,
                             "barangay": request_form.barangay,
@@ -1254,9 +1188,9 @@ class CreatePolygonView(APIView):
                         "transaction_type": request_form.transaction_type,
                         "status": request_form.status,
                         "created_at": request_form.created_at.strftime('%Y-%m-%d') if request_form.created_at else 'Unknown date',
-                        "user_name": f"{request_form.user.first_name} {request_form.user.last_name}" if request_form.user else "Unknown User",
-                        "user_email": request_form.user.email if request_form.user else "",
-                        "user_phone_number": request_form.user.phone_number if request_form.user else "",
+                        "user_name": f"{request.user.first_name} {request.user.last_name}" if request.user else "Unknown User",
+                        "user_email": request.user.email if request.user else "",
+                        "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
                         "province": request_form.province,
                         "municipal": request_form.municipal,
                         "barangay": request_form.barangay,
@@ -1272,6 +1206,7 @@ class CreatePolygonView(APIView):
             print(f"Error in polygon retrieval: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
+    @has_permission('create_requests')
     def post(self, request, request_form_id=None):
         """
         Create a new polygon associated with a request form
@@ -1319,36 +1254,24 @@ class CreatePolygonView(APIView):
 class UserRequestFormsView(APIView):
     """API view to fetch the user's request forms."""
     permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]  # Add this line
     
+    @has_permission('view_requests')
     def get(self, request):
         try:
-            print(f"Fetching request forms for user: {request.user.username} (ID: {request.user.id})")
+            print(f"Debug: request.user = {request.user}")
+            print(f"Debug: request.auth = {request.auth}")
             
-            # Debug: Check all request forms in the system
-            all_forms = RequestForm.objects.all()
-            print(f"Total request forms in system: {all_forms.count()}")
+            if not request.user.is_authenticated:
+                return Response({
+                    'error': 'Authentication required'
+                }, status=401)
             
-            # Debug: Print details of each form
-            for form in all_forms:
-                print(f"Form ID: {form.id}, User: {form.user.username} (ID: {form.user.id}), Transaction: {form.transaction_type}")
+            # Get all request forms for the current user
+            request_forms = RequestForm.objects.filter(user=request.user).order_by('-created_at')
             
-            # Check if a specific user_id is provided (for admin users)
-            user_id = request.query_params.get('user_id')
-            if user_id and request.user.is_staff:
-                try:
-                    target_user = User.objects.get(id=user_id)
-                    request_forms = RequestForm.objects.filter(user=target_user).order_by('-created_at')
-                    print(f"Admin fetching forms for user {target_user.username} (ID: {user_id}). Found {request_forms.count()} forms.")
-                except User.DoesNotExist:
-                    return Response({
-                        'error': f'User with ID {user_id} not found'
-                    }, status=404)
-            else:
-                # Get all request forms for the current user
-                request_forms = RequestForm.objects.filter(user=request.user).order_by('-created_at')
-                print(f"Found {request_forms.count()} request forms for user {request.user.username}")
+            print(f"Found {request_forms.count()} request forms")
             
-            # Prepare the response data
             response_data = {
                 "request_forms": []
             }
@@ -1357,7 +1280,18 @@ class UserRequestFormsView(APIView):
                 # Get the assessor's name if available
                 assessor_name = None
                 if form.approved_by:
-                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    if form.approved_by.first_name and form.approved_by.last_name:
+                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    else:
+                        assessor_name = form.approved_by.username
+                
+                # Get the reviewer's name if available
+                reviewer_name = None
+                if form.reviewed_by:
+                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                    else:
+                        reviewer_name = form.reviewed_by.username
                 
                 # Get the PDF file if available
                 pdf_file = None
@@ -1378,8 +1312,9 @@ class UserRequestFormsView(APIView):
                     "date_submitted": date_submitted,
                     "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
                     "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if form.user else "",
+                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
                     "assessor": assessor_name,
+                    "reviewer": reviewer_name,
                     "pdf_file": pdf_file,
                     "barangay": form.barangay,
                     "municipal": form.municipal,
@@ -1388,7 +1323,7 @@ class UserRequestFormsView(APIView):
                     "proponent": form.proponent
                 })
             
-            print(f"Returning {len(response_data['request_forms'])} request forms to user {request.user.username}")
+            print(f"Returning {len(response_data['request_forms'])} request forms")
             return Response(response_data)
             
         except Exception as e:
@@ -1419,7 +1354,18 @@ class UserFormsByUserIdView(APIView):
                 # Get the assessor's name if available
                 assessor_name = None
                 if form.approved_by:
-                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    if form.approved_by.first_name and form.approved_by.last_name:
+                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    else:
+                        assessor_name = form.approved_by.username
+                
+                # Get the reviewer's name if available
+                reviewer_name = None
+                if form.reviewed_by:
+                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                    else:
+                        reviewer_name = form.reviewed_by.username
                 
                 # Get the PDF file if available
                 pdf_file = None
@@ -1440,8 +1386,9 @@ class UserFormsByUserIdView(APIView):
                     "date_submitted": date_submitted,
                     "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
                     "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if form.user else "",
+                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
                     "assessor": assessor_name,
+                    "reviewer": reviewer_name,
                     "pdf_file": pdf_file,
                     "barangay": form.barangay,
                     "municipal": form.municipal,
@@ -1464,8 +1411,9 @@ class UserFormsByUserIdView(APIView):
             }, status=400)
 
 class AdminRequestFormsView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminUser]
-
+    permission_classes = [IsAuthenticated]
+    
+    @has_permission('manage_users')
     def get(self, request):
         # Check if a user_id query parameter is provided
         user_id = request.query_params.get('user_id')
@@ -1499,7 +1447,18 @@ class AdminRequestFormsView(APIView):
             # Get the assessor's name if available
             assessor_name = None
             if form.approved_by:
-                assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                if form.approved_by.first_name and form.approved_by.last_name:
+                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                else:
+                    assessor_name = form.approved_by.username
+                
+            # Get the reviewer's name if available
+            reviewer_name = None
+            if form.reviewed_by:
+                if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                    reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                else:
+                    reviewer_name = form.reviewed_by.username
             
             # Get the PDF file if available
             pdf_file = None
@@ -1520,13 +1479,15 @@ class AdminRequestFormsView(APIView):
                 "date_submitted": date_submitted,
                 "user_name": user_name,
                 "user_email": form.user.email if form.user else "",
-                "user_phone_number": form.user.phone_number if form.user else "",
+                "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
                 "approved_by": assessor_name,
+                "reviewed_by": reviewer_name,
                 "pdf_file": pdf_file
             })
         
         return Response(response_data)
 
+    @has_permission('approve_requests')
     def post(self, request, form_id, action):
         try:
             # Get the request form
@@ -1535,6 +1496,7 @@ class AdminRequestFormsView(APIView):
             # Update the form status based on the action
             if action == 'review':
                 form.status = 'on_review'
+                form.reviewed_by = request.user
                 form.save()
                 return Response({"message": "Request form marked for review successfully"})
             
@@ -1584,7 +1546,7 @@ class RequestFormPDFDownloadView(APIView):
             
             # Return the file as a response
             response = FileResponse(pdf_file.open(), content_type='application/pdf')
-            response['Content-Disposition'] = f'attachment; filename="{form.index_code}.pdf"'
+            response["Content-Disposition"] = f'attachment; filename="{form.index_code}.pdf"'
             return response
             
         except RequestForm.DoesNotExist:
@@ -1741,3 +1703,113 @@ class RequestFileDownloadView(APIView):
         except Exception as e:
             logger.error(f"Error downloading file: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class StaffDashboardView(generics.RetrieveAPIView):
+    permission_classes = [IsAuthenticated]
+    
+    @has_permission('review_requests')
+    def get(self, request):
+        try:
+            # Get the current user
+            user = request.user
+            
+            # Check if user is staff
+            if not user.is_staff:
+                return Response(
+                    {'error': 'Not a staff user'}, 
+                    status=status.HTTP_403_FORBIDDEN
+                )
+                
+            # Return staff data
+            return Response({
+                'status': 'success',
+                'message': 'Staff dashboard data retrieved successfully',
+                'data': {
+                    'id': str(user.id),
+                    'username': user.username,
+                    'email': user.email,
+                    'first_name': user.first_name,
+                    'middle_name': user.middle_name if hasattr(user, 'middle_name') else None,
+                    'last_name': user.last_name,
+                    'is_active': user.is_active,
+                    'is_staff': user.is_staff,
+                    'role': user.role.name if user.role else None,
+                }
+            })
+                
+        except Exception as e:
+            logger.error(f"Staff dashboard error: {str(e)}")
+            return Response(
+                {'error': str(e)}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+class UserPermissionsView(APIView):
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+
+    def get(self, request):
+        user = request.user
+        role_id = user.role_id
+
+        # Define role names and permissions
+        role_permissions = {
+            1: {
+                'name': 'admin',
+                'permissions': ['view_requests', 'create_requests', 'approve_requests', 'reject_requests', 'manage_users']
+            },
+            2: {
+                'name': 'staff',
+                'permissions': ['view_requests', 'create_requests', 'approve_requests', 'reject_requests']
+            },
+            3: {
+                'name': 'user',
+                'permissions': ['view_requests', 'create_requests']
+            }
+        }
+
+        # Get role info or default to user role
+        role_info = role_permissions.get(role_id, role_permissions[3])
+        
+        return Response({
+            'role': role_info['name'],
+            'permissions': role_info['permissions']
+        })
+
+class CustomActivationView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uid = request.data.get('uid')
+        token = request.data.get('token')
+        
+        if not uid or not token:
+            return Response(
+                {'detail': 'Missing uid or token'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            User = get_user_model()
+            protocol = 'https' if request.is_secure() else 'http'
+            web_url = f"{protocol}://{request.get_host()}"
+            
+            # Call Djoser's activation endpoint
+            response = requests.post(
+                f"{web_url}/auth/users/activation/",
+                json={'uid': uid, 'token': token}
+            )
+            
+            if response.status_code == 204:
+                return Response(status=status.HTTP_204_NO_CONTENT)
+            
+            return Response(
+                response.json(),
+                status=response.status_code
+            )
+            
+        except Exception as e:
+            return Response(
+                {'detail': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )

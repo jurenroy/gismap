@@ -34,23 +34,18 @@ const NavBar = () => {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   useEffect(() => {
-    const name = localStorage.getItem("admin_name") || "Admin";
+    const name = localStorage.getItem("adminUsername") || "Admin";
     setAdminName(name);
   }, []);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const handleLogout = () => {
-    localStorage.removeItem("staffAccessToken");
-    localStorage.removeItem("staffRefreshToken");
-    localStorage.removeItem("staffId");
-    localStorage.removeItem("staffUsername");
-    localStorage.removeItem("staffEmail");
-    localStorage.removeItem("staffName");
-    localStorage.removeItem("isStaff");
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
-    window.location.href = "/admin";
+    localStorage.removeItem('adminAccessToken');
+    localStorage.removeItem('adminRefreshToken');
+    localStorage.removeItem("adminUsername");
+    localStorage.removeItem("isAdmin");
+    navigate("/admin");
   };
 
   return (
@@ -168,7 +163,7 @@ const AdminHomePage = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem(ACCESS_TOKEN);
+        const token = localStorage.getItem('adminAccessToken');
         if (!token) {
           navigate("/admin");
           return;

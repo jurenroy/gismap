@@ -220,7 +220,7 @@ export default function UserDashboard() {
           return;
         }
 
-        const response = await axios.get(`${API_URL}/users/me/`, {
+        const response = await axios.get(`${API_URL}/auth/users/me/`, {
           headers: {
             Authorization: `JWT ${token}`,
           },

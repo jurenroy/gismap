@@ -20,7 +20,9 @@ from .views import (
     RequestFormPDFDownloadView,
     UserFormsByUserIdView,
     RequestFormFilesView,
-    RequestFileDownloadView
+    RequestFileDownloadView,
+    UserPermissionsView,
+    CustomActivationView
 )
 
 router = DefaultRouter()
@@ -28,8 +30,9 @@ router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('', include('djoser.urls')),
-    path('', include('djoser.urls.jwt')),
+    path('auth/', include('djoser.urls')),
+    path('auth/', include('djoser.urls.jwt')),
+    path('auth/activation/', CustomActivationView.as_view(), name='custom-activation'),
     
     # Staff endpoints
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
@@ -40,6 +43,7 @@ urlpatterns = [
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
     path('home/', home, name='home'),
+    path('user/permissions/', UserPermissionsView.as_view(), name='user-permissions'),
     
     # GIS endpoints
     path('export-polygons/<int:request_form_id>/<str:export_format>/', ExportPolygonView.as_view(), name='export_polygons'),

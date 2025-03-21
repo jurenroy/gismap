@@ -30,8 +30,8 @@ function Logout() {
 
 function AdminLogout() {
   try {
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
+    localStorage.removeItem('adminAccessToken');
+    localStorage.removeItem('adminRefreshToken');
     localStorage.removeItem("adminUsername");
     localStorage.removeItem("isAdmin");
   } catch (error) {
@@ -86,7 +86,7 @@ const router = createBrowserRouter([
   {
     path: "/user/homepage",
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredPermission="view_requests">
         <Dashboard />
       </ProtectedRoute>
     ),
@@ -113,26 +113,15 @@ const router = createBrowserRouter([
   {
     path: "/user/map",
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredPermission="create_requests">
         <UserMapPage />
       </ProtectedRoute>
     ),
   },
 
   {
-    path: "/logout",
-    element: <Logout />,
-  },
-
-  // ADMIN ROUTINGS
-  {
     path: "/admin",
     element: <AdminLoginPage />,
-  },
-
-  {
-    path: "/admin/register",
-    element: <AdminRegister />,
   },
 
   {
@@ -145,8 +134,22 @@ const router = createBrowserRouter([
   },
 
   {
+    path: "/admin/register",
+    element: (
+      <AdminProtectedRoute>
+        <AdminRegister />
+      </AdminProtectedRoute>
+    ),
+  },
+
+  {
     path: "/admin/logout",
     element: <AdminLogout />,
+  },
+
+  {
+    path: "/user/logout",
+    element: <Logout />,
   },
 
   {

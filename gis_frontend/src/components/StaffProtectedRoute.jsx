@@ -1,7 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import { useState, useEffect } from "react";
-import { ACCESS_TOKEN } from "../constants"; // Import constants
 
 function StaffProtectedRoute({ children }) {
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -10,11 +9,11 @@ function StaffProtectedRoute({ children }) {
 
   const checkAuth = async () => {
     try {
-      // Get the token from localStorage
-      const token = localStorage.getItem(ACCESS_TOKEN);
+      // Get the admin token from localStorage
+      const token = localStorage.getItem('adminAccessToken');
       
       if (!token) {
-        console.log("No access token found");
+        console.log("No admin access token found");
         throw new Error("Authentication required");
       }
 
@@ -22,14 +21,19 @@ function StaffProtectedRoute({ children }) {
       
       // Verify with backend
       const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/admin/homepage`,
+        `${import.meta.env.VITE_API_URL}/auth/users/me/`,
         {
           headers: { 
-            Authorization: `JWT ${token}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
         }
       );
+
+      // Check if user is staff
+      if (!response.data.is_staff) {
+        throw new Error("Not a staff user");
+      }
 
       console.log("Staff verification successful", response.data);
       setIsAuthorized(true);
@@ -43,7 +47,10 @@ function StaffProtectedRoute({ children }) {
       setIsAuthorized(false);
       
       // Clean up stored data if authentication fails
-      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem('adminAccessToken');
+      localStorage.removeItem('adminRefreshToken');
+      localStorage.removeItem("isAdmin");
+      localStorage.removeItem("adminUsername");
     } finally {
       setIsLoading(false);
     }
@@ -62,7 +69,7 @@ function StaffProtectedRoute({ children }) {
   }
 
   if (!isAuthorized) {
-    return <Navigate to="/admin/homepage" state={{ from: location }} replace />;
+    return <Navigate to="/admin/login" state={{ from: location }} replace />;
   }
 
   return children;
