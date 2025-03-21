@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import UserMapPage from "./pages/User/UserMapPage.jsx";
 import Dashboard from "./pages/User/UserDashboard.jsx";
+import SuperAdminHomePage from "./pages/SuperAdmin/SuperAdminHomePage.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
 import AdminRegister from "./pages/Admin/AdminRegister.jsx";
 import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
@@ -152,6 +153,15 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundPage />,
+  },
+
+
+  //SUPERADMIN
+  {
+    path: "/superadmin/homepage",
+    element: (
+      <SuperAdminHomePage />
+    ),
   },
 ]);
 
