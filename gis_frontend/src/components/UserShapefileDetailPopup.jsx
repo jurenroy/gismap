@@ -182,9 +182,29 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
     console.log("=== INITIALIZING MAP WITH POLYGON DATA ===");
 
-    // Create map instance
-    const map = L.map(mapContainerRef.current).setView([14.5995, 120.9842], 13);
+    // Create map instance with disabled zoom
+    const map = L.map(mapContainerRef.current, {
+      scrollWheelZoom: false,
+      zoomSnap: 0.5,
+      zoomDelta: 0.5,
+    }).setView([14.5995, 120.9842], 13);
     mapRef.current = map;
+
+    // Enable zoom only when Ctrl key is pressed
+    const handleWheel = (e) => {
+      if (e.originalEvent.ctrlKey) {
+        mapRef.current.scrollWheelZoom.enable();
+      }
+    };
+
+    const handleWheelEnd = (e) => {
+      if (!e.originalEvent.ctrlKey) {
+        mapRef.current.scrollWheelZoom.disable();
+      }
+    };
+
+    mapRef.current.on("wheel", handleWheel);
+    mapRef.current.on("wheelend", handleWheelEnd);
 
     // Add tile layer
     L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {

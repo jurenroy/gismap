@@ -217,16 +217,32 @@ const ShapefileDetailPopup = ({
   useEffect(() => {
     if (!isOpen || !componentMounted || !mapContainerRef.current) return;
 
-    // Initialize the map
+    // Initialize the map with disabled zoom
     if (!mapRef.current) {
       console.log("Initializing map");
 
       mapRef.current = L.map(mapContainerRef.current, {
-        center: [12.8797, 121.774], // Philippines center
-        zoom: 6,
         zoomControl: false,
-        attributionControl: true,
-      });
+        scrollWheelZoom: false,
+        zoomSnap: 0.5,
+        zoomDelta: 0.5,
+      }).setView([12.8797, 121.774], 6); // Philippines center
+
+      // Enable zoom only when Ctrl key is pressed
+      const handleWheel = (e) => {
+        if (e.originalEvent.ctrlKey) {
+          mapRef.current.scrollWheelZoom.enable();
+        }
+      };
+
+      const handleWheelEnd = (e) => {
+        if (!e.originalEvent.ctrlKey) {
+          mapRef.current.scrollWheelZoom.disable();
+        }
+      };
+
+      mapRef.current.on("wheel", handleWheel);
+      mapRef.current.on("wheelend", handleWheelEnd);
 
       // Add base layer
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
