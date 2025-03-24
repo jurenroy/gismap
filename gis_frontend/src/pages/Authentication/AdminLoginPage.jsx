@@ -330,6 +330,24 @@ export default function AdminLoginPage() {
             </button>
           </div>
         </form>
+
+        <p className="mt-2 text-black">
+          Don't have an admin account?
+          <span>
+            {" "}
+            {/* Added margin-left for spacing */}
+            <a
+              href="#"
+              className="text-[#213555] font-semibold hover:underline"
+              onClick={(e) => {
+                e.preventDefault(); // Prevent default link behavior
+                navigate("/admin/register"); // Redirect to register page
+              }}
+            >
+              Register
+            </a>
+          </span>
+        </p>
       </div>
 
       {/* Right Panel - Image Carousel */}
