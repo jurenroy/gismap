@@ -49,7 +49,7 @@ const NavBar = () => {
     localStorage.removeItem('adminAccessToken');
     localStorage.removeItem('adminRefreshToken');
     localStorage.removeItem('adminAuthData');
-    navigate('/admin');
+    navigate('/');
   };
 
   return (

@@ -45,7 +45,7 @@ const NavBar = () => {
     localStorage.removeItem('adminRefreshToken');
     localStorage.removeItem("adminUsername");
     localStorage.removeItem("isAdmin");
-    navigate("/admin");
+    navigate("/");
   };
 
   return (
