@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FaEye, FaUser, FaLock, FaEyeSlash, FaArrowLeft } from "react-icons/fa"; // Importing FontAwesome icons
+import { useNavigate } from "react-router-dom";
+import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
 import api from "../../api";
-import { jwtDecode } from "jwt-decode"; // Import jwtDecode from v4.0.0
 import gd1 from "../../assets/carousel-pics/gd1.jpg";
 import gd2 from "../../assets/carousel-pics/gd2.jpg";
 import gd3 from "../../assets/carousel-pics/gd3.jpg";
@@ -39,7 +38,7 @@ const carouselImages = [
   { image: gd10, name: "MGB - X" },
 ];
 
-export default function AdminLoginPage() {
+export default function LoginPage() {
   // State to store the form data
   const [formData, setFormData] = useState({ username: "", password: "" });
   // State to toggle password visibility
@@ -95,17 +94,16 @@ export default function AdminLoginPage() {
       console.log("Attempting admin login with:", formData.username);
 
       // First, clear any existing tokens
-      localStorage.removeItem('adminAccessToken');
-      localStorage.removeItem('adminRefreshToken');
-      localStorage.removeItem('isAdmin');
-      localStorage.removeItem('adminUsername');
+      localStorage.removeItem("adminAccessToken");
+      localStorage.removeItem("adminRefreshToken");
+      localStorage.removeItem("isAdmin");
+      localStorage.removeItem("adminUsername");
       localStorage.removeItem(ACCESS_TOKEN);
       localStorage.removeItem(REFRESH_TOKEN);
 
       const response = await api.post("/auth/jwt/create/", {
         username: formData.username,
         password: formData.password,
-        is_admin_login: true,
       });
 
       console.log("Login response:", response.data);
@@ -113,11 +111,13 @@ export default function AdminLoginPage() {
       if (response.status === 200) {
         const { access, refresh } = response.data;
 
-        // Store tokens in admin-specific storage
-        localStorage.setItem('adminAccessToken', access);
-        localStorage.setItem('adminRefreshToken', refresh);
+        // Store tokens in both admin-specific and regular storage
+        localStorage.setItem("adminAccessToken", access);
+        localStorage.setItem("adminRefreshToken", refresh);
+        localStorage.setItem(ACCESS_TOKEN, access);
+        localStorage.setItem(REFRESH_TOKEN, refresh);
 
-        // Then verify admin status with backend
+        // Then verify user status with backend
         try {
           const userResponse = await api.get("/auth/users/me/", {
             headers: {
@@ -126,50 +126,58 @@ export default function AdminLoginPage() {
           });
 
           console.log("User data:", userResponse.data);
-          console.log("Is staff flag present:", userResponse.data.hasOwnProperty("is_staff"));
-          console.log("Is staff value:", userResponse.data.is_staff);
           console.log("Role ID:", userResponse.data.role_id);
 
-          if (!userResponse.data.is_staff) {
-            // Clear tokens if not admin
-            localStorage.removeItem('adminAccessToken');
-            localStorage.removeItem('adminRefreshToken');
-            localStorage.removeItem("isAdmin");
-            localStorage.removeItem("adminUsername");
-            localStorage.removeItem("userRole");
-            throw new Error("Not an admin user");
-          }
-
-          // Store admin info and role
+          // Store user info and role
           const authData = {
             access: true,
             refresh: true,
             isAdmin: userResponse.data.is_staff.toString(),
             adminUsername: formData.username,
-            userRole: userResponse.data.role_id === 1 ? 'superadmin' : 'staff'
+            userRole: userResponse.data.role_id === 1 ? "superadmin" : 
+                       userResponse.data.role_id === 2 ? "staff" : 
+                       userResponse.data.role_id === 3 ? "user" : "unknown",
           };
 
-          localStorage.setItem('adminAuthData', JSON.stringify(authData));
+          localStorage.setItem("adminAuthData", JSON.stringify(authData));
           console.log("Stored auth data:", authData);
 
-          console.log("Admin login successful, redirecting based on role...");
+          // Store user permissions in localStorage
+          const userPermissions = {
+            role: authData.userRole,
+            permissions: authData.userRole === "superadmin" ? 
+              ["view_requests", "create_requests", "approve_requests", "reject_requests", "manage_users"] :
+              authData.userRole === "staff" ? 
+              ["view_requests", "create_requests", "approve_requests", "reject_requests"] :
+              authData.userRole === "user" ? 
+              ["view_requests", "create_requests"] :
+              []
+          };
+          localStorage.setItem("userPermissions", JSON.stringify(userPermissions));
+          console.log("Stored permissions:", userPermissions);
+
+          console.log("Login successful, redirecting based on role...");
           // Redirect based on role
           if (userResponse.data.role_id === 1) {
             console.log("Redirecting to superadmin homepage");
             return navigate("/superadmin/homepage");
-          } else {
-            console.log("Redirecting to admin homepage");
-            return navigate("/admin/homepage");
           }
+          if (userResponse.data.role_id === 2) {
+            console.log("Redirecting to staff homepage");
+            return navigate("/staff/homepage");
+          }
+          if (userResponse.data.role_id === 3) {
+            console.log("Redirecting to user homepage");
+            return navigate("/user/homepage");
+          }
+          
+          // Default redirect for unknown roles
+          console.log("Redirecting to default homepage");
+          return navigate("/");
+
         } catch (userError) {
-          console.error("Error verifying admin status:", userError);
-          // Clear any tokens that might have been set
-          localStorage.removeItem('adminAccessToken');
-          localStorage.removeItem('adminRefreshToken');
-          localStorage.removeItem("isAdmin");
-          localStorage.removeItem("adminUsername");
-          localStorage.removeItem("userRole");
-          throw new Error("Not an admin user");
+          console.error("Error verifying user status:", userError);
+          throw new Error("Failed to verify user status");
         }
       }
     } catch (error) {
@@ -187,13 +195,13 @@ export default function AdminLoginPage() {
       } else if (error.message === "Network Error") {
         errorMessage =
           "Unable to connect to server. Please check your internet connection.";
-      } else if (error.message === "Not an admin user") {
-        errorMessage = "Access denied: Staff privileges required";
+      } else if (error.message === "Failed to verify user status") {
+        errorMessage = "Failed to verify user status";
       }
 
       // Clear any tokens that might have been set
-      localStorage.removeItem('adminAccessToken');
-      localStorage.removeItem('adminRefreshToken');
+      localStorage.removeItem("adminAccessToken");
+      localStorage.removeItem("adminRefreshToken");
       localStorage.removeItem("isAdmin");
       localStorage.removeItem("adminUsername");
       localStorage.removeItem("userRole");
@@ -207,17 +215,17 @@ export default function AdminLoginPage() {
   return (
     <div className="flex h-screen">
       {/* Left Panel - Login Form */}
-      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
         <img
-          src="../src/assets/denr_logo.png" //Logo path here
+          src="../src/assets/denr_logo.png"
           alt="DENR Logo"
           className="w-[230px] mb-6"
         />
         <h1 className="text-[#213555] text-5xl font-bold mb-2 lg:text-6xl">
-          Administrator
+          Welcome!
         </h1>
         <p className="text-[#213555] font-medium mb-10">
-          Login your admin account
+          Login to your DENR account
         </p>
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           <div className="space-y-3 w-full">
@@ -252,7 +260,7 @@ export default function AdminLoginPage() {
                   onBlur={() =>
                     setTouched((prev) => ({ ...prev, username: true }))
                   }
-                  placeholder="Admin"
+                  placeholder="Username"
                 />
               </div>
               {touched.username && !formData.username && (
@@ -339,7 +347,6 @@ export default function AdminLoginPage() {
             </button>
           </div>
         </form>
-
         <p className="mt-2 text-black">
           Don't have an admin account?
           <span>

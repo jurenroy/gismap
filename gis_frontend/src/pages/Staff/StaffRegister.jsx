@@ -26,7 +26,7 @@ import gd13 from "../../assets/carousel-pics/gd13.jpg";
 
 // RegistrationPage Component
 // Provides a registration interface for new users.
-export default function AdminRegisterPage() {
+export default function StaffRegister() {
   // State to store the first name
   const [first_name, setFirstname] = useState("");
   // State to store the middle name

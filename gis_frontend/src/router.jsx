@@ -1,17 +1,16 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import UserMapPage from "./pages/User/UserMapPage.jsx";
 import Dashboard from "./pages/User/UserDashboard.jsx";
-import SuperAdminHomePage from "./pages/SuperAdmin/SuperAdminHomePage.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
-import AdminRegister from "./pages/Admin/AdminRegister.jsx";
-import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
-import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
+import StaffHomePage from "./pages/Staff/StaffHomePage.jsx";
+import StaffRegister from "./pages/Staff/StaffRegister.jsx";
+import LoginPage from "./pages/Authentication/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
 import UserRegistrationPage from "./pages/Registration/UserRegistrationPage.jsx";
 import UserProfile from "./pages/User/UserProfilePage.jsx";
 import EditProfile from "./components/EditProfile.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
-import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import AdminProtectedRoute from "./components/StaffProtectedRoute.jsx";
 import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
@@ -31,9 +30,9 @@ function Logout() {
 
 function AdminLogout() {
   try {
-    localStorage.removeItem('adminAccessToken');
-    localStorage.removeItem('adminRefreshToken');
-    localStorage.removeItem('adminAuthData');
+    localStorage.removeItem("adminAccessToken");
+    localStorage.removeItem("adminRefreshToken");
+    localStorage.removeItem("adminAuthData");
   } catch (error) {
     console.error("Error during admin logout:", error);
   }
@@ -55,7 +54,7 @@ const router = createBrowserRouter([
   // USER ROUTINGS
   {
     path: "/",
-    element: <UserLoginPage />,
+    element: <LoginPage />,
   },
 
   {
@@ -120,12 +119,16 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/admin",
-    element: <AdminLoginPage />,
+    path: "/staff/homepage",
+    element: (
+      <AdminProtectedRoute>
+        <StaffHomePage />
+      </AdminProtectedRoute>
+    ),
   },
 
   {
-    path: "/admin/homepage",
+    path: "/superadmin/homepage",
     element: (
       <AdminProtectedRoute>
         <AdminHomePage />
@@ -134,12 +137,7 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/admin/register",
-    element: <AdminRegister />,
-  },
-
-  {
-    path: "/admin/logout",
+    path: "/staff/logout",
     element: <AdminLogout />,
   },
 
@@ -151,17 +149,6 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: <NotFoundPage />,
-  },
-
-
-  //SUPERADMIN
-  {
-    path: "/superadmin/homepage",
-    element: (
-      <AdminProtectedRoute>
-        <SuperAdminHomePage />
-      </AdminProtectedRoute>
-    ),
   },
 ]);
 
