@@ -6,48 +6,59 @@ import { usePermissions } from "../context/PermissionContext";
 function AdminProtectedRoute({ children }) {
   const location = useLocation();
   const [isVerifying, setIsVerifying] = useState(true);
-  const { isAdmin, loading: permissionsLoading } = usePermissions();
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [userRole, setUserRole] = useState(null);
 
   useEffect(() => {
     const verifyAdmin = async () => {
-      const token = localStorage.getItem('adminAccessToken');
-      
-      if (!token) {
-        console.log("No admin token found");
-        setIsVerifying(false);
-        return;
-      }
-
       try {
+        const token = localStorage.getItem('adminAccessToken');
+        const authData = JSON.parse(localStorage.getItem('adminAuthData') || '{}');
+        
+        console.log("Current path:", location.pathname);
+        console.log("Auth data from storage:", authData);
+        
+        if (!token) {
+          console.log("No admin token found");
+          setIsVerifying(false);
+          return;
+        }
+
         const response = await api.get("/auth/users/me/", {
           headers: {
-            'Authorization': `Bearer ${token}`
+            'Authorization': `JWT ${token}`
           }
         });
 
+        console.log("Verification response:", response.data);
+
         if (!response.data.is_staff) {
-          // Clear admin data if not staff
-          localStorage.removeItem('adminAccessToken');
-          localStorage.removeItem('adminRefreshToken');
-          localStorage.removeItem('isAdmin');
-          localStorage.removeItem('adminUsername');
+          console.log("Not an admin user");
+          throw new Error("Not an admin user");
         }
+
+        // Update user role based on role_id
+        const role = response.data.role_id === 1 ? "superadmin" : "staff";
+        console.log("Setting user role to:", role);
+        setUserRole(role);
+        setIsAuthorized(true);
+
       } catch (error) {
         console.error("Error verifying admin status:", error);
-        // Clear admin data on verification failure
+        // Clear all admin data on verification failure
         localStorage.removeItem('adminAccessToken');
         localStorage.removeItem('adminRefreshToken');
-        localStorage.removeItem('isAdmin');
-        localStorage.removeItem('adminUsername');
+        localStorage.removeItem('adminAuthData');
+        setIsAuthorized(false);
       } finally {
         setIsVerifying(false);
       }
     };
 
     verifyAdmin();
-  }, []);
+  }, [location.pathname]);
 
-  if (isVerifying || permissionsLoading) {
+  if (isVerifying) {
     return (
       <div className="flex justify-center items-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
@@ -55,21 +66,22 @@ function AdminProtectedRoute({ children }) {
     );
   }
 
-  if (!isAdmin()) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-red-500 text-xl mb-4">Access Denied</div>
-        <div className="text-gray-600">You must be an admin to access this page.</div>
-        <button
-          onClick={() => window.location.href = "/admin"}
-          className="mt-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-        >
-          Go to Admin Login
-        </button>
-      </div>
-    );
+  if (!isAuthorized) {
+    console.log("Not authorized, redirecting to /admin");
+    return <Navigate to="/admin" replace />;
   }
 
+  // Check if user has the correct role for the requested page
+  const isSuperAdminPage = location.pathname.startsWith('/superadmin');
+  console.log("Is superadmin page:", isSuperAdminPage);
+  console.log("Current user role:", userRole);
+  
+  if (isSuperAdminPage && userRole !== 'superadmin') {
+    console.log("Access denied: User is not a superadmin");
+    return <Navigate to="/admin/homepage" replace />;
+  }
+
+  console.log("Access granted, rendering protected content");
   return children;
 }
 

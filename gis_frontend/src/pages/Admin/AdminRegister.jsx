@@ -146,6 +146,7 @@ export default function AdminRegisterPage() {
         email: email.trim(),
         password,
         re_password: confirmPassword,
+        role_id: 2, // Adding role_id for staff
       };
 
       const response = await api.post("/auth/users/", dataToSend);

@@ -126,34 +126,41 @@ export default function AdminLoginPage() {
           });
 
           console.log("User data:", userResponse.data);
-          console.log(
-            "Is staff flag present:",
-            userResponse.data.hasOwnProperty("is_staff")
-          );
+          console.log("Is staff flag present:", userResponse.data.hasOwnProperty("is_staff"));
           console.log("Is staff value:", userResponse.data.is_staff);
+          console.log("Role ID:", userResponse.data.role_id);
 
           if (!userResponse.data.is_staff) {
             // Clear tokens if not admin
             localStorage.removeItem('adminAccessToken');
             localStorage.removeItem('adminRefreshToken');
+            localStorage.removeItem("isAdmin");
+            localStorage.removeItem("adminUsername");
+            localStorage.removeItem("userRole");
             throw new Error("Not an admin user");
           }
 
-          // Store admin info
-          localStorage.setItem("isAdmin", "true");
-          localStorage.setItem("adminUsername", formData.username);
+          // Store admin info and role
+          const authData = {
+            access: true,
+            refresh: true,
+            isAdmin: userResponse.data.is_staff.toString(),
+            adminUsername: formData.username,
+            userRole: userResponse.data.role_id === 1 ? 'superadmin' : 'staff'
+          };
 
-          // Log stored data
-          console.log("Stored auth data:", {
-            access: !!localStorage.getItem('adminAccessToken'),
-            refresh: !!localStorage.getItem('adminRefreshToken'),
-            isAdmin: localStorage.getItem("isAdmin"),
-            adminUsername: localStorage.getItem("adminUsername"),
-          });
+          localStorage.setItem('adminAuthData', JSON.stringify(authData));
+          console.log("Stored auth data:", authData);
 
-          console.log("Admin login successful, navigating to homepage...");
-          window.location.href = "/admin/homepage";
-          return;
+          console.log("Admin login successful, redirecting based on role...");
+          // Redirect based on role
+          if (userResponse.data.role_id === 1) {
+            console.log("Redirecting to superadmin homepage");
+            return navigate("/superadmin/homepage");
+          } else {
+            console.log("Redirecting to admin homepage");
+            return navigate("/admin/homepage");
+          }
         } catch (userError) {
           console.error("Error verifying admin status:", userError);
           // Clear any tokens that might have been set
@@ -161,6 +168,7 @@ export default function AdminLoginPage() {
           localStorage.removeItem('adminRefreshToken');
           localStorage.removeItem("isAdmin");
           localStorage.removeItem("adminUsername");
+          localStorage.removeItem("userRole");
           throw new Error("Not an admin user");
         }
       }
@@ -188,6 +196,7 @@ export default function AdminLoginPage() {
       localStorage.removeItem('adminRefreshToken');
       localStorage.removeItem("isAdmin");
       localStorage.removeItem("adminUsername");
+      localStorage.removeItem("userRole");
 
       setError(errorMessage);
     } finally {

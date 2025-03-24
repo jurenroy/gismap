@@ -45,16 +45,11 @@ const NavBar = () => {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const handleLogout = () => {
-    localStorage.removeItem("staffAccessToken");
-    localStorage.removeItem("staffRefreshToken");
-    localStorage.removeItem("staffId");
-    localStorage.removeItem("staffUsername");
-    localStorage.removeItem("staffEmail");
-    localStorage.removeItem("staffName");
-    localStorage.removeItem("isStaff");
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
-    window.location.href = "/admin";
+    // Clear all auth data
+    localStorage.removeItem('adminAccessToken');
+    localStorage.removeItem('adminRefreshToken');
+    localStorage.removeItem('adminAuthData');
+    navigate('/admin');
   };
 
   return (
@@ -391,6 +386,32 @@ const SuperAdminHomePage = () => {
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
 
+  useEffect(() => {
+    const authData = JSON.parse(localStorage.getItem('adminAuthData') || '{}');
+    const token = localStorage.getItem('adminAccessToken');
+
+    if (!token || authData.userRole !== 'superadmin') {
+      console.log('Unauthorized access to SuperAdminHomePage');
+      navigate('/admin');
+      return;
+    }
+
+    setIsAuthorized(true);
+    setIsLoading(false);
+  }, [navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return null;
+  }
+
   // Sample admin data
   const admins = [
     {
@@ -507,52 +528,6 @@ const SuperAdminHomePage = () => {
       ],
     },
   ];
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const token = localStorage.getItem(ACCESS_TOKEN);
-        if (!token) {
-          navigate("/admin");
-          return;
-        }
-
-        const response = await api.get("/auth/users/me/", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.data.is_staff) {
-          console.log("User is not staff");
-          navigate("/admin");
-          return;
-        }
-
-        console.log("Admin verification successful");
-        setIsAuthorized(true);
-      } catch (error) {
-        console.error("Auth error:", error);
-        navigate("/admin");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, [navigate]);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen mx-2 p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
-      </div>
-    );
-  }
-
-  if (!isAuthorized) {
-    return null;
-  }
 
   const handleRowClick = (admin) => {
     setSelectedAdmin(admin);

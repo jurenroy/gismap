@@ -33,8 +33,7 @@ function AdminLogout() {
   try {
     localStorage.removeItem('adminAccessToken');
     localStorage.removeItem('adminRefreshToken');
-    localStorage.removeItem("adminUsername");
-    localStorage.removeItem("isAdmin");
+    localStorage.removeItem('adminAuthData');
   } catch (error) {
     console.error("Error during admin logout:", error);
   }
@@ -136,11 +135,7 @@ const router = createBrowserRouter([
 
   {
     path: "/admin/register",
-    element: (
-      <AdminProtectedRoute>
-        <AdminRegister />
-      </AdminProtectedRoute>
-    ),
+    element: <AdminRegister />,
   },
 
   {
@@ -163,7 +158,9 @@ const router = createBrowserRouter([
   {
     path: "/superadmin/homepage",
     element: (
-      <SuperAdminHomePage />
+      <AdminProtectedRoute>
+        <SuperAdminHomePage />
+      </AdminProtectedRoute>
     ),
   },
 ]);

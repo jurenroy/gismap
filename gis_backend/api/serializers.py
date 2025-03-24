@@ -119,8 +119,8 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
         model = User  
-        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'is_deactivated', 'is_staff')
-        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff')
+        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'is_deactivated', 'is_staff', 'role_id')
+        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff', 'role_id')
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
@@ -154,7 +154,8 @@ class UserSerializer(BaseUserSerializer):
             'phone_number': instance.phone_number,
             'is_active': instance.is_active,
             'is_deactivated': instance.is_deactivated,
-            'is_staff': instance.is_staff
+            'is_staff': instance.is_staff,
+            'role_id': instance.role_id
         }
         logger.info(f"Returning user data: {data}")
         return data
