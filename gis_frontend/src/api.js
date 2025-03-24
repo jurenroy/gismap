@@ -8,7 +8,7 @@ const api = axios.create({
 
 // List of endpoints that don't require authentication
 const publicEndpoints = [
-    '/auth/users/create/',
+    '/auth/users/',
     '/auth/users/activation/',
     '/auth/users/resend_activation/',
     '/auth/jwt/create/',

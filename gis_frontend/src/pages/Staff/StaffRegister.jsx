@@ -127,6 +127,7 @@ export default function StaffRegister() {
       !first_name ||
       !last_name ||
       !username ||
+      !phone_number ||
       !email ||
       !password ||
       !confirmPassword
@@ -143,22 +144,33 @@ export default function StaffRegister() {
         middle_name: middle_name.trim(),
         last_name: last_name.trim(),
         username: username.trim(),
+        phone_number: phone_number.trim(),
         email: email.trim(),
         password,
         re_password: confirmPassword,
-        role_id: 2, // Adding role_id for staff
+        role_id: "2", // Always set to staff role
       };
 
       const response = await api.post("/auth/users/", dataToSend);
 
-      // Store username and password for auto-login after activation
-      localStorage.setItem("pendingActivationUsername", username.trim());
-      localStorage.setItem("pendingActivationPassword", password);
-
       setMessage(
-        "Registration successful! Please check your email for verification."
+        "Registration successful! Please wait for admin approval to activate your account."
       );
-      navigate("/activation-pending");
+      
+      // Clear form
+      setFirstname("");
+      setMiddlename("");
+      setLastname("");
+      setUsername("");
+      setPhoneNumber("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      
+      // Return to login page after a delay
+      setTimeout(() => {
+        navigate("/login");
+      }, 3000);
     } catch (error) {
       const errorData = error.response?.data;
       let errorMessage = "Registration failed. ";
@@ -188,12 +200,13 @@ export default function StaffRegister() {
           className="w-[200px] mb-1"
         />
         <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
-          Sign Up
+          Staff Registration
         </h1>
         <p className="text-[#213555] font-medium mb-6">
-          Create your ADMIN account
+          Create your DENR Staff account
         </p>
         {message && <p className="text-red-500 mb-4">{message}</p>}
+
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           {/* Name and Phone Fields in Grid */}
           <div className="grid grid-cols-2 gap-4 mb-3">
@@ -332,7 +345,7 @@ export default function StaffRegister() {
                 onBlur={() =>
                   setTouched((prev) => ({ ...prev, username: true }))
                 }
-                placeholder="Admin Username"
+                placeholder="Username"
               />
             </div>
             {touched.username && !username && (
@@ -365,7 +378,9 @@ export default function StaffRegister() {
                 }`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, email: true }))
+                }
                 placeholder="Email"
               />
             </div>
@@ -496,18 +511,19 @@ export default function StaffRegister() {
           </button>
 
           <p className="text-center text-[#213555] text-m">
-            Already have an admin account?{" "}
+            Already have an account?{" "}
             <span
               className="text-[#213555] font-semibold hover:underline cursor-pointer"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/admin");
+                navigate("/");
               }}
             >
               Login
             </span>
           </p>
         </form>
+
         <button
           onClick={() => navigate(-1)}
           className="mt-6 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
@@ -535,9 +551,6 @@ export default function StaffRegister() {
                     alt={slide.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute bottom-0 left-0 p-8 text-white bg-gradient-to-t from-black/50 to-transparent w-full">
-                    <h2 className="text-3xl font-light">{slide.name}</h2>
-                  </div>
                 </div>
               </div>
             ))}

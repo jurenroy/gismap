@@ -348,19 +348,20 @@ export default function LoginPage() {
           </div>
         </form>
         <p className="mt-2 text-black">
-          Don't have an admin account?
-          <span>
-            {" "}
-            {/* Added margin-left for spacing */}
+          Don't have an account?{" "}
+          <span className="space-x-2">
             <a
-              href="#"
+              href="/register"
               className="text-[#213555] font-semibold hover:underline"
-              onClick={(e) => {
-                e.preventDefault(); // Prevent default link behavior
-                navigate("/admin/register"); // Redirect to register page
-              }}
             >
-              Register
+              Register as User
+            </a>
+            <span className="text-gray-500">|</span>
+            <a
+              href="/staff/register"
+              className="text-[#213555] font-semibold hover:underline"
+            >
+              Register as Staff
             </a>
           </span>
         </p>
