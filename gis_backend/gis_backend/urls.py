@@ -22,7 +22,9 @@ from api.views import (
     CustomUserViewSet, 
     PolygonViewSet,
     StaffLoginView,
-    StaffDashboardView
+    StaffDashboardView,
+    StaffRegistrationView,
+    StaffApprovalView
 )
 from rest_framework.routers import DefaultRouter
 from rest_framework import permissions
@@ -53,18 +55,23 @@ urlpatterns = [
     # API routes
     path('api/', include('api.urls')),
 
-    # Djoser authentication routes (place these first)
+    # Custom user registration/login routes (place these first)
+    path('auth/', include(router.urls)),
+    
+    # Djoser authentication routes
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),  # Include JWT endpoints for Djoser
 
-    # Custom user registration/login routes
-    path('auth/', include(router.urls)),
+    # Custom token endpoints
     path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 
-    # Staff authentication endpoints
+    # Staff specific routes
+    path('staff/register/', StaffRegistrationView.as_view(), name='staff-register'),
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
+    path('staff/pending/', StaffApprovalView.as_view(), name='staff-pending'),
+    path('staff/approve/<int:user_id>/', StaffApprovalView.as_view(), name='staff-approve'),
 
     # API Documentation
     path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),

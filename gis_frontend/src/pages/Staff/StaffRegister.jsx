@@ -7,6 +7,7 @@ import {
   FaEye,
   FaEyeSlash,
   FaArrowLeft,
+  FaCheckCircle,
 } from "react-icons/fa";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
@@ -60,6 +61,8 @@ export default function StaffRegister() {
     password: false,
     confirmPassword: false,
   });
+  // State to track registration success
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
   // Hook for navigation
   const navigate = useNavigate();
 
@@ -148,14 +151,12 @@ export default function StaffRegister() {
         email: email.trim(),
         password,
         re_password: confirmPassword,
-        role_id: "2", // Always set to staff role
+        role_id: 2, // This will be enforced by the backend anyway
       };
 
-      const response = await api.post("/auth/users/", dataToSend);
-
-      setMessage(
-        "Registration successful! Please wait for admin approval to activate your account."
-      );
+      // Use the new staff registration endpoint
+      await api.post("/staff/register/", dataToSend);
+      setRegistrationSuccess(true);
       
       // Clear form
       setFirstname("");
@@ -170,7 +171,7 @@ export default function StaffRegister() {
       // Return to login page after a delay
       setTimeout(() => {
         navigate("/login");
-      }, 3000);
+      }, 5000);
     } catch (error) {
       const errorData = error.response?.data;
       let errorMessage = "Registration failed. ";
@@ -190,6 +191,45 @@ export default function StaffRegister() {
       setLoading(false);
     }
   };
+
+  if (registrationSuccess) {
+    return (
+      <div className="min-h-screen bg-[#F5EFE7] flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg max-w-md w-full text-center">
+          <div className="mb-6">
+            <img
+              src="../src/assets/denr_logo.png"
+              alt="DENR Logo"
+              className="w-32 mx-auto mb-4"
+            />
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <FaCheckCircle className="text-green-500 text-4xl" />
+            </div>
+            <h2 className="text-2xl font-semibold text-gray-800 mb-2">
+              Registration Successful!
+            </h2>
+            <p className="text-gray-600 mb-6">
+              Your staff account has been registered successfully. Please wait for admin approval to activate your account.
+            </p>
+            <div className="space-y-4">
+              <p className="text-sm text-gray-500">
+                You will be redirected to the login page in a few seconds...
+              </p>
+              <div className="flex justify-center">
+                <button
+                  onClick={() => navigate("/login")}
+                  className="bg-[#213555] text-white px-6 py-2 rounded-md hover:bg-[#1a2a44] transition-colors flex items-center space-x-2"
+                >
+                  <span>Go to Login</span>
+                  <FaArrowLeft className="transform rotate-180" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen justify-center items-center">

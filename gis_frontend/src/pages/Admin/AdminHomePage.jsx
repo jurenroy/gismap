@@ -19,6 +19,7 @@ import {
   FaToggleOff,
   FaCalendar,
   FaCalendarDay,
+  FaChartBar,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
@@ -162,14 +163,55 @@ const NavBar = () => {
 };
 
 // Modal Component
-const AdminDetailsModal = ({ isOpen, onClose, admin }) => {
+const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
+  const [permissions, setPermissions] = useState({
+    certificates: false,
+    users: false,
+    reports: false,
+    settings: false,
+  });
+
+  const handlePermissionToggle = (permission) => {
+    setPermissions(prev => ({
+      ...prev,
+      [permission]: !prev[permission]
+    }));
+  };
+
   if (!isOpen) return null;
+
+  const staffPermissions = [
+    {
+      name: "Certificates",
+      key: "certificates",
+      description: "Access to view and manage certificates",
+      icon: <FaFileAlt className="text-gray-600" />
+    },
+    {
+      name: "Users",
+      key: "users",
+      description: "Can view and manage user data",
+      icon: <FaUsers className="text-gray-600" />
+    },
+    {
+      name: "Reports",
+      key: "reports",
+      description: "Access to generate and view reports",
+      icon: <FaChartBar className="text-gray-600" />
+    },
+    {
+      name: "Settings",
+      key: "settings",
+      description: "Access to system settings",
+      icon: <FaCog className="text-gray-600" />
+    }
+  ];
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
         <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-xl font-bold text-[#213555]">Admin Details</h2>
+          <h2 className="text-xl font-bold text-[#213555]">Staff Registration Details</h2>
           <button
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700"
@@ -183,38 +225,39 @@ const AdminDetailsModal = ({ isOpen, onClose, admin }) => {
             <div>
               <div className="flex items-center space-x-4 mb-6">
                 <img
-                  src="../src/assets/pedro-racoon.gif"
-                  alt="Admin"
-                  className="w-24 h-24 rounded-full"
+                  src="../src/assets/denr_logo.png"
+                  alt="Staff"
+                  className="w-24 h-24 rounded-full object-cover bg-gray-100 p-2"
                 />
                 <div>
                   <h3 className="text-xl font-bold text-[#213555]">
-                    {admin.name}
+                    {staff.first_name} {staff.last_name}
                   </h3>
-                  <p className="text-gray-600">{admin.email}</p>
+                  <p className="text-gray-600">{staff.email}</p>
                   <p className="text-sm text-gray-500">
-                    Requested: {admin.requestedDate}
+                    Requested: {new Date(staff.date_joined).toLocaleString()}
                   </p>
+                  <p className="text-gray-600">Phone: {staff.phone_number}</p>
                 </div>
               </div>
             </div>
 
-            {/* Grid Layout for Grant Access and User Information */}
+            {/* Grid Layout for Staff Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Grant Access (Left Column) */}
+              {/* Grant Access Section */}
               <div className="bg-[#F5EFE7] p-4 rounded-lg">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
                   Grant Access
                 </h4>
                 <div className="space-y-3">
-                  {admin.access.map((permission, index) => (
+                  {staffPermissions.map((permission) => (
                     <div
-                      key={index}
+                      key={permission.key}
                       className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors"
                     >
                       <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100">
-                          <FaBox className="text-gray-600" />
+                          {permission.icon}
                         </div>
                         <div>
                           <p className="font-medium text-[#213555]">
@@ -227,18 +270,10 @@ const AdminDetailsModal = ({ isOpen, onClose, admin }) => {
                       </div>
                       <div className="flex items-center space-x-2">
                         <button
-                          onClick={() => {
-                            // Toggle permission
-                            const updatedAdmin = { ...admin };
-                            updatedAdmin.access[index] = {
-                              ...permission,
-                              granted: !permission.granted,
-                            };
-                            // setSelectedAdmin(updatedAdmin);
-                          }}
+                          onClick={() => handlePermissionToggle(permission.key)}
                           className="relative w-12 h-6 rounded-full transition-colors cursor-pointer"
                           style={{
-                            backgroundColor: permission.granted
+                            backgroundColor: permissions[permission.key]
                               ? "#4CAF50"
                               : "#ccc",
                           }}
@@ -246,7 +281,7 @@ const AdminDetailsModal = ({ isOpen, onClose, admin }) => {
                           <span
                             className="absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform"
                             style={{
-                              transform: permission.granted
+                              transform: permissions[permission.key]
                                 ? "translateX(24px)"
                                 : "translateX(0)",
                             }}
@@ -258,112 +293,41 @@ const AdminDetailsModal = ({ isOpen, onClose, admin }) => {
                 </div>
               </div>
 
-              {/* User Information (Right Column) */}
+              {/* Action Buttons */}
               <div className="bg-[#F5EFE7] p-4 rounded-lg">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
-                  Additional Information
+                  Account Approval
                 </h4>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-gray-600">Role</p>
-                    <p className="font-medium text-[#213555]">{admin.role}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Department</p>
-                    <p className="font-medium text-[#213555]">
-                      {admin.department}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Location</p>
-                    <p className="font-medium text-[#213555]">
-                      {admin.location}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Contact</p>
-                    <p className="font-medium text-[#213555]">
-                      {admin.contact}
-                    </p>
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-600">
+                    Please review the staff member's information and selected permissions carefully before approving or denying their registration.
+                  </p>
+                  <div className="flex space-x-4">
+                    <button
+                      onClick={() => {
+                        onStaffAction(staff.id, 'approve', permissions);
+                        onClose();
+                      }}
+                      className="flex-1 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors flex items-center justify-center space-x-2"
+                    >
+                      <FaCheckCircle />
+                      <span>Approve Registration</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        onStaffAction(staff.id, 'deny');
+                        onClose();
+                      }}
+                      className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition-colors flex items-center justify-center space-x-2"
+                    >
+                      <FaTimesCircle />
+                      <span>Deny Registration</span>
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-          {/* Activity Log */}
-          <div className="mt-6">
-            <h4 className="text-lg font-semibold text-[#213555] mb-4">Activity Log</h4>
-            <div className="bg-[#F5EFE7] p-4 rounded-lg">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Date
-                      </th>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Action
-                      </th>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Details
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {admin.activityLog.map((log, index) => (
-                      <tr key={index} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                          <p className="text-sm text-gray-700">
-                            {log.timestamp}
-                          </p>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                          <p className="text-sm font-medium text-[#213555]">
-                            {log.action}
-                          </p>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                          <p className="text-sm text-gray-600">
-                            {log.details || "No additional details"}
-                          </p>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="border-t p-4 flex justify-end space-x-2">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => {
-              // Handle approve action
-              console.log("Approve clicked");
-              onClose();
-            }}
-            className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors flex items-center space-x-2"
-          >
-            <FaCheckCircle className="text-sm" />
-            <span>Approve</span>
-          </button>
-          <button
-            onClick={() => {
-              // Handle reject action
-              console.log("Reject clicked");
-              onClose();
-            }}
-            className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors flex items-center space-x-2"
-          >
-            <FaTimesCircle className="text-sm" />
-            <span>Reject</span>
-          </button>
         </div>
       </div>
     </div>
@@ -376,6 +340,7 @@ const AdminHomePage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState("October");
   const [activeFilter, setActiveFilter] = useState("Today");
+  const [pendingStaff, setPendingStaff] = useState([]);
   const [stats, setStats] = useState({
     totalUsers: 40689,
     totalCertificates: 10293,
@@ -385,6 +350,30 @@ const AdminHomePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
+
+  // Fetch pending staff registrations
+  const fetchPendingStaff = async () => {
+    try {
+      const response = await api.get('/staff/pending/');
+      setPendingStaff(response.data);
+    } catch (error) {
+      console.error('Error fetching pending staff:', error);
+    }
+  };
+
+  // Handle staff approval/denial
+  const handleStaffAction = async (userId, action, permissions) => {
+    try {
+      await api.post(`/staff/approve/${userId}/`, { action, permissions });
+      // Refresh the pending staff list
+      fetchPendingStaff();
+      // Show success message
+      alert(`Staff ${action === 'approve' ? 'approved' : 'denied'} successfully`);
+    } catch (error) {
+      console.error('Error handling staff action:', error);
+      alert('Error processing staff action');
+    }
+  };
 
   useEffect(() => {
     const authData = JSON.parse(localStorage.getItem('adminAuthData') || '{}');
@@ -398,6 +387,8 @@ const AdminHomePage = () => {
 
     setIsAuthorized(true);
     setIsLoading(false);
+    // Fetch pending staff registrations when component mounts
+    fetchPendingStaff();
   }, [navigate]);
 
   if (isLoading) {
@@ -412,125 +403,8 @@ const AdminHomePage = () => {
     return null;
   }
 
-  // Sample admin data
-  const admins = [
-    {
-      id: 1,
-      name: "John Doe",
-      email: "john.doe@example.com",
-      requestedDate: "2025-03-21 14:28",
-      role: "Senior Admin",
-      department: "Certificates Department",
-      location: "Manila",
-      contact: "+63 912 345 6789",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Reports",
-          description: "Access to all system reports",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-21 14:28",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-21 14:29",
-          details: "Requested additional permissions for certificate management",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-21 14:35",
-          details: "Successful login from IP: 192.168.1.100",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-21 14:40",
-          details: "Certificates permission granted by superadmin",
-        },
-        {
-          action: "Certificate Request",
-          timestamp: "2025-03-21 14:45",
-          details: "Requested certificate for user ID: 12345",
-        },
-      ],
-    },
-    {
-      id: 2,
-      name: "Jane Smith",
-      email: "jane.smith@example.com",
-      requestedDate: "2025-03-20 09:45",
-      role: "Junior Admin",
-      department: "User Management",
-      location: "Cebu",
-      contact: "+63 998 765 4321",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-20 09:45",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-20 09:46",
-          details: "Requested user management permissions",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-20 09:50",
-          details: "Successful login from IP: 192.168.1.101",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-20 09:55",
-          details: "Users permission granted by superadmin",
-        },
-        {
-          action: "User Management",
-          timestamp: "2025-03-20 10:00",
-          details: "Reviewed user accounts for department: User Management",
-        },
-      ],
-    },
-  ];
-
-  const handleRowClick = (admin) => {
-    setSelectedAdmin(admin);
+  const handleRowClick = (staff) => {
+    setSelectedAdmin(staff);
     setIsModalOpen(true);
   };
 
@@ -587,6 +461,64 @@ const AdminHomePage = () => {
           />
         </div>
 
+        {/* Pending Staff Registrations Section */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h2 className="text-2xl font-semibold mb-4">Pending Staff Registrations</h2>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Joined</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {pendingStaff.map((staff) => (
+                  <tr key={staff.id} 
+                      className="hover:bg-gray-50 cursor-pointer"
+                      onClick={() => {
+                        setSelectedAdmin(staff);
+                        setIsModalOpen(true);
+                      }}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {staff.first_name} {staff.last_name}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">{staff.email}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">{staff.phone_number}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {new Date(staff.date_joined).toLocaleDateString()}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex space-x-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedAdmin(staff);
+                            setIsModalOpen(true);
+                          }}
+                          className="bg-[#213555] text-white px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                        >
+                          View Details
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {pendingStaff.length === 0 && (
+                  <tr>
+                    <td colSpan="5" className="px-6 py-4 text-center text-gray-500">
+                      No pending staff registrations
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Admin Account Requests Table */}
         <div className="mt-12 mb-8">
           <div className="flex justify-between items-center mb-4">
@@ -613,7 +545,7 @@ const AdminHomePage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {admins.map((admin) => (
+                {/*admins.map((admin) => (
                   <tr
                     key={admin.id}
                     className="hover:bg-gray-50 transition-colors cursor-pointer"
@@ -633,7 +565,7 @@ const AdminHomePage = () => {
                       </p>
                     </td>
                   </tr>
-                ))}
+                ))*/}
               </tbody>
             </table>
           </div>
@@ -709,7 +641,7 @@ const AdminHomePage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {admins.map((admin) => (
+                {/*admins.map((admin) => (
                   <tr
                     key={admin.id}
                     className="hover:bg-gray-50 transition-colors cursor-pointer"
@@ -736,7 +668,7 @@ const AdminHomePage = () => {
                       </p>
                     </td>
                   </tr>
-                ))}
+                ))*/}
               </tbody>
             </table>
           </div>
@@ -775,7 +707,7 @@ const AdminHomePage = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
-                      {selectedLog.activityLog.map((log, index) => (
+                      {/*selectedLog.activityLog.map((log, index) => (
                         <tr key={index} className="hover:bg-gray-50 transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
                             <p className="text-sm text-gray-700">
@@ -793,7 +725,7 @@ const AdminHomePage = () => {
                             </p>
                           </td>
                         </tr>
-                      ))}
+                      ))*/}
                     </tbody>
                   </table>
                 </div>
@@ -806,7 +738,8 @@ const AdminHomePage = () => {
       <AdminDetailsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        admin={selectedAdmin}
+        staff={selectedAdmin}
+        onStaffAction={handleStaffAction}
       />
     </div>
   );

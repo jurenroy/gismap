@@ -68,22 +68,28 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             user.phone_number = phone_number
             user.is_active = False
             
-            # Set role
+            # Set role based on role_id
             role_id = validated_data.get('role_id')
-            if role_id:
-                try:
-                    role = Role.objects.get(id=int(role_id))
-                    user.role = role
-                except (Role.DoesNotExist, ValueError):
-                    logger.error(f"Invalid role_id: {role_id}")
-                    # Default to user role (id=3)
+            logger.info(f"Setting role_id: {role_id}")
+            
+            try:
+                # Convert role_id to int if it's a string
+                role_id = int(role_id) if role_id else 3
+                role = Role.objects.get(id=role_id)
+                user.role = role
+                logger.info(f"Role set to: {role.name} (id: {role.id})")
+            except (Role.DoesNotExist, ValueError) as e:
+                logger.error(f"Error setting role: {str(e)}")
+                # Default to user role (id=3) only if role_id was not specified
+                if not role_id:
                     user.role = Role.objects.get(id=3)
-            else:
-                # Default to user role (id=3)
-                user.role = Role.objects.get(id=3)
+                    logger.info("Defaulted to user role (id: 3)")
+                else:
+                    # If role_id was specified but invalid, raise the error
+                    raise serializers.ValidationError(f"Invalid role_id: {role_id}")
             
             # Save the changes
-            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'role'])
+            user.save()
             
             # Verify the data was saved
             user.refresh_from_db()
@@ -120,6 +126,24 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
         }
         logger.info(f"Returning user data: {data}")
         return data
+
+class StaffUserCreateSerializer(CustomUserCreateSerializer):
+    class Meta(CustomUserCreateSerializer.Meta):
+        model = User
+        fields = tuple(User.REQUIRED_FIELDS) + (
+            User.USERNAME_FIELD,
+            "password",
+            "first_name",
+            "last_name",
+            "email",
+            "phone_number",
+            "role_id",
+        )
+
+    def perform_create(self, validated_data):
+        # Always set role_id to 2 (staff) for staff registration
+        validated_data['role_id'] = 2
+        return super().perform_create(validated_data)
 
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):

@@ -17,9 +17,10 @@ from .serializers import (
     StaffSerializer, 
     StaffLoginSerializer,
     CustomTokenObtainPairSerializer,
-    PolygonsSerializer
+    PolygonsSerializer,
+    StaffUserCreateSerializer  # Add this line
 )
-from gis.models import User, Staff, Polygons, RequestForm, RequestFile, generate_index_code
+from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code
 import datetime
 import uuid
 import tempfile
@@ -49,10 +50,8 @@ from rest_framework import status
 from djoser.views import UserViewSet
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from gis.models import RequestForm, RequestFile
-from gis.decorators import has_permission
+
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -148,7 +147,27 @@ class CustomUserViewSet(UserViewSet):
             self.permission_classes = [AllowAny]
         return super().get_permissions()
 
-# Custom permission class for staff user check
+    def create(self, request, *args, **kwargs):
+        # Log the incoming request data
+        logger.info(f"Creating user with data: {request.data}")
+        
+        # Ensure role_id is properly handled
+        role_id = request.data.get('role_id')
+        if role_id:
+            try:
+                role_id = int(role_id)
+                if role_id not in [1, 2, 3]:  # Valid role IDs
+                    raise ValueError(f"Invalid role_id: {role_id}")
+            except (TypeError, ValueError) as e:
+                return Response(
+                    {"role_id": [f"Invalid role_id: {role_id}. Must be 1 (admin), 2 (staff), or 3 (user)"]},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        
+        # Call parent create method
+        return super().create(request, *args, **kwargs)
+
+
 class IsStaffUser(BasePermission):
     def has_permission(self, request, view):
         return request.user and request.user.is_staff
@@ -1061,7 +1080,6 @@ class CreatePolygonView(APIView):
     permission_classes = [IsAuthenticated]
     http_method_names = ['get', 'post']  # Explicitly allow POST method
     
-    @has_permission('view_requests')
     def get(self, request, request_form_id):
         """
         Retrieve polygons associated with a request form
@@ -1206,7 +1224,6 @@ class CreatePolygonView(APIView):
             print(f"Error in polygon retrieval: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
-    @has_permission('create_requests')
     def post(self, request, request_form_id=None):
         """
         Create a new polygon associated with a request form
@@ -1256,7 +1273,6 @@ class UserRequestFormsView(APIView):
     permission_classes = [IsAuthenticated]
     authentication_classes = [JWTAuthentication]  # Add this line
     
-    @has_permission('view_requests')
     def get(self, request):
         try:
             print(f"Debug: request.user = {request.user}")
@@ -1413,7 +1429,6 @@ class UserFormsByUserIdView(APIView):
 class AdminRequestFormsView(APIView):
     permission_classes = [IsAuthenticated]
     
-    @has_permission('manage_users')
     def get(self, request):
         # Check if a user_id query parameter is provided
         user_id = request.query_params.get('user_id')
@@ -1487,7 +1502,6 @@ class AdminRequestFormsView(APIView):
         
         return Response(response_data)
 
-    @has_permission('approve_requests')
     def post(self, request, form_id, action):
         try:
             # Get the request form
@@ -1707,7 +1721,6 @@ class RequestFileDownloadView(APIView):
 class StaffDashboardView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
     
-    @has_permission('review_requests')
     def get(self, request):
         try:
             # Get the current user
@@ -1813,3 +1826,58 @@ class CustomActivationView(APIView):
                 {'detail': str(e)},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+class StaffRegistrationView(generics.CreateAPIView):
+    queryset = User.objects.all()
+    serializer_class = StaffUserCreateSerializer
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        logger.info(f"Staff registration request data: {request.data}")
+        return super().post(request, *args, **kwargs)
+
+class StaffApprovalView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get all pending staff registrations"""
+        if not request.user.role_id == 1:  # Only superadmin (role_id=1) can access
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Get all inactive staff accounts
+        pending_staff = User.objects.filter(is_active=False, role_id=2)
+        data = []
+        for staff in pending_staff:
+            data.append({
+                'id': staff.id,
+                'username': staff.username,
+                'email': staff.email,
+                'first_name': staff.first_name,
+                'last_name': staff.last_name,
+                'phone_number': staff.phone_number,
+                'date_joined': staff.date_joined
+            })
+        return Response(data)
+
+    def post(self, request, user_id):
+        """Approve or deny staff registration"""
+        if not request.user.role_id == 1:  # Only superadmin can approve/deny
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+        
+        action = request.data.get('action')
+        if action not in ['approve', 'deny']:
+            return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            staff_user = User.objects.get(id=user_id, role_id=2)
+            
+            if action == 'approve':
+                staff_user.is_active = True
+                staff_user.save()
+                return Response({"message": f"Staff user {staff_user.username} has been approved"})
+            else:
+                staff_user.delete()  # Or you might want to just mark them as rejected instead of deleting
+                return Response({"message": f"Staff user {staff_user.username} has been denied"})
+                
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
