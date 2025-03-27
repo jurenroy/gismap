@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { IoClose } from "react-icons/io5";
 
 const CloseMap = () => {
   const [fade, setFade] = useState(false);
-  const navigate = useNavigate();
 
   const handleClose = () => {
     setFade(true);
     setTimeout(() => {
-      navigate("/user/homepage");
-    }, 300); // Adjust the timeout duration to match your CSS transition duration
+      window.close();
+    }, 300);
   };
 
   return (

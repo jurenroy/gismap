@@ -603,13 +603,6 @@ const PolygonSubmitButton = ({
       // Set success message
       setSuccess(successMessage);
       
-      // Only navigate if we have a request form ID
-      const requestFormId = localStorage.getItem("request_form_id");
-      if (requestFormId) {
-        console.log(`Request form ID found: ${requestFormId}. Navigating back to form page...`);
-        navigate("/user/homepage");
-      }
-      
     } catch (error) {
       console.error("Error saving polygon data:", error);
       toast.error("Failed to save polygon data. Please try again.");
