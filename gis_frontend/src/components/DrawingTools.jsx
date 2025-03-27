@@ -1323,36 +1323,12 @@ const DrawingTools = () => {
   }, [map]);
 
   useEffect(() => {
-    // Function to handle beforeunload event
-    const handleBeforeUnload = (e) => {
-      // Check if there are any drawn items on the map
-      let hasDrawings = false;
-
-      if (drawnItemsRef.current) {
-        drawnItemsRef.current.eachLayer(() => {
-          hasDrawings = true;
-        });
-      }
-
-      // Check if the polygon submission was completed
-      const isSubmissionCompleted = localStorage.getItem("polygon_submission_completed") === "true";
-      
-      // Only show warning if there are unsaved changes and submission is not completed
-      if ((hasUnsavedChanges || hasDrawings) && !isSubmissionCompleted) {
-        // Standard way of showing a confirmation dialog
-        const message =
-          "You have unsaved changes or drawings on the map. If you leave, your changes will be lost.";
-        e.returnValue = message; // Standard for most browsers
-        return message; // For some older browsers
-      }
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-
-    // Clean up the event listener when component unmounts
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+    // Separate effect for hasUnsavedChanges to update the submission status
+    if (!hasUnsavedChanges && drawnItemsRef.current?.getLayers().length === 0) {
+      localStorage.setItem("polygon_submission_completed", "true");
+    } else {
+      localStorage.removeItem("polygon_submission_completed");
+    }
   }, [hasUnsavedChanges]);
 
   /**
