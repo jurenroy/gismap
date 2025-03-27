@@ -35,3 +35,16 @@
 .menu-item.active {
   background-color: rgba(33, 53, 85, 0.1);
 }
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: none;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #dddddd;
+  border-radius: 4px;
+}

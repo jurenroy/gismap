@@ -3,15 +3,74 @@ from django.contrib.gis.db import models
 from django.contrib.auth.models import AbstractUser
 import uuid
 import logging
+from django.core.validators import MinValueValidator, MaxValueValidator
+import datetime
+from django.conf import settings
+import os
+
+from django.db.models.functions import Now
+from django.utils.timezone import now
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from django.contrib.gis.geos import GEOSGeometry
 
 logger = logging.getLogger(__name__)
 
+
+
+class Role(models.Model):
+    
+    ADMIN = 'admin'
+    STAFF = 'staff'
+    USER = 'user'
+
+    ROLE_CHOICES = [
+        (ADMIN, 'Admin'),
+        (STAFF, 'Staff'),
+        (USER, 'User'),
+    ]
+    
+    name = models.CharField(max_length=50, unique=True, choices=ROLE_CHOICES)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+class Permission(models.Model):
+    
+    VIEW_REQUESTS = 'view_requests'
+    CREATE_REQUESTS = 'create_requests'
+    APPROVE_REQUESTS = 'approve_requests'
+    REVIEW_REQUESTS = 'review_requests'
+    MANAGE_USERS = 'manage_users'
+
+    PERMISSION_CHOICES = [
+    (VIEW_REQUESTS, 'View Requests'),
+    (CREATE_REQUESTS, 'Create Requests'),
+    (APPROVE_REQUESTS, 'Approve Requests'),
+    (REVIEW_REQUESTS, 'Review Requests'),
+    (MANAGE_USERS, 'Manage Users'),
+]
+    
+    name = models.CharField(max_length=50, unique=True)
+    codename = models.CharField(max_length=50, unique=True, choices=PERMISSION_CHOICES)
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+    
+    
 # Create your models here.
 class User(AbstractUser):
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
-    email = models.EmailField(unique=True)  # Make email field unique
+    email = models.EmailField(unique=True)
+    phone_number = models.CharField(max_length=11, default="")
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
 
     def save(self, *args, **kwargs):
         # Log the incoming data
@@ -43,69 +102,152 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.get_full_name()}  - {self.email}"
-
-class Admin(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-
-    def __str__(self):
-        return self.user.get_full_name()
-
-class Proponent(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255, null=True, blank=True)
-
-    def __str__(self):
-        return self.name
-
-class Type(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255, null=True, blank=True)
-
-    def __str__(self):
-        return self.name
-
-class AreaAssessment(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    assessedBy = models.ForeignKey(User, null=True, blank=True,  on_delete=models.CASCADE)
-    proponent = models.ForeignKey(Proponent, null=True, blank=True, on_delete=models.CASCADE)
-    type = models.ForeignKey(Type, on_delete=models.CASCADE)
-
-    shape_length = models.FloatField()
-    shape_area = models.FloatField()
-    sitio = models.CharField(max_length=255, null=True, blank=True)
-    barangay = models.CharField(max_length=255, null=True, blank=True)
-    municipality = models.CharField(max_length=255, null=True, blank=True)
-    index_code = models.CharField(max_length=255, null=True, blank=True)
-    province = models.CharField(max_length=255, null=True, blank=True)
+    
+class RolePermission(models.Model):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE)
+    permission = models.ForeignKey(Permission, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('role', 'permission')
+
+class Staff(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    username = models.CharField(max_length=150, unique=True)
+    email = models.EmailField(unique=True)
+    password = models.CharField(max_length=128)  # Will store hashed password
+    first_name = models.CharField(max_length=150)
+    middle_name = models.CharField(max_length=150, null=True, blank=True)
+    last_name = models.CharField(max_length=150)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=now)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.proponent.name} - {self.type.name} - {self.sitio} - {self.barangay} - {self.municipality} - {self.province}"
+        return f"{self.first_name} {self.last_name} ({self.username})"
 
+    class Meta:
+        verbose_name = 'Staff User'
+        verbose_name_plural = 'Staff Users'
+        
+        
+        
+        
+        
+        
+        
+class RequestForm(models.Model):
+    """Model for request forms submitted by users."""
+    TRANSACTION_TYPES = [
+        ('CRT', 'CRT'),
+        ('GIR', 'GIR'),
+        ('SLF', 'SLF'),
+    ]
 
-class Document(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255, null=True, blank=True)
-    document = models.FileField(upload_to='documents/')
-    area_assessment = models.ForeignKey(AreaAssessment, on_delete=models.CASCADE)
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('on_review', 'On Review'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
 
-class LandParcel(models.Model):
-    fid = models.AutoField(primary_key=True)
-    shape = models.PolygonField()  # Stores polygon geometry
-    shape_length = models.FloatField()
-    shape_area = models.FloatField()
-    sitio = models.CharField(max_length=255, blank=True, null=True)
+    transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requests")
+    transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPES)
+    index_code = models.CharField(max_length=50, unique=True, blank=True)  # Auto-generated
     barangay = models.CharField(max_length=255)
     municipal = models.CharField(max_length=255)
-    assessed_by = models.CharField(max_length=255, blank=True, null=True)
-    index_code = models.CharField(max_length=50, unique=True)
-    proponent = models.CharField(max_length=255, blank=True, null=True)
     province = models.CharField(max_length=255)
-    type = models.CharField(max_length=100)
-    month = models.IntegerField()
-    year = models.IntegerField()
+    sitio = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    proponent = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
+                                  null=True, blank=True, related_name="approved_requests")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name="reviewed_requests")
+    reviewing_staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name="reviewing_forms")
+    rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name="rejected_requests")
+
+    def save(self, *args, **kwargs):
+        # Auto-generate index_code if not provided
+        if not self.index_code:
+            self.index_code = generate_index_code(self.transaction_type)
+        super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.municipal}, {self.province} - {self.index_code}"
+        return f"{self.transaction_type} - {self.index_code}"
+
+
+def upload_to(instance, filename):
+    """Organizes file uploads into folders based on request ID"""
+    # Ensure transaction_id exists and is not None
+    if hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
+        return f"request_files/{instance.request_form.transaction_id}/{filename}"
+    else:
+        # Fallback to a generic folder if transaction_id is not available
+        return f"request_files/general/{filename}"
+
+
+class RequestFile(models.Model):
+    FILE_TYPES = [
+        ('pdf', 'PDF'),
+        ('shp', 'SHP'),
+        ('kml', 'KML'),
+        ('gpx', 'GPX'),
+        ('jpeg', 'JPEG'),
+        ('png', 'PNG'),
+    ]
+
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField(upload_to=upload_to)
+    file_name = models.CharField(max_length=255, blank=True, null=True)
+    file_type = models.CharField(max_length=10, choices=FILE_TYPES)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        # If file_name is not set, use the original filename from the uploaded file
+        if not self.file_name and self.file:
+            self.file_name = os.path.basename(self.file.name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.file_type} - {self.file_name or self.file.name}"
+    
+
+class Polygons(models.Model):
+    GEOMETRY_TYPES = [
+        ('Polygon', 'Polygon'),
+        ('LineString', 'LineString'),
+        ('Point', 'Point'),
+    ]
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, blank=True)
+    transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, null=True, blank=True)
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)  
+    geometry = models.GeometryField(srid=4326)  # Stores actual geometry (polygon, line, or point)
+    geometry_type = models.CharField(max_length=20, choices=GEOMETRY_TYPES, default='Polygon')
+    shape_length = models.FloatField(null=True, blank=True)
+    shape_area = models.FloatField(null=True, blank=True)
+    latitude = models.FloatField(null=True, blank=True)  # Centroid or point latitude
+    longitude = models.FloatField(null=True, blank=True)  # Centroid or point longitude
+
+    def __str__(self):
+        """String representation of the polygon"""
+        if self.request_form:
+            return f"{self.geometry_type} for {self.request_form.index_code}"
+        return f"Standalone {self.geometry_type}"
+    
+    
+
+
+def generate_index_code(transaction_type):
+    """Auto-generate index code based on transaction type and date."""
+    from datetime import datetime
+    year_month = datetime.now().strftime("%Y%m")  # Format as YYYYMM without slashes
+    count = RequestForm.objects.filter(transaction_type=transaction_type).count() + 1
+    # Use the transaction_type directly as the prefix
+    return f"{transaction_type}-{year_month}{count:04d}"  # Example: CRT-2025030001

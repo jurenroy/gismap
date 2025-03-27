@@ -1,68 +1,119 @@
 // ProtectedRoute Component
-// Ensures that the user is authenticated before accessing certain routes.
+// Ensures that the user is authenticated and has the required permissions before accessing certain routes.
 import { Navigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import api from "../api";
 import { REFRESH_TOKEN, ACCESS_TOKEN } from "../constants";
 import { useState, useEffect } from "react";
+import { usePermissions } from "../context/PermissionContext";
 
-function ProtectedRoute({ children }) {
-  // State to track if the user is authorized
+function ProtectedRoute({ children, requiredPermission }) {
   const [isAuthorized, setIsAuthorized] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
 
-  // Effect to check authentication status on mount
-  useEffect(() => {
-    auth().catch((error) => {
-      console.error(error);
-      setIsAuthorized(false);
-    });
-  }, []);
-
-  // mao pud ni ang overall refresh token functions...
-  // dri gikan or ang mag bahala para sa refresh token nato mga sirs
   // Function to refresh the access token using the refresh token
   const refreshToken = async () => {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN);
+    if (!refreshToken) {
+      setIsAuthorized(false);
+      setIsLoading(false);
+      return false;
+    }
+
     try {
-      // Request a new access token from the backend
       const response = await api.post("/auth/jwt/refresh/", {
         refresh: refreshToken,
-      }); // mag try siya og send og response sa kani nga route with the refresh token nga maoy mag hatag saatoa og bago nga access token
-      if (response.status === 200) {
-        // Store the new access token in localStorage
-        localStorage.setItem(ACCESS_TOKEN, response.data.access); // kung successful ang pag send sa refresh token, i store ang bago na access token sa local storage
-      } else {
-        setIsAuthorized(false);
+      });
+      
+      if (response.status === 200 && response.data.access) {
+        localStorage.setItem(ACCESS_TOKEN, response.data.access);
+        return true;
       }
+      
+      throw new Error('Invalid refresh response');
     } catch (error) {
-      console.error(error);
+      console.error('Token refresh failed:', error);
+      localStorage.removeItem(ACCESS_TOKEN);
+      localStorage.removeItem(REFRESH_TOKEN);
+      localStorage.removeItem('userData');
+      localStorage.removeItem('userPermissions');
       setIsAuthorized(false);
+      setIsLoading(false);
+      return false;
     }
   };
 
-  // Function to check if the access token is valid and refresh if needed
-  const auth = async () => {
-    const token = localStorage.getItem(ACCESS_TOKEN);
-    if (!token) {
-      setIsAuthorized(false);
-      return;
+  // Function to check token validity
+  const isTokenValid = (token) => {
+    try {
+      const decoded = jwtDecode(token);
+      const now = Date.now() / 1000;
+      return decoded.exp > now;
+    } catch {
+      return false;
     }
-    const decoded = jwtDecode(token);
-    const tokenExpiration = decoded.exp;
-    const now = Date.now() / 1000; // para ang date in seconds
+  };
 
-    if (tokenExpiration < now) {
-      await refreshToken();
-    } else {
+  useEffect(() => {
+    const checkAuth = async () => {
+      let accessToken = localStorage.getItem(ACCESS_TOKEN);
+
+      // If no access token, try refresh token
+      if (!accessToken) {
+        const refreshed = await refreshToken();
+        if (!refreshed) {
+          setIsAuthorized(false);
+          setIsLoading(false);
+          return;
+        }
+        accessToken = localStorage.getItem(ACCESS_TOKEN);
+      }
+
+      // Check if access token is expired
+      if (!isTokenValid(accessToken)) {
+        const refreshed = await refreshToken();
+        if (!refreshed) {
+          setIsAuthorized(false);
+          setIsLoading(false);
+          return;
+        }
+        accessToken = localStorage.getItem(ACCESS_TOKEN);
+      }
+
+      // At this point we have a valid access token
       setIsAuthorized(true);
-    }
-  };
+      setIsLoading(false);
+    };
 
-  if (isAuthorized === null) {
-    return <div>Loading...</div>;
+    checkAuth();
+  }, []);
+
+  // Show loading spinner while checking auth or permissions
+  if (isLoading || permissionsLoading) {
+    return (
+      <div className="flex justify-center items-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
   }
 
-  return isAuthorized ? children : <Navigate to="/user/login" />;
+  // If not authorized, redirect to login
+  if (!isAuthorized) {
+    return <Navigate to="/" />;
+  }
+
+  // If permission is required but user doesn't have it
+  if (requiredPermission && !hasPermission(requiredPermission)) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen">
+        <div className="text-red-500 text-xl mb-4">Access Denied</div>
+        <div className="text-gray-600">You don't have permission to access this page.</div>
+      </div>
+    );
+  }
+
+  return children;
 }
 
 export default ProtectedRoute;

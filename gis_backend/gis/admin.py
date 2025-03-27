@@ -1,6 +1,7 @@
 from django.contrib import admin
-from .models import User, Proponent, Type, AreaAssessment
+from .models import User, Polygons, Staff
 from django.contrib.auth.admin import UserAdmin as DefaultUserAdmin
+from django.contrib.gis.admin import GISModelAdmin
 
 # Register your models here.
 class UserAdmin(DefaultUserAdmin):
@@ -18,11 +19,25 @@ class UserAdmin(DefaultUserAdmin):
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('username', 'email', 'first_name', 'middle_name', 'last_name', 'password1', 'password2'),
+            'fields': ('username', 'email', 'password1', 'password2', 'first_name', 'middle_name', 'last_name'),
         }),
     )
 
+class PolygonModelAdmin(GISModelAdmin):
+    list_display = ['id', 'shape_length', 'shape_area', 'latitude', 'longitude']  # Update with existing fields
+    search_fields = ['id']
+
+class StaffAdmin(admin.ModelAdmin):
+    list_display = ('username', 'email', 'first_name', 'last_name', 'is_active', 'created_at')
+    search_fields = ('username', 'email', 'first_name', 'last_name')
+    list_filter = ('is_active',)
+    fieldsets = (
+        (None, {'fields': ('username', 'password')}),
+        ('Personal info', {'fields': ('first_name', 'middle_name', 'last_name', 'email')}),
+        ('Status', {'fields': ('is_active',)}),
+    )
+
 admin.site.register(User, UserAdmin)
-admin.site.register(Proponent)
-admin.site.register(Type)
-admin.site.register(AreaAssessment)
+admin.site.register(Polygons, PolygonModelAdmin)
+admin.site.register(Staff, StaffAdmin)
+

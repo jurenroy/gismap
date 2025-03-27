@@ -17,11 +17,38 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenRefreshView
-from api.views import CustomTokenObtainPairView, CustomUserViewSet, AdminHomePageView
+from api.views import (
+    CustomTokenObtainPairView, 
+    CustomUserViewSet, 
+    PolygonViewSet,
+    StaffLoginView,
+    StaffDashboardView,
+    StaffRegistrationView,
+    StaffApprovalView,
+    ApprovedStaffView
+)
 from rest_framework.routers import DefaultRouter
+from rest_framework import permissions
+from drf_yasg.views import get_schema_view
+from drf_yasg import openapi
+
+# Schema view for API documentation
+schema_view = get_schema_view(
+   openapi.Info(
+      title="DENR MGB API",
+      default_version='v1',
+      description="API documentation for DENR MGB application",
+      terms_of_service="https://www.google.com/policies/terms/",
+      contact=openapi.Contact(email="contact@denr.local"),
+      license=openapi.License(name="BSD License"),
+   ),
+   public=True,
+   permission_classes=(permissions.AllowAny,),
+)
 
 router = DefaultRouter()
 router.register("users", CustomUserViewSet, basename="users")
+router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -29,12 +56,28 @@ urlpatterns = [
     # API routes
     path('api/', include('api.urls')),
 
-    # Djoser authentication routes (place these first)
+    # Custom user registration/login routes (place these first)
+    path('auth/', include(router.urls)),
+    
+    # Djoser authentication routes
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),  # Include JWT endpoints for Djoser
 
-    # Custom user registration/login routes
-    path('auth/', include(router.urls)),
+    # Custom token endpoints
     path('auth/jwt/create/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/jwt/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+
+    # Staff specific routes
+    path('staff/register/', StaffRegistrationView.as_view(), name='staff-register'),
+    path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
+    path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
+    path('staff/pending/', StaffApprovalView.as_view(), name='staff-pending'),
+    path('staff/approve/<int:user_id>/', StaffApprovalView.as_view(), name='staff-approve'),
+    path('staff/approved/', ApprovedStaffView.as_view(), name='staff-approved'),
+    path('staff/approved/<int:user_id>/', ApprovedStaffView.as_view(), name='staff-toggle-status'),
+
+    # API Documentation
+    path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),
+    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
+    path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
 ]
