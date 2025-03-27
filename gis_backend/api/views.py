@@ -1285,6 +1285,7 @@ class UserRequestFormsView(APIView):
                         assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
                     else:
                         assessor_name = form.approved_by.username
+                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
                 
                 # Get the reviewer's name if available
                 reviewer_name = None
@@ -1314,8 +1315,14 @@ class UserRequestFormsView(APIView):
                     "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
                     "user_email": form.user.email if form.user else "",
                     "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "assessor": assessor_name,
-                    "reviewer": reviewer_name,
+                    "approved_by": assessor_name,
+                    "approved_by_id": form.approved_by.id if form.approved_by else None,
+                    "approved_by_username": form.approved_by.username if form.approved_by else None,
+                    "approved_by_name": assessor_name,  # Add this line
+                    "reviewed_by": reviewer_name,
+                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
+                    "reviewing_staff_name": reviewer_name,
+                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
                     "pdf_file": pdf_file,
                     "barangay": form.barangay,
                     "municipal": form.municipal,
@@ -1344,6 +1351,7 @@ class UserFormsByUserIdView(APIView):
             
             # Get all request forms for the user
             request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
+            
             logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
             
             # Prepare the response data
@@ -1359,6 +1367,7 @@ class UserFormsByUserIdView(APIView):
                         assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
                     else:
                         assessor_name = form.approved_by.username
+                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
                 
                 # Get the reviewer's name if available
                 reviewer_name = None
@@ -1388,8 +1397,14 @@ class UserFormsByUserIdView(APIView):
                     "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
                     "user_email": form.user.email if form.user else "",
                     "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "assessor": assessor_name,
-                    "reviewer": reviewer_name,
+                    "approved_by": assessor_name,
+                    "approved_by_id": form.approved_by.id if form.approved_by else None,
+                    "approved_by_username": form.approved_by.username if form.approved_by else None,
+                    "approved_by_name": assessor_name,  # Add this line
+                    "reviewed_by": reviewer_name,
+                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
+                    "reviewing_staff_name": reviewer_name,
+                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
                     "pdf_file": pdf_file,
                     "barangay": form.barangay,
                     "municipal": form.municipal,
@@ -1450,7 +1465,10 @@ class AdminRequestFormsView(APIView):
                         assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
                     else:
                         assessor_name = form.approved_by.username
-                    
+                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
+                else:
+                    logger.info(f"No approver found for form {form.id}")
+                
                 # Get the reviewer's name if available
                 reviewer_name = None
                 if form.reviewed_by:
@@ -1458,7 +1476,8 @@ class AdminRequestFormsView(APIView):
                         reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
                     else:
                         reviewer_name = form.reviewed_by.username
-
+                    logger.info(f"Reviewer name for form {form.id}: {reviewer_name}")
+                
                 # Get the PDF file if available
                 pdf_file = None
                 request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
@@ -1480,7 +1499,13 @@ class AdminRequestFormsView(APIView):
                     "user_email": form.user.email if form.user else "",
                     "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
                     "approved_by": assessor_name,
+                    "approved_by_id": form.approved_by.id if form.approved_by else None,
+                    "approved_by_username": form.approved_by.username if form.approved_by else None,
+                    "approved_by_name": assessor_name,  # Add this line
                     "reviewed_by": reviewer_name,
+                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
+                    "reviewing_staff_name": reviewer_name,
+                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
                     "pdf_file": pdf_file
                 }
                 response_data.append(form_data)
@@ -1498,47 +1523,57 @@ class AdminRequestFormsView(APIView):
         try:
             # Get the request form
             form = RequestForm.objects.get(id=form_id)
-            staff_id = request.data.get('staff_id')
-            staff_name = request.data.get('staff_name')
+            staff = request.user
 
-            if not staff_id:
-                return Response({"error": "Staff ID is required"}, status=400)
-
-            try:
-                staff = User.objects.get(id=staff_id)
-            except User.DoesNotExist:
-                return Response({"error": "Staff member not found"}, status=404)
-
-            # Update the form status based on the action
-            if action == 'review':
-                form.status = 'on_review'
-                form.reviewed_by = staff
-                form.save()
-                return Response({
-                    "message": "Request form marked for review successfully",
-                    "reviewer": {
-                        'id': staff.id,
-                        'name': f"{staff.first_name} {staff.last_name}",
-                        'username': staff.username
-                    }
-                })
-                
-            elif action == 'approve':
-                # Check if form is already approved
-                if form.status == 'approved':
-                    return Response({"error": "Form is already approved"}, status=400)
-
+            # Update form status and approver/reviewer based on action
+            if action == 'approve':
                 form.status = 'approved'
                 form.approved_by = staff
                 form.approved_at = timezone.now()
                 form.save()
-                
+
+                # Get the staff's full name for the response
+                staff_name = staff.get_full_name() or staff.username
+                logger.info(f"Form {form_id} approved by {staff_name}")
+
+                # Fetch the updated form to ensure we have the latest data
+                updated_form = RequestForm.objects.get(id=form_id)
+                if updated_form.approved_by:
+                    logger.info(f"Verified approver saved: {updated_form.approved_by.get_full_name() or updated_form.approved_by.username}")
+                else:
+                    logger.error(f"No approver saved for form {form_id}")
+
                 return Response({
                     "message": "Request form approved successfully",
                     "approver": {
                         'id': staff.id,
-                        'name': f"{staff.first_name} {staff.last_name}",
-                        'username': staff.username
+                        'name': staff_name,
+                        'username': staff.username,
+                        'staff_id': staff.id,
+                        'staff_name': staff_name,
+                        'staff_username': staff.username
+                    }
+                })
+            
+            elif action == 'review':
+                form.status = 'on_review'
+                form.reviewed_by = staff
+                form.reviewing_staff = staff
+                form.save()
+
+                # Get the staff's full name for the response
+                staff_name = staff.get_full_name() or staff.username
+                logger.info(f"Form {form_id} marked for review by {staff_name}")
+
+                return Response({
+                    "message": "Request form marked for review successfully",
+                    "reviewer": {
+                        'id': staff.id,
+                        'name': staff_name,
+                        'username': staff.username,
+                        'staff_id': staff.id,
+                        'staff_name': staff_name,
+                        'staff_username': staff.username
                     }
                 })
             
@@ -2005,7 +2040,9 @@ class RequestFormView(APIView):
             return Response({"error": str(e)}, status=500)
 
     def post(self, request, form_id=None):
-        """Set a form to 'on review' status and assign it to a staff member"""
+        """
+        Set a form to 'on review' status and assign it to a staff member
+        """
         try:
             if form_id is None:
                 return Response({"error": "Form ID is required"}, 
@@ -2048,4 +2085,170 @@ class RequestFormView(APIView):
         except RequestForm.DoesNotExist:
             return Response({"error": "Form not found"}, status=404)
         except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+
+class AdminRequestFormsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            # Check if a user_id query parameter is provided
+            user_id = request.query_params.get('user_id')
+            
+            # Fetch request forms based on user_id if provided, otherwise fetch all
+            if user_id:
+                try:
+                    user = User.objects.get(id=user_id)
+                    logger.info(f"Filtering request forms for user: {user.username} (ID: {user_id})")
+                    request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
+                    logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
+                except User.DoesNotExist:
+                    logger.info(f"User with ID {user_id} not found")
+                    return Response({
+                        'error': f'User with ID {user_id} not found'
+                    }, status=404)
+            else:
+                # Fetch all request forms for admin review
+                request_forms = RequestForm.objects.all().order_by('-created_at')
+                logger.info(f"Fetching all request forms. Found {request_forms.count()} forms")
+            
+            # Prepare the response data
+            response_data = []
+            
+            for form in request_forms:
+                # Get the user's name
+                user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
+                
+                # Get the assessor's name if available
+                assessor_name = None
+                if form.approved_by:
+                    if form.approved_by.first_name and form.approved_by.last_name:
+                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    else:
+                        assessor_name = form.approved_by.username
+                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
+                else:
+                    logger.info(f"No approver found for form {form.id}")
+                
+                # Get the reviewer's name if available
+                reviewer_name = None
+                if form.reviewed_by:
+                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                    else:
+                        reviewer_name = form.reviewed_by.username
+                    logger.info(f"Reviewer name for form {form.id}: {reviewer_name}")
+                
+                # Get the PDF file if available
+                pdf_file = None
+                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+                if request_files.exists():
+                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
+                
+                # Format the created_at date and time
+                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                
+                # Add the form data to the response
+                form_data = {
+                    "id": form.id,
+                    "index_code": form.index_code,
+                    "transaction_type": form.transaction_type,
+                    "status": form.status,
+                    "created_at": form.created_at,
+                    "date_submitted": date_submitted,
+                    "user_name": user_name,
+                    "user_email": form.user.email if form.user else "",
+                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
+                    "approved_by": assessor_name,
+                    "approved_by_id": form.approved_by.id if form.approved_by else None,
+                    "approved_by_username": form.approved_by.username if form.approved_by else None,
+                    "approved_by_name": assessor_name,  # Add this line
+                    "reviewed_by": reviewer_name,
+                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
+                    "reviewing_staff_name": reviewer_name,
+                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
+                    "pdf_file": pdf_file
+                }
+                response_data.append(form_data)
+
+            return Response({"request_forms": response_data})
+
+        except Exception as e:
+            logger.error(f"Error in get request forms: {str(e)}")
+            return Response(
+                {"error": "An error occurred while fetching request forms"},
+                status=500
+            )
+
+    def post(self, request, form_id, action):
+        try:
+            # Get the request form
+            form = RequestForm.objects.get(id=form_id)
+            staff = request.user
+
+            # Update form status and approver/reviewer based on action
+            if action == 'approve':
+                form.status = 'approved'
+                form.approved_by = staff
+                form.approved_at = timezone.now()
+                form.save()
+
+                # Get the staff's full name for the response
+                staff_name = staff.get_full_name() or staff.username
+                logger.info(f"Form {form_id} approved by {staff_name}")
+
+                # Fetch the updated form to ensure we have the latest data
+                updated_form = RequestForm.objects.get(id=form_id)
+                if updated_form.approved_by:
+                    logger.info(f"Verified approver saved: {updated_form.approved_by.get_full_name() or updated_form.approved_by.username}")
+                else:
+                    logger.error(f"No approver saved for form {form_id}")
+
+                return Response({
+                    "message": "Request form approved successfully",
+                    "approver": {
+                        'id': staff.id,
+                        'name': staff_name,
+                        'username': staff.username,
+                        'staff_id': staff.id,
+                        'staff_name': staff_name,
+                        'staff_username': staff.username
+                    }
+                })
+            
+            elif action == 'review':
+                form.status = 'on_review'
+                form.reviewed_by = staff
+                form.reviewing_staff = staff
+                form.save()
+
+                # Get the staff's full name for the response
+                staff_name = staff.get_full_name() or staff.username
+                logger.info(f"Form {form_id} marked for review by {staff_name}")
+
+                return Response({
+                    "message": "Request form marked for review successfully",
+                    "reviewer": {
+                        'id': staff.id,
+                        'name': staff_name,
+                        'username': staff.username,
+                        'staff_id': staff.id,
+                        'staff_name': staff_name,
+                        'staff_username': staff.username
+                    }
+                })
+            
+            elif action == 'reject':
+                form.status = 'rejected'
+                form.save()
+                return Response({"message": "Request form rejected successfully"})
+            
+            else:
+                return Response({"error": "Invalid action"}, status=400)
+
+        except RequestForm.DoesNotExist:
+            return Response({"error": "Request form not found"}, status=404)
+        except Exception as e:
+            logger.error(f"Error in post request forms: {str(e)}")
             return Response({"error": str(e)}, status=500)
