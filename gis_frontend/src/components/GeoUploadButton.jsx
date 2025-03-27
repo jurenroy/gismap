@@ -179,6 +179,9 @@ const GeoUploadButton = () => {
       } else {
         console.log("Geospatial file uploaded successfully:", data);
 
+        // Set localStorage flag for PolygonSubmitButton to detect
+        localStorage.setItem("geo_file_uploaded", "true");
+
         // Dispatch a custom event to notify DrawingTools to load the uploaded data
         const uploadEvent = new CustomEvent("geoFileUploaded", {
           detail: data,

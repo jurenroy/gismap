@@ -1,0 +1,10 @@
+{
+"type": "FeatureCollection",
+"name": "polygons",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "shape_leng": 0.0, "shape_area": 11739955.862824766, "sitio": "N/A", "barangay": "Unknown Barangay", "municipal": "Unknown Municipality", "assessed_b": "N/A", "index_code": "DEFAULT_CODE", "proponent": "N/A", "province": "Unknown Province", "type": "User Submitted", "latitude": 8.4656655, "longitude": 124.6931075 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 124.677315, 8.450469 ], [ 124.677315, 8.480862 ], [ 124.7089, 8.480862 ], [ 124.7089, 8.450469 ], [ 124.677315, 8.450469 ] ] ] } },
+{ "type": "Feature", "properties": { "shape_leng": 0.0, "shape_area": 4201339.2440121751, "sitio": "N/A", "barangay": "Unknown Barangay", "municipal": "Unknown Municipality", "assessed_b": "N/A", "index_code": "DEFAULT_CODE", "proponent": "N/A", "province": "Unknown Province", "type": "User Submitted", "latitude": 8.4598075, "longitude": 124.736967 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 124.729843, 8.447752 ], [ 124.729843, 8.471863 ], [ 124.744091, 8.471863 ], [ 124.744091, 8.447752 ], [ 124.729843, 8.447752 ] ] ] } },
+{ "type": "Feature", "properties": { "shape_leng": 0.0, "shape_area": 7163686.2137542013, "sitio": "N/A", "barangay": "Unknown Barangay", "municipal": "Unknown Municipality", "assessed_b": "N/A", "index_code": "DEFAULT_CODE", "proponent": "N/A", "province": "Unknown Province", "type": "User Submitted", "latitude": 8.428734, "longitude": 124.6748255 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 124.657917, 8.420074 ], [ 124.657917, 8.437394 ], [ 124.691734, 8.437394 ], [ 124.691734, 8.420074 ], [ 124.657917, 8.420074 ] ] ] } }
+]
+}

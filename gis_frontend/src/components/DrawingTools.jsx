@@ -22,6 +22,7 @@ import L from "leaflet";
 import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
 import "leaflet-geometryutil"; // Import GeometryUtil for area calculations
+import * as turf from '@turf/turf'; // Import Turf.js for shape metrics calculations
 import { useDrawing } from "../context/DrawingContext";
 import api from "../api";
 import {
@@ -144,6 +145,49 @@ const calculatePolylineLength = (polyline) => {
 };
 
 /**
+ * Calculates area, perimeter, and centroid for a polygon
+ * @param {Array} coordinates - Array of [lng, lat] coordinates
+ * @returns {Object} Object with area, length, and centroid
+ */
+const calculateShapeMetrics = (coordinates) => {
+  if (!coordinates || coordinates.length < 3) {
+    console.warn("Invalid coordinates for shape metrics calculation");
+    return { area: 0, length: 0, centroid: [0, 0] };
+  }
+  
+  try {
+    // Create a GeoJSON polygon
+    const geojson = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [coordinates]
+      }
+    };
+    
+    // Calculate area in square meters
+    const area = turf.area(geojson);
+    
+    // Calculate perimeter (length) in meters
+    const length = turf.length(geojson, { units: 'meters' }) * 1000;
+    
+    // Calculate centroid
+    const centroid = turf.centroid(geojson);
+    const centroidCoords = centroid.geometry.coordinates;
+    
+    return {
+      area,
+      length,
+      centroid: centroidCoords
+    };
+  } catch (error) {
+    console.error("Error calculating shape metrics:", error);
+    return { area: 0, length: 0, centroid: [0, 0] };
+  }
+};
+
+/**
  * DrawingTools component
  *
  * Handles drawing functionality and map interactions
@@ -171,24 +215,20 @@ const DrawingTools = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
-  const [sessionId, setSessionId] = useState(() => {
-    // Check if session_id exists in localStorage; if not, generate a new one
-    const storedSession = localStorage.getItem("session_id");
-    return storedSession ? storedSession : uuidv4();
+  const [transactionId, setTransactionId] = useState(() => {
+    // Check if transaction_id exists in localStorage; if not, generate a new one
+    const storedTransaction = localStorage.getItem("transaction_id");
+    return storedTransaction ? storedTransaction : uuidv4();
   });
 
   // State for polygon form popup
   const [showPolygonForm, setShowPolygonForm] = useState(false);
   const [currentPolygon, setCurrentPolygon] = useState(null);
   const [polygonFormData, setPolygonFormData] = useState({
-    sitio: "",
-    barangay: "",
-    municipal: "",
-    province: "",
-    proponent: "",
-    type: "User Submitted",
-    assessed_by: "",
-    index_code: "",
+    shape_area: 0,
+    shape_length: 0,
+    latitude: 0,
+    longitude: 0,
   });
 
   // State for storing all drawn items with their data
@@ -412,12 +452,6 @@ const DrawingTools = () => {
       // Prepare data for backend
       const polygonData = {
         geom: wkt,
-        sitio: "Sample Sitio", // You can get this from a form or user input
-        barangay: "Sample Barangay", // You can get this from a form or user input
-        municipal: "Sample Municipal", // You can get this from a form or user input
-        province: "Sample Province", // You can get this from a form or user input
-        proponent: "Sample Proponent", // You can get this from a form or user input
-        type: "User Submitted", // You can get this from a form or user input
         shape_area: readableArea,
         month: now.getMonth() + 1, // JavaScript months are 0-indexed
         year: now.getFullYear(),
@@ -430,7 +464,7 @@ const DrawingTools = () => {
       const response = await fetch(
         `${
           import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-        }/api/save-polygon/`,
+        }/api/'request-forms/`,
         {
           method: "POST",
           headers: {
@@ -443,7 +477,9 @@ const DrawingTools = () => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Error response:", errorText);
-        throw new Error(`Failed to save polygon: ${response.statusText}`);
+        throw new Error(
+          `Failed to save polygon: ${response.status} ${response.statusText}`
+        );
       }
 
       const result = await response.json();
@@ -498,7 +534,7 @@ const DrawingTools = () => {
    * Load GeoJSON data onto the map
    *
    * @param {Object} geojson - GeoJSON data to load
-   * 
+   *
    * THIS IS FOR THE SHP FILE UPLOAD FORMAT
    */
   const loadGeoJSONOnMap = (geojson) => {
@@ -529,39 +565,36 @@ const DrawingTools = () => {
           weight: 3,
         },
         onEachFeature: (feature, layer) => {
-          // Add popups with properties
-          if (feature.properties) {
-            // Log the feature properties to see what's available
-            console.log("Feature properties:", feature.properties);
+          // Log the feature properties to debug
+          console.log("Feature properties:", feature.properties);
 
-            // Get area and perimeter for formatting - check for common field names in shapefiles
-            const area =
-              feature.properties.Area ||
-              feature.properties.area ||
-              feature.properties.SHAPE_AREA ||
-              feature.properties.Shape_Area ||
-              feature.properties.shape_area ||
-              feature.properties.AREA ||
-              "";
+          // Check for common shape length field names
+          const perimeter =
+            feature.properties.shape_leng ||
+            feature.properties.shape_length ||
+            feature.properties.SHAPE_LENG ||
+            feature.properties.SHAPE_LENGTH ||
+            feature.properties.Shape_Leng ||
+            feature.properties.Shape_Length ||
+            feature.properties.LENGTH ||
+            "";
 
-            const perimeter =
-              feature.properties.Perimeter ||
-              feature.properties.perimeter ||
-              feature.properties.SHAPE_LEN ||
-              feature.properties.SHAPE_LENGTH ||
-              feature.properties.Shape_Leng ||
-              feature.properties.shape_length ||
-              feature.properties.LENGTH ||
-              "";
+          // Check for common area field names
+          const area =
+            feature.properties.shape_area ||
+            feature.properties.SHAPE_AREA ||
+            feature.properties.Shape_Area ||
+            feature.properties.Area ||
+            feature.properties.area ||
+            feature.properties.AREA ||
+            "";
 
-            // We'll bind the popup after the layer is added to the map to avoid the getCenter error
-            // Store the feature properties to use later
-            layer._popupProperties = {
-              area,
-              perimeter,
-              feature,
-            };
-          }
+          // Store feature properties for the popup
+          layer._popupProperties = {
+            area,
+            perimeter,
+            feature,
+          };
         },
       });
 
@@ -581,14 +614,10 @@ const DrawingTools = () => {
           // Calculate area if not already present
           if (
             !layer.feature.properties.area &&
-            !layer.feature.properties.Area &&
-            !layer.feature.properties.SHAPE_AREA &&
-            !layer.feature.properties.Shape_Area &&
-            !layer.feature.properties.shape_area &&
-            !layer.feature.properties.AREA
+            !layer.feature.properties.shape_area
           ) {
             const area = calculateArea(layer);
-            layer.feature.properties.Area = area;
+            layer.feature.properties.shape_area = area;
           }
 
           // Get coordinates if not already present
@@ -600,15 +629,10 @@ const DrawingTools = () => {
           // Calculate perimeter if not already present
           if (
             !layer.feature.properties.perimeter &&
-            !layer.feature.properties.Perimeter &&
-            !layer.feature.properties.SHAPE_LEN &&
-            !layer.feature.properties.SHAPE_LENGTH &&
-            !layer.feature.properties.Shape_Leng &&
-            !layer.feature.properties.shape_length &&
-            !layer.feature.properties.LENGTH
+            !layer.feature.properties.shape_leng
           ) {
             const perimeter = calculatePerimeter(layer);
-            layer.feature.properties.Perimeter = perimeter;
+            layer.feature.properties.shape_leng = perimeter;
           }
         }
 
@@ -626,17 +650,13 @@ const DrawingTools = () => {
             ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
             : { lat: 0, lng: 0 };
 
-          // Create popup content with the exact format requested
+          // Create popup content with the correct shape length
           const popupContent = `<div class="popup-content m-2">
-            <h3 class="text-center text-xl font-bold text-[#213555]">${
-              feature.properties.Type ||
-              feature.properties.type ||
-              feature.properties.TYPE ||
-              "N/A"
-            }</h3>
-            <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black"> ${
-              perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"
-            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong>  
+            <span class="font-medium text-black">
+              ${perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"}
+            </span>
+            </p>
             <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black"> ${
               area ? parseFloat(area).toFixed(7) : "N/A"
             }</span></p>
@@ -659,9 +679,10 @@ const DrawingTools = () => {
               feature.properties.MUNICIPALITY ||
               "N/A"
             }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">AssessedBy:</strong> <span class="font-medium text-black"> ${
+            <p class="mb-2"><strong class="text-[#213555]">Assessed by:</strong> <span class="font-medium text-black"> ${
               feature.properties.AssessedBy ||
               feature.properties.assessed_by ||
+              feature.properties.assessed_b ||
               feature.properties.ASSESSEDBY ||
               "N/A"
             }</span></p>
@@ -711,7 +732,6 @@ const DrawingTools = () => {
           map.fitBounds(geoServerLayersRef.current.getBounds());
         } catch (e) {
           console.warn("Could not fit bounds to features:", e);
-          // If fitting bounds fails, try to center on the first feature
           if (geoJsonLayer.getLayers()[0]) {
             const firstLayer = geoJsonLayer.getLayers()[0];
             if (firstLayer.getLatLng) {
@@ -727,19 +747,9 @@ const DrawingTools = () => {
       setStatusMessage(
         `Successfully loaded ${geojson.features.length} features from uploaded file`
       );
-
-      // Clear status message after 5 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 5000);
     } catch (error) {
       console.error("Error loading GeoJSON on map:", error);
       setStatusMessage(`Error loading data: ${error.message}`);
-
-      // Clear status message after 10 seconds
-      setTimeout(() => {
-        setStatusMessage("");
-      }, 10000);
     }
   };
 
@@ -751,6 +761,7 @@ const DrawingTools = () => {
     if (!drawnItemsRef.current) return;
 
     const layers = [];
+    const polygons = []; // Array to store polygon data for localStorage
 
     drawnItemsRef.current.eachLayer((layer) => {
       try {
@@ -786,9 +797,69 @@ const DrawingTools = () => {
         if (layer.getPopup()) {
           const popupContent = layer.getPopup().getContent();
           geoJson.properties.popupContent = popupContent;
+        } else {
+          // Create a new popup with the standard format
+          const popupContent = createPopupContent(layer);
+          geoJson.properties.popupContent = popupContent;
         }
 
         layers.push(geoJson);
+
+        // For polygon-like shapes, extract data for localStorage
+        if (layer.getLatLngs && (layer.feature.properties.type === "Polygon" || 
+                                layer.feature.properties.type === "Rectangle")) {
+          try {
+            // Get coordinates
+            const latLngs = layer.getLatLngs()[0];
+            
+            // Convert to array of [lng, lat] for GeoJSON
+            const geoJsonCoords = latLngs.map(coord => [coord.lng, coord.lat]);
+            
+            // Calculate metrics
+            const area = layer.feature.properties.Area ? 
+              parseFloat(layer.feature.properties.Area.replace(/[^0-9.]/g, '')) : 0;
+            const perimeter = layer.feature.properties.Perimeter ? 
+              parseFloat(layer.feature.properties.Perimeter.replace(/[^0-9.]/g, '')) : 0;
+            
+            // Get center coordinates
+            const center = L.polygon(latLngs).getBounds().getCenter();
+            
+            // Create WKT representation
+            let geometryWKT;
+            if (latLngs.length > 0) {
+              const firstPoint = latLngs[0];
+              const lastPoint = latLngs[latLngs.length - 1];
+              
+              if (firstPoint.lat !== lastPoint.lat || firstPoint.lng !== lastPoint.lng) {
+                // If the first and last points are not the same, add the first point to close the polygon
+                geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}, ${firstPoint.lng} ${firstPoint.lat}))`;
+                console.log("Closed polygon by adding first point to the end");
+              } else {
+                geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}))`;
+              }
+            } else {
+              geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}))`;
+            }
+            
+            // Create polygon object
+            const polygon = {
+              geometry: geometryWKT,
+              shape_area: area,
+              shape_length: perimeter,
+              latitude: center.lat,
+              longitude: center.lng,
+              formatted_area: layer.feature.properties.Area,
+              formatted_length: layer.feature.properties.Perimeter,
+              id: layer.feature.properties.id
+            };
+            
+            // Add to polygons array
+            polygons.push(polygon);
+            console.log(`Added polygon with area ${polygon.formatted_area} and perimeter ${polygon.formatted_length}`);
+          } catch (e) {
+            console.error("Error processing polygon for localStorage:", e);
+          }
+        }
       } catch (error) {
         console.error("Error saving layer to state:", error);
       }
@@ -797,6 +868,30 @@ const DrawingTools = () => {
     // Save to state
     setSavedDrawings(layers);
     console.log(`Saved ${layers.length} drawn items to state`);
+    
+    // Save polygons to localStorage if we have any
+    if (polygons.length > 0) {
+      localStorage.setItem("drawn_polygons", JSON.stringify(polygons));
+      console.log(`Saved ${polygons.length} polygons to localStorage`);
+      
+      // For backward compatibility, also save the first polygon's data
+      const firstPolygon = polygons[0];
+      localStorage.setItem("polygon_geometry", firstPolygon.geometry);
+      localStorage.setItem("shape_area", firstPolygon.shape_area.toString());
+      localStorage.setItem("shape_length", firstPolygon.shape_length.toString());
+      localStorage.setItem("latitude", firstPolygon.latitude.toString());
+      localStorage.setItem("longitude", firstPolygon.longitude.toString());
+      localStorage.setItem("formatted_area", firstPolygon.formatted_area);
+      localStorage.setItem("formatted_length", firstPolygon.formatted_length);
+      localStorage.setItem("polygon_ready", "true");
+      
+      // Dispatch a custom event to notify other components
+      const event = new CustomEvent('polygonsUpdated', { 
+        detail: { count: polygons.length } 
+      });
+      document.dispatchEvent(event);
+      console.log("Dispatched polygonsUpdated event with count:", polygons.length);
+    }
 
     // Set hasUnsavedChanges to false since we just saved
     setHasUnsavedChanges(false);
@@ -995,6 +1090,7 @@ const DrawingTools = () => {
     };
 
     document.addEventListener("clearDrawingType", handleClearDrawingType);
+
     return () => {
       document.removeEventListener("clearDrawingType", handleClearDrawingType);
     };
@@ -1227,32 +1323,12 @@ const DrawingTools = () => {
   }, [map]);
 
   useEffect(() => {
-    // Function to handle beforeunload event
-    const handleBeforeUnload = (e) => {
-      // Check if there are any drawn items on the map
-      let hasDrawings = false;
-
-      if (drawnItemsRef.current) {
-        drawnItemsRef.current.eachLayer(() => {
-          hasDrawings = true;
-        });
-      }
-
-      if (hasUnsavedChanges || hasDrawings) {
-        // Standard way of showing a confirmation dialog
-        const message =
-          "You have unsaved changes or drawings on the map. If you leave, your changes will be lost.";
-        e.returnValue = message; // Standard for most browsers
-        return message; // For some older browsers
-      }
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-
-    // Clean up the event listener when component unmounts
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+    // Separate effect for hasUnsavedChanges to update the submission status
+    if (!hasUnsavedChanges && drawnItemsRef.current?.getLayers().length === 0) {
+      localStorage.setItem("polygon_submission_completed", "true");
+    } else {
+      localStorage.removeItem("polygon_submission_completed");
+    }
   }, [hasUnsavedChanges]);
 
   /**
@@ -1317,6 +1393,10 @@ const DrawingTools = () => {
       const perimeter = calculatePerimeter(layer);
       layer.feature.properties.Perimeter = perimeter;
 
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Polygon");
+      localStorage.setItem("polygonCompleted", "true");
+
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
@@ -1340,6 +1420,10 @@ const DrawingTools = () => {
       // Calculate length
       const length = calculatePolylineLength(layer);
       layer.feature.properties.length = length;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "LineString");
+      localStorage.setItem("polygonCompleted", "true");
     }
 
     // Add coordinates for markers and circles
@@ -1348,16 +1432,20 @@ const DrawingTools = () => {
       layer.feature.properties.coordinates = `[${latlng.lat.toFixed(
         6
       )}, ${latlng.lng.toFixed(6)}]`;
-      
+
       // Store the actual coordinates for GeoJSON conversion
       layer.feature.properties.lat = latlng.lat;
       layer.feature.properties.long = latlng.lng;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Point");
+      localStorage.setItem("polygonCompleted", "true");
 
       // Ensure marker is properly added to the map
       if (!map.hasLayer(layer)) {
         map.addLayer(layer);
       }
-      
+
       // Explicitly add the marker to the drawnItems layer group
       if (drawnItemsRef.current && !drawnItemsRef.current.hasLayer(layer)) {
         drawnItemsRef.current.addLayer(layer);
@@ -1422,15 +1510,28 @@ const DrawingTools = () => {
       // Store the radius explicitly to ensure it's preserved
       layer.feature.properties._isCircle = true;
       layer.feature.properties._radius = radius;
+      
+      // Set the geometry type in localStorage
+      localStorage.setItem("geometry_type", "Circle");
+      localStorage.setItem("polygonCompleted", "true");
+
+      // Store data for saving to backend
+      const data = {
+        area: circleMetrics.area,
+        perimeter: circleMetrics.perimeter,
+        radius: radius,
+        center: center,
+      };
 
       // Add to drawnItemsData for tracking
       setDrawnItemsData((prev) => [
         ...prev,
         {
           id: uniqueId,
-          type: type,
+          type: "circle", // Explicitly set as "circle" to ensure correct handling
           layer: layer,
           saved: false,
+          data: data,
         },
       ]);
 
@@ -1684,180 +1785,11 @@ const DrawingTools = () => {
   };
 
   /**
-   * Save all drawn items to PostGIS
-   */
-  const saveAllToPostGIS = async () => {
-    if (drawnItemsData.length === 0) {
-      setStatusMessage("No items to save");
-      setTimeout(() => setStatusMessage(""), 5000);
-      return;
-    }
-  
-    setStatusMessage("Saving all items to database...");
-  
-    let successCount = 0;
-    let errorCount = 0;
-  
-    for (const item of drawnItemsData) {
-      if (item.type === "polygon" || item.type === "rectangle") {
-        try {
-          // Skip if already saved
-          if (item.saved) continue;
-  
-          // Get polygon coordinates
-          const latlngs = item.layer.getLatLngs()[0];
-  
-          // Convert to WKT format
-          let wkt = "POLYGON((";
-          latlngs.forEach((latlng, index) => {
-            wkt += `${latlng.lng} ${latlng.lat}`;
-            if (index < latlngs.length - 1) {
-              wkt += ",";
-            }
-          });
-  
-          // Close the polygon by repeating the first point
-          if (latlngs.length > 0) {
-            wkt += `,${latlngs[0].lng} ${latlngs[0].lat}`;
-          }
-          wkt += "))";
-  
-          // Extract geometry type from WKT
-          const geometryType = wkt.split("(")[0].trim(); // Extracts 'POLYGON', 'LINESTRING', etc.
-  
-          // Get current date for month and year
-          const now = new Date();
-  
-          // Use form data if available, otherwise use defaults
-          const formData = item.data.formData || {
-            sitio: "Unknown",
-            barangay: "Unknown",
-            municipal: "Unknown",
-            province: "Unknown",
-            proponent: "Unknown",
-            type: "CRT", // Default type (Can be CRT, SLF, GIR)
-            assessed_by: "",
-            index_code: "",
-          };
-  
-          // Validate user input type (Ensures only 'CRT', 'SLF', 'GIR' are used)
-          const allowedTypes = ["CRT", "SLF", "GIR"];
-          if (!allowedTypes.includes(formData.type)) {
-            throw new Error(`Invalid type: ${formData.type}. Allowed types are: ${allowedTypes.join(", ")}`);
-          }
-  
-          // Prepare data for backend
-          const polygonData = {
-            geom: wkt,
-            geometry_type: geometryType, // Store the extracted geometry type
-            sitio: formData.sitio,
-            barangay: formData.barangay,
-            municipal: formData.municipal,
-            province: formData.province,
-            proponent: formData.proponent,
-            type: formData.type, // User-defined type (CRT, SLF, GIR)
-            shape_area: item.data.area,
-            shape_perimeter: item.data.perimeter,
-            month: now.getMonth() + 1, // JavaScript months are 0-indexed
-            year: now.getFullYear(),
-            assessed_by: formData.assessed_by,
-            index_code: formData.index_code,
-          };
-  
-          console.log("Saving polygon data:", polygonData);
-  
-          // Send data to backend
-          setStatusMessage("Saving polygon to database...");
-          const response = await fetch(
-            `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/save-polygon/`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(polygonData),
-            }
-          );
-  
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error("Error response:", errorText);
-            throw new Error(`Failed to save polygon: ${response.statusText}`);
-          }
-  
-          const result = await response.json();
-          console.log("Polygon saved successfully:", result);
-  
-          // Mark as saved
-          item.saved = true;
-  
-          // Update popup with success message
-          item.layer.bindPopup(`<div>
-            <h4>Saved Successfully</h4>
-            <p>Shape Leng: ${item.data.perimeter}</p>
-            <p>Shape Area: ${item.data.area}</p>
-            <p>Barangay: ${formData.barangay}</p>
-            <p>Municipal: ${formData.municipal}</p>
-            <p>Assessed By: ${formData.assessed_by || "N/A"}</p>
-            <p>Index Code: ${formData.index_code || "N/A"}</p>
-            <p>Proponent: ${formData.proponent || "N/A"}</p>
-            <p>Province: ${formData.province}</p>
-            <p>Type: ${formData.type}</p>
-            <p>Geometry Type: ${geometryType}</p>
-            <p>Month: ${
-              ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][now.getMonth()]
-            }</p>
-            <p>Year: ${now.getFullYear()}</p>
-            <p>Lat: ${
-              item.layer.getCenter ? item.layer.getCenter().lat.toFixed(11) : "N/A"
-            }</p>
-            <p>Long: ${
-              item.layer.getCenter ? item.layer.getCenter().lng.toFixed(9) : "N/A"
-            }</p>
-            <p>Area: ${item.data.area}</p>
-            <p>Perimeter: ${item.data.perimeter}</p>
-            <p>Sitio: ${formData.sitio || "N/A"}</p>
-          </div>`);
-  
-          successCount++;
-        } catch (error) {
-          console.error("Error saving polygon:", error);
-          errorCount++;
-  
-          // Update popup with error message
-          item.layer.bindPopup(`<div>
-            <h4>Error Saving Polygon</h4>
-            <p>${error.message || "Unknown error"}</p>
-          </div>`);
-        }
-      }
-    }
-  
-    // Update status message
-    if (successCount > 0 && errorCount === 0) {
-      setStatusMessage(`Successfully saved ${successCount} items to database`);
-    } else if (successCount > 0 && errorCount > 0) {
-      setStatusMessage(`Saved ${successCount} items, but ${errorCount} failed`);
-    } else if (successCount === 0 && errorCount > 0) {
-      setStatusMessage(`Failed to save ${errorCount} items`);
-    } else {
-      setStatusMessage("No items needed to be saved");
-    }
-  
-    // Clear status message after 5 seconds
-    setTimeout(() => {
-      setStatusMessage("");
-    }, 5000);
-  };
-
-  /**
    * Create popup content for a layer
    *
    * @param {L.Layer} layer - Leaflet layer
    * @returns {string} HTML popup content
    */
-
-
 
   /**
    * Create popup content for a layer
@@ -1866,98 +1798,196 @@ const DrawingTools = () => {
    * @returns {string} HTML popup content
    * mao ni ang sa drawings
    */
-  const createPopupContent = (layer) => {
-    // Get feature properties
-    const properties = layer.feature?.properties || {};
-
-    // Check if this is a polyline (but not a polygon)
-    if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
-      // Get the center of the polyline for lat/long display
-      const bounds = layer.getBounds();
-      const center = bounds.getCenter();
-
-      // Get the length/distance
-      let distance =
-        properties.length ||
-        properties.Shape_Leng ||
-        properties.SHAPE_LENG ||
-        properties.shape_leng ||
-        properties.Perimeter ||
-        "N/A";
-
-      // Convert to km if it's a number
-      if (distance !== "N/A") {
-        const distanceValue = parseFloat(distance);
-        distance = (distanceValue / 1000).toFixed(3) + " km";
-      }
-
-      // Create polyline-specific popup content
-      return `<div class="popup-content m-4">
-        <h2 class="mt-3 mb-3 text-center text-2xl font-bold text-[#213555]">Distance: <span class="font-medium text-black">${distance}</span></h2>
-        <div class="flex justify-center">
-            <h3 class="text-m mr-4"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
-              6
-            )}</span></h3>
-            <h3 class="text-m"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
-              6
-            )}</span></h3>
-        </div>
-        <hr class="my-2 border-t border-[#213555]">
-        <div class="text-justify text-center">
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
-        </div>
-        <div class="text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
-        </div>
-      </div>`;
-    }
-
-    // Get area and perimeter with proper precision
-    let area = properties.Shape_Area || properties.shape_area || properties.Area || "N/A";
-    let perimeter = properties.Shape_Leng || properties.shape_leng || properties.Perimeter || "N/A";
-
-    // Format area and perimeter
-    if (area !== "N/A") {
-      area = parseFloat(area).toFixed(7);
-    }
-
-    if (perimeter !== "N/A") {
-      perimeter = parseFloat(perimeter).toFixed(8);
-    }
-
-    // Get center coordinates
-    let center = layer.getBounds ? layer.getBounds().getCenter() : { lat: 0, lng: 0 };
-
-
-    // Create popup content for polygons
-    return `<div class="popup-content m-2">
-        <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black">${properties.sitio || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black">${properties.barangay || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black">${properties.municipal || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Assessed By:</strong> <span class="font-medium text-black">${properties.assessed_by || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black">${properties.index_code || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black">${properties.proponent || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Province:</strong> <span class="font-medium text-black">${properties.province || "N/A"}</span></p>
-        <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black">${properties.type || "N/A"}</span></p>
-        ${
-          center
-            ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
-              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>`
-            : ""
-        }
-        <p class="mt-4 text-center">
-            <button id="add-info-button" class="bg-[#213555] text-white font-bold py-2 px-4 rounded hover:bg-[#ffffff] hover:text-[#213555] hover:border-[1px] border-[#213555] transition">Add Information</button>
-        </p>
-      </div>`;
-};
+ const createPopupContent = (layer) => {
+   // Get feature properties
+   const properties = layer.feature?.properties || {};
+ 
+   // Check if this is a polyline (but not a polygon)
+   if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+     // Get the center of the polyline for lat/long display
+     const bounds = layer.getBounds();
+     const center = bounds.getCenter();
+ 
+     // Get the length/distance
+     let distance =
+       properties.length ||
+       properties.Shape_Leng ||
+       properties.SHAPE_LENG ||
+       properties.shape_leng ||
+       properties.Perimeter ||
+       "N/A";
+ 
+     // Convert to km if it's a number
+     if (distance !== "N/A") {
+       const distanceValue = parseFloat(distance);
+       distance = (distanceValue / 1000).toFixed(3) + " km";
+       
+       // Store in localStorage for submission
+       localStorage.setItem("shape_length", distanceValue.toString());
+     }
+ 
+     // Store center coordinates
+     localStorage.setItem("latitude", center.lat.toFixed(6));
+     localStorage.setItem("longitude", center.lng.toFixed(6));
+     
+     // Store the actual coordinates for the polyline
+     if (layer.getLatLngs) {
+       const latlngs = layer.getLatLngs();
+       const coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
+       localStorage.setItem("coordinates", JSON.stringify(coordinates));
+     }
+ 
+     // Create polyline-specific popup content
+     return `<div class="popup-content m-4">
+       <h2 class="mt-3 mb-3 text-center text-2xl font-bold text-[#213555]">Distance: <span class="font-medium text-black">${distance}</span></h2>
+       <div class="flex justify-center">
+           <h3 class="text-m mr-4"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
+             6
+           )}</span></h3>
+           <h3 class="text-m"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
+             6
+           )}</span></h3>
+       </div>
+     </div>`;
+   }
+ 
+   // For markers, only show coordinates and location name
+   if (layer instanceof L.Marker) {
+     const latlng = layer.getLatLng();
+     const locationName = properties.locationName || "Fetching location...";
+     
+     // Store marker data in localStorage
+     localStorage.setItem("latitude", latlng.lat.toFixed(6));
+     localStorage.setItem("longitude", latlng.lng.toFixed(6));
+     localStorage.setItem("locationName", locationName);
+     
+     // Set a flag to indicate this is a marker
+     localStorage.setItem("geometry_type", "Point");
+     
+     return `<div class="popup-content m-2">
+       <h2 class="mb-5 text-center text-lg font-bold text-[#213555]">${locationName}</h2>
+       <div class="flex justify-center mb-5">
+           <h3 class="text-m mr-4"><strong class="text-[#213555]">Latitude:</strong> <span class="font-medium text-black">${latlng.lat.toFixed(
+             6
+           )}</span></h3>
+           <h3 class="text-m"><strong class="text-[#213555]">Longitude:</strong> <span class="font-medium text-black">${latlng.lng.toFixed(
+             6
+           )}</span></h3>
+       </div>
+     </div>`;
+   }
+ 
+   // For other shapes (polygons, circles, etc.)
+   // Get area and perimeter with proper precision
+   let area =
+     properties.Shape_Area ||
+     properties.SHAPE_AREA ||
+     properties.shape_area ||
+     properties.Area ||
+     "N/A";
+   let perimeter =
+     properties.Shape_Leng ||
+     properties.SHAPE_LENG ||
+     properties.shape_leng ||
+     properties.Perimeter ||
+     "N/A";
+ 
+   // Format area and perimeter
+   if (area !== "N/A") {
+     area = parseFloat(area).toFixed(7);
+     // Store in localStorage for submission
+     localStorage.setItem("shape_area", parseFloat(area).toString());
+   }
+ 
+   if (perimeter !== "N/A") {
+     perimeter = parseFloat(perimeter).toFixed(8);
+     // Store in localStorage for submission
+     localStorage.setItem("shape_length", parseFloat(perimeter).toString());
+   }
+ 
+   // Get center coordinates - handle circles differently
+   let center;
+ 
+   if (layer instanceof L.Circle) {
+     // For circles, use getLatLng directly
+     center = layer.getLatLng();
+     
+     // Store circle-specific data
+     localStorage.setItem("geometry_type", "Circle");
+     localStorage.setItem("radius", layer.getRadius().toString());
+     
+     // Store the actual coordinates for the circle
+     const radius = layer.getRadius();
+     const points = 32; // Number of points to use for the circle approximation
+     const coordinates = [];
+     
+     for (let i = 0; i <= points; i++) {
+       const angle = (i / points) * 2 * Math.PI;
+       const lng =
+         center.lng +
+         ((radius * Math.cos(angle)) / 111320) *
+           Math.cos((center.lat * Math.PI) / 180);
+       const lat = center.lat + (radius * Math.sin(angle)) / 110574;
+       coordinates.push([lng, lat]);
+     }
+     
+     localStorage.setItem("coordinates", JSON.stringify(coordinates));
+     
+   } else if (layer instanceof L.Polygon || layer instanceof L.Rectangle) {
+     // For polygons and rectangles
+     center = layer.getBounds().getCenter();
+     
+     // Store polygon-specific data
+     localStorage.setItem("geometry_type", "Polygon");
+     
+     // Store the actual coordinates for the polygon
+     if (layer.getLatLngs && layer.getLatLngs()[0]) {
+       const latlngs = layer.getLatLngs()[0];
+       const coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
+       
+       // Ensure the polygon is closed (first and last points are the same)
+       if (coordinates.length > 0 && 
+           (coordinates[0][0] !== coordinates[coordinates.length - 1][0] || 
+            coordinates[0][1] !== coordinates[coordinates.length - 1][1])) {
+         coordinates.push([coordinates[0][0], coordinates[0][1]]);
+       }
+       
+       localStorage.setItem("coordinates", JSON.stringify(coordinates));
+     }
+   } else if (layer.getLatLng) {
+     // Fallback for any layer with getLatLng method
+     center = layer.getLatLng();
+   } else {
+     // Default if no method is available
+     center = { lat: 0, lng: 0 };
+   }
+   
+   // Store center coordinates
+   if (center) {
+     localStorage.setItem("latitude", center.lat.toFixed(6));
+     localStorage.setItem("longitude", center.lng.toFixed(6));
+   }
+ 
+   // Set flag to indicate we have a valid shape
+   localStorage.setItem("polygonCompleted", "true");
+ 
+   // Create popup content for other shapes
+   return `<div class="popup-content m-2">
+       <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
+       <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
+       ${
+         center
+           ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
+               6
+             )}</span></p>
+       <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
+         6
+       )}</span></p>
+           `
+           : ""
+       }
+     </div>`;
+ };
 
   /**
    * Add GeoJSON data to the map
@@ -2056,107 +2086,6 @@ const DrawingTools = () => {
    *
    * @param {Object} e - Form event
    */
-  const handlePolygonFormSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!currentPolygon) {
-      console.error("No polygon selected");
-      return;
-    }
-
-    try {
-      // Update the polygon's feature properties
-      currentPolygon.feature.properties = {
-        ...currentPolygon.feature.properties,
-        sitio: polygonFormData.sitio || "N/A",
-        barangay: polygonFormData.barangay || "N/A",
-        municipal: polygonFormData.municipal || "N/A",
-        province: polygonFormData.province || "N/A",
-        proponent: polygonFormData.proponent || "N/A",
-        type: polygonFormData.type || currentPolygon.feature.properties.type,
-        assessed_by: polygonFormData.assessed_by || "N/A",
-        index_code: polygonFormData.index_code || "N/A",
-      };
-
-      // Get center coordinates based on the shape type
-      let center;
-      if (
-        currentPolygon instanceof L.Circle ||
-        currentPolygon instanceof L.Marker
-      ) {
-        center = currentPolygon.getLatLng();
-      } else if (currentPolygon instanceof L.Polyline) {
-        // For polylines, use the center of bounds
-        const bounds = currentPolygon.getBounds();
-        center = bounds.getCenter();
-      } else if (currentPolygon instanceof L.Polygon) {
-        // For polygons, calculate center
-        center = L.polygon(currentPolygon.getLatLngs()[0])
-          .getBounds()
-          .getCenter();
-      } else {
-        // Fallback center
-        center = { lat: 0, lng: 0 };
-      }
-
-      // Store lat/long in feature properties if center is valid
-      if (center && typeof center.lat === "function") {
-        currentPolygon.feature.properties.Lat = center.lat().toFixed(11);
-        currentPolygon.feature.properties.Long = center.lng().toFixed(9);
-      } else if (center) {
-        currentPolygon.feature.properties.Lat = center.lat.toFixed(11);
-        currentPolygon.feature.properties.Long = center.lng.toFixed(9);
-      }
-
-      // Get area and perimeter for formatting - check for common field names in shapefiles
-      let area =
-        currentPolygon.feature.properties.Shape_Area ||
-        currentPolygon.feature.properties.SHAPE_AREA ||
-        currentPolygon.feature.properties.shape_area ||
-        currentPolygon.feature.properties.Area ||
-        "N/A";
-      let perimeter =
-        currentPolygon.feature.properties.Shape_Leng ||
-        currentPolygon.feature.properties.SHAPE_LENG ||
-        currentPolygon.feature.properties.shape_leng ||
-        currentPolygon.feature.properties.Perimeter ||
-        "N/A";
-
-      // Format area and perimeter
-      if (area !== "N/A") {
-        area = parseFloat(area).toFixed(7);
-      }
-
-      if (perimeter !== "N/A") {
-        perimeter = parseFloat(perimeter).toFixed(8);
-      }
-
-      // Create popup content with the exact format requested
-      const popupContent = createPopupContent(currentPolygon);
-
-      // Update the popup content
-      currentPolygon.setPopupContent(popupContent);
-
-      // Save to state to persist changes
-      saveDrawingsToState();
-
-      // Set unsaved changes flag to true since we're modifying a polygon
-      setHasUnsavedChanges(true);
-
-      // Close the form
-      setShowPolygonForm(false);
-
-      // Show success message
-      setStatusMessage(
-        "Information added successfully. Click on the shape to view details."
-      );
-      setTimeout(() => setStatusMessage(""), 5000);
-    } catch (error) {
-      console.error("Error updating polygon:", error);
-      setStatusMessage(`Error: ${error.message}`);
-      setTimeout(() => setStatusMessage(""), 5000);
-    }
-  };
 
   return (
     <div className="drawing-tools-container p-1 mx-3">
@@ -2222,9 +2151,28 @@ const DrawingTools = () => {
               setSavedDrawings([]);
               // Reset drawn items data
               setDrawnItemsData([]);
+              
+              // Clear localStorage items related to polygon submission
+              localStorage.removeItem("coordinates");
+              localStorage.removeItem("latitude");
+              localStorage.removeItem("longitude");
+              localStorage.removeItem("shape_area");
+              localStorage.removeItem("shape_length");
+              localStorage.removeItem("geometry_type");
+              localStorage.removeItem("polygonCompleted");
+              localStorage.removeItem("geo_file_uploaded");
+              localStorage.removeItem("uploaded_file_type");
+              localStorage.removeItem("drawn_polygons");
+              localStorage.removeItem("popup_polygon_completed");
+              
               // Dispatch an event to notify other components (like LayersControl)
               const event = new CustomEvent("drawingsClearedEvent");
               document.dispatchEvent(event);
+              
+              // Dispatch an event to notify PolygonSubmitButton component
+              const polygonClearedEvent = new CustomEvent("polygonClearedEvent");
+              document.dispatchEvent(polygonClearedEvent);
+              
               // Force a re-render of the map to ensure all layers are removed
               if (map) {
                 // Remove and re-add the feature group to force a refresh
@@ -2244,107 +2192,7 @@ const DrawingTools = () => {
           <IoTrashOutline />
         </button>
 
-        {/* Load Shapefile Submissions Button */}
-        <button
-          onClick={handleLoadShapefileSubmissions}
-          className={`p-2 rounded-lg ${
-            isLoading ? "bg-blue-300" : "bg-blue-500 hover:bg-blue-600"
-          } text-white`}
-          disabled={isLoading}
-          title="Load Features from Shapefile Submissions"
-        >
-          <IoCloudDownloadOutline />
-        </button>
-
-        {/* Save to PostGIS Button */}
-        <button
-          onClick={saveAllToPostGIS}
-          className={`p-2 rounded-lg bg-green-500 hover:bg-green-600 text-white`}
-          title="Save All to PostGIS"
-        >
-          <IoSaveOutline />
-        </button>
       </div>
-      {showPolygonForm && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 pointer-events-auto"
-          onKeyDown={(e) => e.key === "Escape" && setShowPolygonForm(false)}
-          tabIndex={0}
-        >
-          {/* Prevent Clicks Outside */}
-          <div
-            className="bg-white p-6 rounded-xl shadow-2xl max-w-lg w-full pointer-events-auto transform transition-all scale-95"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-2xl font-bold text-center mb-4 text-gray-800">
-              Polygon Details
-            </h3>
-            <form onSubmit={handlePolygonFormSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  { label: "Sitio", name: "sitio" },
-                  { label: "Barangay", name: "barangay", required: true },
-                  { label: "Municipal", name: "municipal", required: true },
-                  { label: "Province", name: "province", required: true },
-                  { label: "Proponent", name: "proponent" },
-                  { label: "Assessed By", name: "assessed_by" },
-                  { label: "Index Code", name: "index_code" },
-                ].map(({ label, name, required }) => (
-                  <div key={name}>
-                    <label className="block text-sm font-semibold text-gray-700">
-                      {label}:
-                      <input
-                        type="text"
-                        name={name}
-                        value={polygonFormData[name]}
-                        onChange={handlePolygonFormChange}
-                        required={required}
-                        className="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200"
-                      />
-                    </label>
-                  </div>
-                ))}
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    Type:
-                    <select
-                      name="type"
-                      value={polygonFormData.type}
-                      onChange={handlePolygonFormChange}
-                      className="mt-1 block w-full rounded-lg border border-gray-300 shadow-sm px-3 py-2 focus:border-blue-500 focus:ring focus:ring-blue-200"
-                    >
-                      <option value="User Submitted">User Submitted</option>
-                      <option value="CRT">CRT</option>
-                      <option value="GIR">GIR</option>
-                      <option value="SLF">SLF</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowPolygonForm(false);
-                    setCurrentPolygon(null);
-                  }}
-                  className="p-2 rounded-lg bg-blue-500 hover:bg-blue-600"
-                >
-                  <IoClose />
-                </button>
-                <button
-                  type="submit"
-                  className="p-2 rounded-lg bg-blue-500 hover:bg-blue-600"
-                >
-                  <IoSaveOutline />
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

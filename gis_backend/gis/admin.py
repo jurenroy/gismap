@@ -24,8 +24,8 @@ class UserAdmin(DefaultUserAdmin):
     )
 
 class PolygonModelAdmin(GISModelAdmin):
-    list_display = ('fid', 'index_code', 'municipal', 'province', 'type', 'shape_area')
-    search_fields = ('index_code', 'municipal', 'province', 'type')
+    list_display = ['id', 'shape_length', 'shape_area', 'latitude', 'longitude']  # Update with existing fields
+    search_fields = ['id']
 
 class StaffAdmin(admin.ModelAdmin):
     list_display = ('username', 'email', 'first_name', 'last_name', 'is_active', 'created_at')

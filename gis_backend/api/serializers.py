@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers
-from gis.models import User, Polygons, Staff
+from gis.models import User, Polygons, Staff, RequestForm, Role
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.exceptions import AuthenticationFailed
@@ -16,15 +16,17 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
     class Meta(BaseUserCreateSerializer.Meta):
         model = User
         fields = ('id', 'first_name', 'middle_name', 'last_name', 
-                  'username', 'email', 'password', 'is_active', 'is_deactivated')
+                  'username', 'email', 'password', 'phone_number', 'is_active', 'is_deactivated', 'role_id')
         extra_kwargs = {
             'password': {'write_only': True},
             'email': {'required': True},
             'first_name': {'required': True},
             'middle_name': {'required': False},
             'last_name': {'required': True},
+            'phone_number': {'required': True},
             'is_active': {'read_only': True},
-            'is_deactivated': {'read_only': True}
+            'is_deactivated': {'read_only': True},
+            'role_id': {'required': False}
         }
 
     def validate(self, attrs):
@@ -50,13 +52,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             first_name = validated_data['first_name'].strip()
             middle_name = validated_data.get('middle_name', '').strip()
             last_name = validated_data['last_name'].strip()
-            
-            logger.info(f"Cleaned fields:")
-            logger.info(f"username: '{username}'")
-            logger.info(f"email: '{email}'")
-            logger.info(f"first_name: '{first_name}'")
-            logger.info(f"middle_name: '{middle_name}'")
-            logger.info(f"last_name: '{last_name}'")
+            phone_number = validated_data['phone_number'].strip()
             
             # Create the user using create_user
             user = User.objects.create_user(
@@ -69,15 +65,36 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             user.first_name = first_name
             user.middle_name = middle_name
             user.last_name = last_name
+            user.phone_number = phone_number
             user.is_active = False
             
+            # Set role based on role_id
+            role_id = validated_data.get('role_id')
+            logger.info(f"Setting role_id: {role_id}")
+            
+            try:
+                # Convert role_id to int if it's a string
+                role_id = int(role_id) if role_id else 3
+                role = Role.objects.get(id=role_id)
+                user.role = role
+                logger.info(f"Role set to: {role.name} (id: {role.id})")
+            except (Role.DoesNotExist, ValueError) as e:
+                logger.error(f"Error setting role: {str(e)}")
+                # Default to user role (id=3) only if role_id was not specified
+                if not role_id:
+                    user.role = Role.objects.get(id=3)
+                    logger.info("Defaulted to user role (id: 3)")
+                else:
+                    # If role_id was specified but invalid, raise the error
+                    raise serializers.ValidationError(f"Invalid role_id: {role_id}")
+            
             # Save the changes
-            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'is_active'])
+            user.save()
             
             # Verify the data was saved
             user.refresh_from_db()
             logger.info(f"User created and verified - username: {user.username}")
-            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}'")
+            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}', role: {user.role}")
             
             return user
             
@@ -102,17 +119,37 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             'first_name': instance.first_name,
             'middle_name': instance.middle_name,
             'last_name': instance.last_name,
+            'phone_number': instance.phone_number,
             'is_active': instance.is_active,
-            'is_deactivated': instance.is_deactivated
+            'is_deactivated': instance.is_deactivated,
+            'role_id': instance.role_id
         }
         logger.info(f"Returning user data: {data}")
         return data
 
+class StaffUserCreateSerializer(CustomUserCreateSerializer):
+    class Meta(CustomUserCreateSerializer.Meta):
+        model = User
+        fields = tuple(User.REQUIRED_FIELDS) + (
+            User.USERNAME_FIELD,
+            "password",
+            "first_name",
+            "last_name",
+            "email",
+            "phone_number",
+            "role_id",
+        )
+
+    def perform_create(self, validated_data):
+        # Always set role_id to 2 (staff) for staff registration
+        validated_data['role_id'] = 2
+        return super().perform_create(validated_data)
+
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):
         model = User  
-        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'is_active', 'is_deactivated', 'is_staff')
-        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff')
+        fields = ('id', 'username', 'email', 'first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'is_deactivated', 'is_staff', 'role_id')
+        read_only_fields = ('id', 'is_active', 'is_deactivated', 'is_staff', 'role_id')
 
     def validate(self, attrs):
         validated_attr = super().validate(attrs)
@@ -134,6 +171,23 @@ class UserSerializer(BaseUserSerializer):
 
         logger.info(f"Validated user data: {validated_attr}")
         return validated_attr
+
+    def to_representation(self, instance):
+        data = {
+            'id': instance.id,
+            'username': instance.username,
+            'email': instance.email,
+            'first_name': instance.first_name,
+            'middle_name': instance.middle_name,
+            'last_name': instance.last_name,
+            'phone_number': instance.phone_number,
+            'is_active': instance.is_active,
+            'is_deactivated': instance.is_deactivated,
+            'is_staff': instance.is_staff,
+            'role_id': instance.role_id
+        }
+        logger.info(f"Returning user data: {data}")
+        return data
 
 class StaffSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
@@ -203,65 +257,44 @@ class StaffLoginSerializer(serializers.Serializer):
             raise
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        user = self.user
+        is_admin_login = self.context['request'].data.get('is_admin_login', False)
+
+        if not user.is_active:
+            raise AuthenticationFailed("Account Not Activated", code="account_not_activated")
+
+        if user.is_deactivated:
+            raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
+
+        # For admin login, verify staff status
+        if is_admin_login:
+            if not user.is_staff:
+                raise AuthenticationFailed("Access denied: Staff privileges required", code="not_staff")
+            data['is_admin'] = True
+        else:
+            # For regular user login, verify they're not trying to access admin resources
+            if user.is_staff:
+                raise AuthenticationFailed("Please use admin login for staff accounts", code="use_admin_login")
+            data['is_admin'] = False
+
+        # Add user info to response data
+        data['is_staff'] = user.is_staff
+        data['username'] = user.username
+        data['user_id'] = user.id
+        return data
+
     def get_token(self, user):
         token = super().get_token(user)
+        is_admin_login = self.context['request'].data.get('is_admin_login', False)
+        
         # Add custom claims
         token['is_staff'] = user.is_staff
+        token['is_admin_session'] = is_admin_login  # Add this to distinguish admin sessions
         token['username'] = user.username
         token['user_id'] = user.id
         return token
-
-    def validate(self, attrs):
-        try:
-            data = super().validate(attrs)
-            user = self.user
-
-            if not user.is_active:
-                raise AuthenticationFailed("Account Not Activated", code="account_not_activated")
-
-            if user.is_deactivated:
-                raise AuthenticationFailed("Account Deactivated", code="account_deactivated")
-
-            # Check if this is an admin login attempt
-            is_admin_login = self.context['request'].data.get('is_admin_login', False)
-            if is_admin_login and not user.is_staff:
-                raise AuthenticationFailed("Access Denied: Staff Only", code="staff_only")
-            elif not is_admin_login and user.is_staff:
-                raise AuthenticationFailed("Please use the admin login page", code="use_admin_login")
-
-            # Add custom claims to access token
-            token = self.get_token(user)
-            
-            # Get the access token and add is_staff claim directly to it
-            from rest_framework_simplejwt.tokens import AccessToken
-            access_token = AccessToken().for_user(user)
-            access_token['is_staff'] = user.is_staff
-            access_token['username'] = user.username
-            access_token['user_id'] = user.id
-            
-            # Replace the access token with our modified one
-            data['access'] = str(access_token)
-            data['refresh'] = str(token)
-
-            # Add user data to response
-            data.update({
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "first_name": user.first_name,
-                "middle_name": user.middle_name,
-                "last_name": user.last_name,
-                "is_active": user.is_active,
-                "is_deactivated": user.is_deactivated,
-                "is_staff": user.is_staff
-            })
-
-            logger.info(f"Login successful for user {user.username} (staff: {user.is_staff})")
-            return data
-
-        except Exception as e:
-            logger.error(f"Error in token validation: {str(e)}")
-            raise
 
 class PolygonsSerializer(serializers.ModelSerializer):
     class Meta:
@@ -276,3 +309,25 @@ class PolygonsSerializer(serializers.ModelSerializer):
             'geometry': data.pop('geometry'),
             'properties': data
         }
+
+    def create(self, validated_data):
+        """Create a new polygon"""
+        # Get request form ID from the URL or request data
+        request = self.context.get('request')
+        if request:
+            # First try to get request_form from validated_data
+            request_form = validated_data.get('request_form')
+            
+            # If not in validated_data, check request data
+            if not request_form and 'request_form_id' in request.data:
+                try:
+                    request_form_id = request.data.get('request_form_id')
+                    request_form = RequestForm.objects.get(id=request_form_id)
+                    validated_data['request_form'] = request_form
+                except RequestForm.DoesNotExist:
+                    pass
+        
+        # Create the polygon with or without request_form
+        polygon = super().create(validated_data)
+        print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
+        return polygon

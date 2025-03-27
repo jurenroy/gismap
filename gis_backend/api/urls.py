@@ -6,12 +6,24 @@ from .views import (
     check_username_exists,
     home,
     PolygonViewSet,
-    SavePolygonView,
     GeoServerWFSView,
     GeoUploadView,
     validate_superuser,
     AdminHomePageView,
     ExportPolygonView,
+    PolygonSubmissionsView,
+    CreateRequestFormView,
+    UploadRequestFileView,
+    CreatePolygonView,
+    UserRequestFormsView,
+    AdminRequestFormsView,
+    RequestFormPDFDownloadView,
+    UserFormsByUserIdView,
+    RequestFormFilesView,
+    RequestFileDownloadView,
+    UserPermissionsView,
+    CustomActivationView,
+    RequestFormView
 )
 
 router = DefaultRouter()
@@ -19,8 +31,9 @@ router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('', include('djoser.urls')),
-    path('', include('djoser.urls.jwt')),
+    path('auth/', include('djoser.urls')),
+    path('auth/', include('djoser.urls.jwt')),
+    path('auth/activation/', CustomActivationView.as_view(), name='custom-activation'),
     
     # Staff endpoints
     path('staff/login/', StaffLoginView.as_view(), name='staff-login'),
@@ -31,11 +44,44 @@ urlpatterns = [
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
     path('home/', home, name='home'),
+    path('user/permissions/', UserPermissionsView.as_view(), name='user-permissions'),
     
     # GIS endpoints
-    path('save-polygon/', SavePolygonView.as_view(), name='save-polygon'),
-    path("export-polygons/", ExportPolygonView.as_view(), name="export_polygons"),
-    path("export-polygons/<uuid:session_id>/", ExportPolygonView.as_view(), name="export_polygons_by_session"),
+    path('export-polygons/<int:request_form_id>/<str:export_format>/', ExportPolygonView.as_view(), name='export_polygons'),
+    path('polygon-submissions/', PolygonSubmissionsView.as_view(), name='polygon-submissions'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
+
+    # Polygon endpoints
+    path('polygons/<int:fid>/update-status/', PolygonViewSet.as_view({'patch': 'update_status'}), name='update-polygon-status'),
+    path('polygons/status/<str:status>/', PolygonViewSet.as_view({'get': 'list_by_status'}), name='polygons-by-status'),
+    path('polygons/user-submissions/', PolygonViewSet.as_view({'get': 'user_submissions'}), name='user-submitted-polygons'),
+    path('polygons/by_request_form/', PolygonViewSet.as_view({'get': 'by_request_form'}), name='polygon-by-request-form'),
+    
+    # Request Forms endpoints
+    path('request-forms/create/', CreateRequestFormView.as_view(), name='create-request-form'),
+    path('request-forms/', RequestFormView.as_view(), name='request-forms-list'),
+    path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
+
+    # Get user request forms
+    path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),
+    path('user/request-forms/by-user/<int:user_id>/', UserFormsByUserIdView.as_view(), name='user-forms-by-user-id'),
+
+    # Admin request forms
+    path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
+    path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
+    path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
+
+    # Upload request file (PDF, SHP, KML, GPX, etc.)
+    path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
+    
+    # Get files for a request form
+    path('request-forms/<int:request_form_id>/files/', RequestFormFilesView.as_view(), name='request-form-files'),
+    path('request-forms/files/<int:file_id>/download/', RequestFileDownloadView.as_view(), name='request-file-download'),
+
+    # Create a polygon for a request form
+    path('request-forms/<int:request_form_id>/polygons/', CreatePolygonView.as_view(), name='create-polygon-for-request-form'),
+    path('request-forms/polygons/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon-no-id'),
+    # Direct endpoint for polygon creation (request_form_id in request body)
+    path('polygons/create/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon'),
 ]

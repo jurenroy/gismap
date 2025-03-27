@@ -1,6 +1,11 @@
 import { RouterProvider } from 'react-router-dom';
+import { PermissionProvider } from './context/PermissionContext';
 import router from './router';
 
 export default function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <PermissionProvider>
+      <RouterProvider router={router} />
+    </PermissionProvider>
+  );
 }

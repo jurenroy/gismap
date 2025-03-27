@@ -1,14 +1,16 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import UserHomePage from "./pages/Home/UserHomePage.jsx";
+import UserMapPage from "./pages/User/UserMapPage.jsx";
+import Dashboard from "./pages/User/UserDashboard.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
-import AdminRegister from "./pages/Admin/AdminRegister.jsx";
-import UserLoginPage from "./pages/Authentication/UserLoginPage.jsx";
-import AdminLoginPage from "./pages/Authentication/AdminLoginPage.jsx";
+import StaffHomePage from "./pages/Staff/StaffHomePage.jsx";
+import StaffRegister from "./pages/Staff/StaffRegister.jsx";
+import LoginPage from "./pages/Authentication/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
-import RegisterPage from "./pages/Registration/RegistrationPage.jsx";
+import UserRegistrationPage from "./pages/Registration/UserRegistrationPage.jsx";
+import UserProfile from "./pages/User/UserProfilePage.jsx";
 import EditProfile from "./components/EditProfile.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
-import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import AdminProtectedRoute from "./components/StaffProtectedRoute.jsx";
 import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
@@ -23,15 +25,14 @@ function Logout() {
   } catch (error) {
     console.error("Error during logout:", error);
   }
-  return <Navigate to="/user/login" />;
+  return <Navigate to="/" />;
 }
 
 function AdminLogout() {
   try {
-    localStorage.removeItem(ACCESS_TOKEN);
-    localStorage.removeItem(REFRESH_TOKEN);
-    localStorage.removeItem("adminUsername");
-    localStorage.removeItem("isAdmin");
+    localStorage.removeItem("adminAccessToken");
+    localStorage.removeItem("adminRefreshToken");
+    localStorage.removeItem("adminAuthData");
   } catch (error) {
     console.error("Error during admin logout:", error);
   }
@@ -46,19 +47,24 @@ function RegisterAndLogout() {
   } catch (error) {
     console.error("Error during register logout:", error);
   }
-  return <RegisterPage />;
+  return <UserRegistrationPage />;
 }
 
 const router = createBrowserRouter([
   // USER ROUTINGS
   {
     path: "/",
-    element: <UserLoginPage />,
+    element: <LoginPage />,
   },
 
   {
     path: "/register",
-    element: <RegisterAndLogout />,
+    element: <UserRegistrationPage />,
+  },
+
+  {
+    path: "/staff/register",
+    element: <StaffRegister />,
   },
 
   {
@@ -83,32 +89,51 @@ const router = createBrowserRouter([
 
   {
     path: "/user/homepage",
-    element: <UserHomePage />,
+    element: (
+      <ProtectedRoute requiredPermission="view_requests">
+        <Dashboard />
+      </ProtectedRoute>
+    ),
+  },
+
+  {
+    path: "/user/profile",
+    element: (
+      <ProtectedRoute>
+        <UserProfile />
+      </ProtectedRoute>
+    ),
   },
 
   {
     path: "/user/edit-profile",
-    element: <EditProfile />,
+    element: (
+      <ProtectedRoute>
+        <EditProfile />
+      </ProtectedRoute>
+    ),
   },
 
   {
-    path: "/logout",
-    element: <Logout />,
-  },
-
-  // ADMIN ROUTINGS
-  {
-    path: "/admin",
-    element: <AdminLoginPage />,
-  },
-
-  {
-    path: "/admin/register",
-    element: <AdminRegister />,
+    path: "/user/map",
+    element: (
+      <ProtectedRoute requiredPermission="create_requests">
+        <UserMapPage />
+      </ProtectedRoute>
+    ),
   },
 
   {
-    path: "/admin/homepage",
+    path: "/staff/homepage",
+    element: (
+      <AdminProtectedRoute>
+        <StaffHomePage />
+      </AdminProtectedRoute>
+    ),
+  },
+
+  {
+    path: "/superadmin/homepage",
     element: (
       <AdminProtectedRoute>
         <AdminHomePage />
@@ -117,8 +142,13 @@ const router = createBrowserRouter([
   },
 
   {
-    path: "/admin/logout",
+    path: "/staff/logout",
     element: <AdminLogout />,
+  },
+
+  {
+    path: "/user/logout",
+    element: <Logout />,
   },
 
   {

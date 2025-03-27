@@ -5,6 +5,8 @@
  * This context manages:
  * - Current drawing mode (point, line, polygon, rectangle, circle, or null)
  * - Drawn items state
+ * - Map reference
+ * - Editable layers
  * 
  * Used by:
  * - DrawingTools: For handling drawing operations
@@ -54,6 +56,12 @@ export const DrawingProvider = ({ children }) => {
   // State for storing drawn items
   const [drawnItems, setDrawnItems] = useState([]);
   
+  // State for map reference
+  const [map, setMap] = useState(null);
+  
+  // State for editable layers
+  const [editableLayers, setEditableLayers] = useState(null);
+  
   // Context value object
   const value = {
     // Current drawing mode
@@ -63,7 +71,15 @@ export const DrawingProvider = ({ children }) => {
     // Drawn items
     drawnItems,
     // Function to set the drawn items
-    setDrawnItems
+    setDrawnItems,
+    // Map reference
+    map,
+    // Function to set the map reference
+    setMap,
+    // Editable layers
+    editableLayers,
+    // Function to set the editable layers
+    setEditableLayers
   };
 
   // Return the DrawingContext Provider with the context value
