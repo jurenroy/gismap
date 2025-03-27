@@ -170,7 +170,7 @@ export default function StaffRegister() {
       
       // Return to login page after a delay
       setTimeout(() => {
-        navigate("/login");
+        navigate("/");
       }, 5000);
     } catch (error) {
       const errorData = error.response?.data;
@@ -217,7 +217,7 @@ export default function StaffRegister() {
               </p>
               <div className="flex justify-center">
                 <button
-                  onClick={() => navigate("/login")}
+                  onClick={() => navigate("/")}
                   className="bg-[#213555] text-white px-6 py-2 rounded-md hover:bg-[#1a2a44] transition-colors flex items-center space-x-2"
                 >
                   <span>Go to Login</span>
@@ -240,7 +240,7 @@ export default function StaffRegister() {
           className="w-[200px] mb-1"
         />
         <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
-          Staff Registration
+          Sign Up
         </h1>
         <p className="text-[#213555] font-medium mb-6">
           Create your DENR Staff account
