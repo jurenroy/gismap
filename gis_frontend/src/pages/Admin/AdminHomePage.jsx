@@ -4,6 +4,7 @@ import {
   FaUsers,
   FaBox,
   FaClock,
+  FaCheck,
   FaMap,
   FaBell,
   FaChevronDown,
@@ -27,6 +28,7 @@ import {
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import RequestFormsList from "../../components/RequestFormsList";
+import Switch from "react-switch";
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -245,7 +247,8 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                       year: "numeric",
                       month: "long",
                       day: "numeric",
-                    })} ||{" "}
+                    })}{" "}
+                    ||{" "}
                     {new Date(staff.date_joined).toLocaleTimeString("en-US", {
                       hour: "2-digit",
                       minute: "2-digit",
@@ -368,6 +371,8 @@ const AdminHomePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
 
   // Fetch pending staff registrations
   const fetchPendingStaff = async () => {
@@ -396,14 +401,14 @@ const AdminHomePage = () => {
       // Refresh both lists after action
       fetchPendingStaff();
       fetchApprovedStaff();
-      alert(
-        `Staff registration ${
-          action === "approve" ? "approved" : "denied"
-        } successfully`
-      );
+      setSuccessMessage(`Staff registration ${
+        action === "approve" ? "approved" : "denied"
+      } successfully`);
+      setShowSuccessModal(true);
     } catch (error) {
       console.error("Error processing staff action:", error);
-      alert("Error processing staff action");
+      setSuccessMessage("Error processing staff action");
+      setShowSuccessModal(true);
     }
   };
 
@@ -413,10 +418,12 @@ const AdminHomePage = () => {
       await api.post(`/staff/approved/${userId}/`, { action });
       // Only refresh approved staff list since this doesn't affect pending staff
       fetchApprovedStaff();
-      alert(`Staff account ${action}ed successfully`);
+      setSuccessMessage(`Staff account ${action}ed successfully`);
+      setShowSuccessModal(true);
     } catch (error) {
       console.error("Error toggling staff status:", error);
-      alert("Error processing staff action");
+      setSuccessMessage("Error processing staff action");
+      setShowSuccessModal(true);
     }
   };
 
@@ -680,7 +687,8 @@ const AdminHomePage = () => {
                         year: "numeric",
                         month: "long",
                         day: "numeric",
-                      })} ||{" "}
+                      })}{" "}
+                      ||{" "}
                       {new Date(staff.date_joined).toLocaleTimeString("en-US", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -769,7 +777,8 @@ const AdminHomePage = () => {
                         year: "numeric",
                         month: "long",
                         day: "numeric",
-                      })} ||{" "}
+                      })}{" "}
+                      ||{" "}
                       {new Date(staff.date_joined).toLocaleTimeString("en-US", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -788,31 +797,21 @@ const AdminHomePage = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap flex justify-center">
-                      <button
-                        onClick={() =>
-                          handleStaffLockToggle(
-                            staff.id,
-                            staff.is_locked ? "unlock" : "lock"
-                          )
-                        }
-                        className={`px-3 py-1 rounded-md transition-colors flex items-center space-x-1 ${
-                          staff.is_locked
-                            ? "bg-green-500 hover:bg-green-600 text-white"
-                            : "bg-red-500 hover:bg-red-600 text-white"
-                        }`}
-                      >
-                        {staff.is_locked ? (
-                          <>
-                            <FaLockOpen className="text-sm" />
-                            <span>Unlock</span>
-                          </>
-                        ) : (
-                          <>
-                            <FaLock className="text-sm" />
-                            <span>Lock</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          checked={!staff.is_locked}
+                          onChange={() =>
+                            handleStaffLockToggle(
+                              staff.id,
+                              staff.is_locked ? "unlock" : "lock"
+                            )
+                          }
+                          onColor="#34C759"
+                          offColor="#dc3545"
+                          handleDiameter={20}
+                          className="react-switch"
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1001,6 +1000,27 @@ const AdminHomePage = () => {
         staff={selectedAdmin}
         onStaffAction={handleStaffAction}
       />
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 ease-in-out">
+          <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-lg transform transition-all duration-300 ease-in-out relative">
+            <button
+              onClick={() => setShowSuccessModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-500 transition-colors"
+            >
+              <FaTimes className="text-xl" />
+            </button>
+            <div className="mb-4">
+              <FaCheckCircle className="text-green-500 text-6xl mx-auto" />
+            </div>
+            <div className="">
+              <p className="text-center text-gray-700 font-medium text-lg leading-relaxed">
+                {successMessage}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
