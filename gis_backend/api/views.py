@@ -1905,7 +1905,7 @@ class StaffApprovalView(APIView):
             return Response({"error": "Unauthorized"}, status=403)
         
         # Get all inactive staff accounts
-        pending_staff = User.objects.filter(is_active=False, role_id=2)
+        pending_staff = User.objects.filter(is_activated=False, role_id=2)
         data = []
         for staff in pending_staff:
             data.append({
@@ -1932,16 +1932,16 @@ class StaffApprovalView(APIView):
             staff_user = User.objects.get(id=user_id, role_id=2)
             
             if action == 'approve':
-                staff_user.is_active = True
+                staff_user.is_activated = True
+                staff_user.is_active = True  # Also set active when approving
                 staff_user.save()
-                return Response({"message": f"Staff user {staff_user.username} has been approved"})
+                return Response({"message": "Staff approved successfully"})
             else:
-                staff_user.delete()  # Or you might want to just mark them as rejected instead of deleting
-                return Response({"message": f"Staff user {staff_user.username} has been denied"})
-                
+                staff_user.delete()  # If denied, remove the user
+                return Response({"message": "Staff denied successfully"})
+
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=404)
-
 
 class ApprovedStaffView(APIView):
     permission_classes = [IsAuthenticated]
@@ -1951,9 +1951,11 @@ class ApprovedStaffView(APIView):
         if request.user.role_id != 1:
             return Response({"error": "Unauthorized"}, status=403)
 
-        # Get all staff users (role_id=2), including both active and locked accounts
-        # Exclude pending staff (those who haven't been approved yet)
-        staff_users = User.objects.filter(role_id=2).exclude(is_active=None)
+        # Get all activated staff users (role_id=2)
+        staff_users = User.objects.filter(
+            is_activated=True,  # Only get activated staff
+            role_id=2
+        )
         staff_data = []
 
         for staff in staff_users:
@@ -1964,7 +1966,7 @@ class ApprovedStaffView(APIView):
                 'email': staff.email,
                 'phone_number': staff.phone_number,
                 'date_joined': staff.date_joined,
-                'is_locked': not staff.is_active
+                'is_locked': not staff.is_active  # Use is_active for lock status
             })
 
         return Response(staff_data)
@@ -1981,7 +1983,8 @@ class ApprovedStaffView(APIView):
             if action not in ['lock', 'unlock']:
                 return Response({"error": "Invalid action"}, status=400)
 
-            # Toggle the is_active status
+            # Toggle the is_active status (for locking/unlocking)
+            # but keep is_activated=True since they're approved
             staff.is_active = action == 'unlock'
             staff.save()
 
