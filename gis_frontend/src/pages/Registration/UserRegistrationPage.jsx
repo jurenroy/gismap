@@ -147,6 +147,7 @@ export default function UserRegistrationPage() {
         email: email.trim(),
         password,
         re_password: confirmPassword,
+        role_id: "3", // Always set to user role
       };
 
       const response = await api.post("/auth/users/", dataToSend);
@@ -188,12 +189,13 @@ export default function UserRegistrationPage() {
           className="w-[200px] mb-1"
         />
         <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
-          Sign Up
+          User Registration
         </h1>
         <p className="text-[#213555] font-medium mb-6">
-          Create your DENR account
+          Create your DENR User account
         </p>
         {message && <p className="text-red-500 mb-4">{message}</p>}
+
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           {/* Name and Phone Fields in Grid */}
           <div className="grid grid-cols-2 gap-4 mb-3">
@@ -512,7 +514,7 @@ export default function UserRegistrationPage() {
         </form>
 
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate("/")}
           className="mt-6 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
           style={{ width: "50px", height: "50px" }}
         >

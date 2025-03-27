@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers
-from gis.models import User, Polygons, Staff, RequestForm
+from gis.models import User, Polygons, Staff, RequestForm, Role
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.exceptions import AuthenticationFailed
@@ -16,7 +16,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
     class Meta(BaseUserCreateSerializer.Meta):
         model = User
         fields = ('id', 'first_name', 'middle_name', 'last_name', 
-                  'username', 'email', 'password', 'phone_number', 'is_active', 'is_deactivated')
+                  'username', 'email', 'password', 'phone_number', 'is_active', 'is_deactivated', 'role_id')
         extra_kwargs = {
             'password': {'write_only': True},
             'email': {'required': True},
@@ -25,7 +25,8 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             'last_name': {'required': True},
             'phone_number': {'required': True},
             'is_active': {'read_only': True},
-            'is_deactivated': {'read_only': True}
+            'is_deactivated': {'read_only': True},
+            'role_id': {'required': False}
         }
 
     def validate(self, attrs):
@@ -51,15 +52,7 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             first_name = validated_data['first_name'].strip()
             middle_name = validated_data.get('middle_name', '').strip()
             last_name = validated_data['last_name'].strip()
-            phone_number = validated_data.get('phone_number', '').strip()
-            
-            logger.info(f"Cleaned fields:")
-            logger.info(f"username: '{username}'")
-            logger.info(f"email: '{email}'")
-            logger.info(f"first_name: '{first_name}'")
-            logger.info(f"middle_name: '{middle_name}'")
-            logger.info(f"last_name: '{last_name}'")
-            logger.info(f"phone_number: '{phone_number}'")
+            phone_number = validated_data['phone_number'].strip()
             
             # Create the user using create_user
             user = User.objects.create_user(
@@ -75,16 +68,33 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             user.phone_number = phone_number
             user.is_active = False
             
-            # Assign default role (3 is for regular users)
-            user.role_id = 3
+            # Set role based on role_id
+            role_id = validated_data.get('role_id')
+            logger.info(f"Setting role_id: {role_id}")
+            
+            try:
+                # Convert role_id to int if it's a string
+                role_id = int(role_id) if role_id else 3
+                role = Role.objects.get(id=role_id)
+                user.role = role
+                logger.info(f"Role set to: {role.name} (id: {role.id})")
+            except (Role.DoesNotExist, ValueError) as e:
+                logger.error(f"Error setting role: {str(e)}")
+                # Default to user role (id=3) only if role_id was not specified
+                if not role_id:
+                    user.role = Role.objects.get(id=3)
+                    logger.info("Defaulted to user role (id: 3)")
+                else:
+                    # If role_id was specified but invalid, raise the error
+                    raise serializers.ValidationError(f"Invalid role_id: {role_id}")
             
             # Save the changes
-            user.save(update_fields=['first_name', 'middle_name', 'last_name', 'phone_number', 'is_active', 'role_id'])
+            user.save()
             
             # Verify the data was saved
             user.refresh_from_db()
             logger.info(f"User created and verified - username: {user.username}")
-            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}', role_id: {user.role_id}")
+            logger.info(f"Saved fields - first_name: '{user.first_name}', middle_name: '{user.middle_name}', last_name: '{user.last_name}', phone_number: '{user.phone_number}', role: {user.role}")
             
             return user
             
@@ -111,10 +121,29 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             'last_name': instance.last_name,
             'phone_number': instance.phone_number,
             'is_active': instance.is_active,
-            'is_deactivated': instance.is_deactivated
+            'is_deactivated': instance.is_deactivated,
+            'role_id': instance.role_id
         }
         logger.info(f"Returning user data: {data}")
         return data
+
+class StaffUserCreateSerializer(CustomUserCreateSerializer):
+    class Meta(CustomUserCreateSerializer.Meta):
+        model = User
+        fields = tuple(User.REQUIRED_FIELDS) + (
+            User.USERNAME_FIELD,
+            "password",
+            "first_name",
+            "last_name",
+            "email",
+            "phone_number",
+            "role_id",
+        )
+
+    def perform_create(self, validated_data):
+        # Always set role_id to 2 (staff) for staff registration
+        validated_data['role_id'] = 2
+        return super().perform_create(validated_data)
 
 class UserSerializer(BaseUserSerializer):
     class Meta(BaseUserSerializer.Meta):

@@ -7,6 +7,7 @@ import {
   FaEye,
   FaEyeSlash,
   FaArrowLeft,
+  FaCheckCircle,
 } from "react-icons/fa";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import api from "../../api";
@@ -60,6 +61,8 @@ export default function StaffRegister() {
     password: false,
     confirmPassword: false,
   });
+  // State to track registration success
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
   // Hook for navigation
   const navigate = useNavigate();
 
@@ -127,6 +130,7 @@ export default function StaffRegister() {
       !first_name ||
       !last_name ||
       !username ||
+      !phone_number ||
       !email ||
       !password ||
       !confirmPassword
@@ -143,22 +147,31 @@ export default function StaffRegister() {
         middle_name: middle_name.trim(),
         last_name: last_name.trim(),
         username: username.trim(),
+        phone_number: phone_number.trim(),
         email: email.trim(),
         password,
         re_password: confirmPassword,
-        role_id: 2, // Adding role_id for staff
+        role_id: 2, // This will be enforced by the backend anyway
       };
 
-      const response = await api.post("/auth/users/", dataToSend);
-
-      // Store username and password for auto-login after activation
-      localStorage.setItem("pendingActivationUsername", username.trim());
-      localStorage.setItem("pendingActivationPassword", password);
-
-      setMessage(
-        "Registration successful! Please check your email for verification."
-      );
-      navigate("/activation-pending");
+      // Use the new staff registration endpoint
+      await api.post("/staff/register/", dataToSend);
+      setRegistrationSuccess(true);
+      
+      // Clear form
+      setFirstname("");
+      setMiddlename("");
+      setLastname("");
+      setUsername("");
+      setPhoneNumber("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      
+      // Return to login page after a delay
+      setTimeout(() => {
+        navigate("/login");
+      }, 5000);
     } catch (error) {
       const errorData = error.response?.data;
       let errorMessage = "Registration failed. ";
@@ -179,6 +192,45 @@ export default function StaffRegister() {
     }
   };
 
+  if (registrationSuccess) {
+    return (
+      <div className="min-h-screen bg-[#F5EFE7] flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg max-w-md w-full text-center">
+          <div className="mb-6">
+            <img
+              src="../src/assets/denr_logo.png"
+              alt="DENR Logo"
+              className="w-32 mx-auto mb-4"
+            />
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <FaCheckCircle className="text-green-500 text-4xl" />
+            </div>
+            <h2 className="text-2xl font-semibold text-gray-800 mb-2">
+              Registration Successful!
+            </h2>
+            <p className="text-gray-600 mb-6">
+              Your staff account has been registered successfully. Please wait for admin approval to activate your account.
+            </p>
+            <div className="space-y-4">
+              <p className="text-sm text-gray-500">
+                You will be redirected to the login page in a few seconds...
+              </p>
+              <div className="flex justify-center">
+                <button
+                  onClick={() => navigate("/login")}
+                  className="bg-[#213555] text-white px-6 py-2 rounded-md hover:bg-[#1a2a44] transition-colors flex items-center space-x-2"
+                >
+                  <span>Go to Login</span>
+                  <FaArrowLeft className="transform rotate-180" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen justify-center items-center">
       <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8">
@@ -188,12 +240,13 @@ export default function StaffRegister() {
           className="w-[200px] mb-1"
         />
         <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
-          Sign Up
+          Staff Registration
         </h1>
         <p className="text-[#213555] font-medium mb-6">
-          Create your ADMIN account
+          Create your DENR Staff account
         </p>
         {message && <p className="text-red-500 mb-4">{message}</p>}
+
         <form onSubmit={handleSubmit} className="space-y-3 w-full">
           {/* Name and Phone Fields in Grid */}
           <div className="grid grid-cols-2 gap-4 mb-3">
@@ -332,7 +385,7 @@ export default function StaffRegister() {
                 onBlur={() =>
                   setTouched((prev) => ({ ...prev, username: true }))
                 }
-                placeholder="Admin Username"
+                placeholder="Username"
               />
             </div>
             {touched.username && !username && (
@@ -365,7 +418,9 @@ export default function StaffRegister() {
                 }`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, email: true }))
+                }
                 placeholder="Email"
               />
             </div>
@@ -496,18 +551,19 @@ export default function StaffRegister() {
           </button>
 
           <p className="text-center text-[#213555] text-m">
-            Already have an admin account?{" "}
+            Already have an account?{" "}
             <span
               className="text-[#213555] font-semibold hover:underline cursor-pointer"
               onClick={(e) => {
                 e.preventDefault();
-                navigate("/admin");
+                navigate("/");
               }}
             >
               Login
             </span>
           </p>
         </form>
+
         <button
           onClick={() => navigate(-1)}
           className="mt-6 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
@@ -535,9 +591,6 @@ export default function StaffRegister() {
                     alt={slide.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute bottom-0 left-0 p-8 text-white bg-gradient-to-t from-black/50 to-transparent w-full">
-                    <h2 className="text-3xl font-light">{slide.name}</h2>
-                  </div>
                 </div>
               </div>
             ))}

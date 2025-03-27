@@ -59,7 +59,12 @@ const router = createBrowserRouter([
 
   {
     path: "/register",
-    element: <RegisterAndLogout />,
+    element: <UserRegistrationPage />,
+  },
+
+  {
+    path: "/staff/register",
+    element: <StaffRegister />,
   },
 
   {
