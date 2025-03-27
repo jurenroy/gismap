@@ -1881,3 +1881,53 @@ class StaffApprovalView(APIView):
                 
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+class ApprovedStaffView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        # Only superadmins can view approved staff
+        if request.user.role_id != 1:
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+
+        # Get all staff users (role_id=2), including both active and locked accounts
+        # Exclude pending staff (those who haven't been approved yet)
+        staff_users = User.objects.filter(role_id=2).exclude(is_active=None)
+        staff_data = []
+
+        for staff in staff_users:
+            staff_data.append({
+                'id': staff.id,
+                'first_name': staff.first_name,
+                'last_name': staff.last_name,
+                'email': staff.email,
+                'phone_number': staff.phone_number,
+                'date_joined': staff.date_joined,
+                'is_locked': not staff.is_active
+            })
+
+        return Response(staff_data)
+
+    def post(self, request, user_id):
+        # Only superadmins can toggle staff status
+        if request.user.role_id != 1:
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            staff = User.objects.get(id=user_id, role_id=2)
+            action = request.data.get('action')
+
+            if action not in ['lock', 'unlock']:
+                return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Toggle the is_active status
+            staff.is_active = action == 'unlock'
+            staff.save()
+
+            return Response({
+                "message": f"Staff account {action}ed successfully",
+                "is_locked": not staff.is_active
+            })
+
+        except User.DoesNotExist:
+            return Response({"error": "Staff not found"}, status=status.HTTP_404_NOT_FOUND)

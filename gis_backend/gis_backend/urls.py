@@ -24,7 +24,8 @@ from api.views import (
     StaffLoginView,
     StaffDashboardView,
     StaffRegistrationView,
-    StaffApprovalView
+    StaffApprovalView,
+    ApprovedStaffView
 )
 from rest_framework.routers import DefaultRouter
 from rest_framework import permissions
@@ -72,6 +73,8 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('staff/pending/', StaffApprovalView.as_view(), name='staff-pending'),
     path('staff/approve/<int:user_id>/', StaffApprovalView.as_view(), name='staff-approve'),
+    path('staff/approved/', ApprovedStaffView.as_view(), name='staff-approved'),
+    path('staff/approved/<int:user_id>/', ApprovedStaffView.as_view(), name='staff-toggle-status'),
 
     # API Documentation
     path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),

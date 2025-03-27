@@ -20,6 +20,9 @@ import {
   FaCalendar,
   FaCalendarDay,
   FaChartBar,
+  FaUserCheck,
+  FaLock,
+  FaLockOpen,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
@@ -341,6 +344,7 @@ const AdminHomePage = () => {
   const [selectedMonth, setSelectedMonth] = useState("October");
   const [activeFilter, setActiveFilter] = useState("Today");
   const [pendingStaff, setPendingStaff] = useState([]);
+  const [approvedStaff, setApprovedStaff] = useState([]);
   const [stats, setStats] = useState({
     totalUsers: 40689,
     totalCertificates: 10293,
@@ -361,16 +365,39 @@ const AdminHomePage = () => {
     }
   };
 
-  // Handle staff approval/denial
-  const handleStaffAction = async (userId, action, permissions) => {
+  // Fetch approved staff accounts
+  const fetchApprovedStaff = async () => {
+    try {
+      const response = await api.get('/staff/approved/');
+      setApprovedStaff(response.data);
+    } catch (error) {
+      console.error('Error fetching approved staff:', error);
+    }
+  };
+
+  // Handle staff action (approve/deny)
+  const handleStaffAction = async (userId, action, permissions = {}) => {
     try {
       await api.post(`/staff/approve/${userId}/`, { action, permissions });
-      // Refresh the pending staff list
+      // Refresh both lists after action
       fetchPendingStaff();
-      // Show success message
-      alert(`Staff ${action === 'approve' ? 'approved' : 'denied'} successfully`);
+      fetchApprovedStaff();
+      alert(`Staff registration ${action === 'approve' ? 'approved' : 'denied'} successfully`);
     } catch (error) {
-      console.error('Error handling staff action:', error);
+      console.error('Error processing staff action:', error);
+      alert('Error processing staff action');
+    }
+  };
+
+  // Handle staff lock/unlock
+  const handleStaffLockToggle = async (userId, action) => {
+    try {
+      await api.post(`/staff/approved/${userId}/`, { action });
+      // Only refresh approved staff list since this doesn't affect pending staff
+      fetchApprovedStaff();
+      alert(`Staff account ${action}ed successfully`);
+    } catch (error) {
+      console.error('Error toggling staff status:', error);
       alert('Error processing staff action');
     }
   };
@@ -387,8 +414,9 @@ const AdminHomePage = () => {
 
     setIsAuthorized(true);
     setIsLoading(false);
-    // Fetch pending staff registrations when component mounts
+    // Fetch both pending and approved staff
     fetchPendingStaff();
+    fetchApprovedStaff();
   }, [navigate]);
 
   if (isLoading) {
@@ -463,7 +491,7 @@ const AdminHomePage = () => {
 
         {/* Pending Staff Registrations Section */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <h2 className="text-2xl font-semibold mb-4">Pending Staff Registrations</h2>
+          <h2 className="text-2xl font-bold mb-4">Pending Staff Registrations</h2>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
@@ -505,7 +533,7 @@ const AdminHomePage = () => {
                         </button>
                       </div>
                     </td>
-                  </tr>
+                </tr>
                 ))}
                 {pendingStaff.length === 0 && (
                   <tr>
@@ -519,53 +547,80 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        {/* Admin Account Requests Table */}
-        <div className="mt-12 mb-8">
+        {/* Approved Staff Accounts Section */}
+        <div className="mt-8 bg-white rounded-lg shadow-md p-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
-              <FaUsers className="text-2xl text-[#213555]" />
+              <FaUserCheck className="text-2xl text-[#213555]" />
               <h2 className="text-2xl font-bold text-[#213555]">
-                Admin Account Requests
+                Approved Staff Accounts
               </h2>
             </div>
           </div>
-          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+          <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Requested Date
-                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Joined</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {/*admins.map((admin) => (
-                  <tr
-                    key={admin.id}
-                    className="hover:bg-gray-50 transition-colors cursor-pointer"
-                    onClick={() => handleRowClick(admin)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm font-medium text-gray-800">
-                        {admin.name}
-                      </p>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {approvedStaff.map((staff) => (
+                  <tr key={staff.id} 
+                      className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {staff.first_name} {staff.last_name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">{admin.email}</p>
+                    <td className="px-6 py-4 whitespace-nowrap">{staff.email}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">{staff.phone_number}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {new Date(staff.date_joined).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">
-                        {admin.requestedDate}
-                      </p>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        staff.is_locked 
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-green-100 text-green-800'
+                      }`}>
+                        {staff.is_locked ? 'Locked' : 'Active'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <button
+                        onClick={() => handleStaffLockToggle(staff.id, staff.is_locked ? 'unlock' : 'lock')}
+                        className={`px-3 py-1 rounded-md transition-colors flex items-center space-x-1 ${
+                          staff.is_locked
+                            ? 'bg-green-500 hover:bg-green-600 text-white'
+                            : 'bg-red-500 hover:bg-red-600 text-white'
+                        }`}
+                      >
+                        {staff.is_locked ? (
+                          <>
+                            <FaLockOpen className="text-sm" />
+                            <span>Unlock</span>
+                          </>
+                        ) : (
+                          <>
+                            <FaLock className="text-sm" />
+                            <span>Lock</span>
+                          </>
+                        )}
+                      </button>
                     </td>
                   </tr>
-                ))*/}
+                ))}
+                {approvedStaff.length === 0 && (
+                  <tr>
+                    <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
+                      No approved staff accounts
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
