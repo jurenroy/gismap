@@ -50,10 +50,10 @@ const NavBar = () => {
 
   const handleLogout = () => {
     // Clear all auth data
-    localStorage.removeItem('adminAccessToken');
-    localStorage.removeItem('adminRefreshToken');
-    localStorage.removeItem('adminAuthData');
-    navigate('/');
+    localStorage.removeItem("adminAccessToken");
+    localStorage.removeItem("adminRefreshToken");
+    localStorage.removeItem("adminAuthData");
+    navigate("/");
   };
 
   return (
@@ -175,9 +175,9 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
   });
 
   const handlePermissionToggle = (permission) => {
-    setPermissions(prev => ({
+    setPermissions((prev) => ({
       ...prev,
-      [permission]: !prev[permission]
+      [permission]: !prev[permission],
     }));
   };
 
@@ -188,33 +188,35 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
       name: "Certificates",
       key: "certificates",
       description: "Access to view and manage certificates",
-      icon: <FaFileAlt className="text-gray-600" />
+      icon: <FaFileAlt className="text-gray-600" />,
     },
     {
       name: "Users",
       key: "users",
       description: "Can view and manage user data",
-      icon: <FaUsers className="text-gray-600" />
+      icon: <FaUsers className="text-gray-600" />,
     },
     {
       name: "Reports",
       key: "reports",
       description: "Access to generate and view reports",
-      icon: <FaChartBar className="text-gray-600" />
+      icon: <FaChartBar className="text-gray-600" />,
     },
     {
       name: "Settings",
       key: "settings",
       description: "Access to system settings",
-      icon: <FaCog className="text-gray-600" />
-    }
+      icon: <FaCog className="text-gray-600" />,
+    },
   ];
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
         <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-xl font-bold text-[#213555]">Staff Registration Details</h2>
+          <h2 className="text-xl font-bold text-[#213555]">
+            Staff Registration Details
+          </h2>
           <button
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700"
@@ -303,12 +305,14 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                 </h4>
                 <div className="space-y-4">
                   <p className="text-sm text-gray-600">
-                    Please review the staff member's information and selected permissions carefully before approving or denying their registration.
+                    Please review the staff member's information and selected
+                    permissions carefully before approving or denying their
+                    registration.
                   </p>
                   <div className="flex space-x-4">
                     <button
                       onClick={() => {
-                        onStaffAction(staff.id, 'approve', permissions);
+                        onStaffAction(staff.id, "approve", permissions);
                         onClose();
                       }}
                       className="flex-1 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors flex items-center justify-center space-x-2"
@@ -318,7 +322,7 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                     </button>
                     <button
                       onClick={() => {
-                        onStaffAction(staff.id, 'deny');
+                        onStaffAction(staff.id, "deny");
                         onClose();
                       }}
                       className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition-colors flex items-center justify-center space-x-2"
@@ -358,20 +362,20 @@ const AdminHomePage = () => {
   // Fetch pending staff registrations
   const fetchPendingStaff = async () => {
     try {
-      const response = await api.get('/staff/pending/');
+      const response = await api.get("/staff/pending/");
       setPendingStaff(response.data);
     } catch (error) {
-      console.error('Error fetching pending staff:', error);
+      console.error("Error fetching pending staff:", error);
     }
   };
 
   // Fetch approved staff accounts
   const fetchApprovedStaff = async () => {
     try {
-      const response = await api.get('/staff/approved/');
+      const response = await api.get("/staff/approved/");
       setApprovedStaff(response.data);
     } catch (error) {
-      console.error('Error fetching approved staff:', error);
+      console.error("Error fetching approved staff:", error);
     }
   };
 
@@ -382,10 +386,14 @@ const AdminHomePage = () => {
       // Refresh both lists after action
       fetchPendingStaff();
       fetchApprovedStaff();
-      alert(`Staff registration ${action === 'approve' ? 'approved' : 'denied'} successfully`);
+      alert(
+        `Staff registration ${
+          action === "approve" ? "approved" : "denied"
+        } successfully`
+      );
     } catch (error) {
-      console.error('Error processing staff action:', error);
-      alert('Error processing staff action');
+      console.error("Error processing staff action:", error);
+      alert("Error processing staff action");
     }
   };
 
@@ -397,18 +405,18 @@ const AdminHomePage = () => {
       fetchApprovedStaff();
       alert(`Staff account ${action}ed successfully`);
     } catch (error) {
-      console.error('Error toggling staff status:', error);
-      alert('Error processing staff action');
+      console.error("Error toggling staff status:", error);
+      alert("Error processing staff action");
     }
   };
 
   useEffect(() => {
-    const authData = JSON.parse(localStorage.getItem('adminAuthData') || '{}');
-    const token = localStorage.getItem('adminAccessToken');
+    const authData = JSON.parse(localStorage.getItem("adminAuthData") || "{}");
+    const token = localStorage.getItem("adminAccessToken");
 
-    if (!token || authData.userRole !== 'superadmin') {
-      console.log('Unauthorized access to SuperAdminHomePage');
-      navigate('/staff/homepage');
+    if (!token || authData.userRole !== "superadmin") {
+      console.log("Unauthorized access to SuperAdminHomePage");
+      navigate("/staff/homepage");
       return;
     }
 
@@ -439,6 +447,124 @@ const AdminHomePage = () => {
   const handleLogRowClick = (admin) => {
     setSelectedLog(admin);
   };
+
+  // TEST
+  const admins = [
+    {
+      id: 1,
+      name: "John Doe",
+      email: "john.doe@example.com",
+      requestedDate: "2025-03-21 14:28",
+      role: "Senior Admin",
+      department: "Certificates Department",
+      location: "Manila",
+      contact: "+63 912 345 6789",
+      access: [
+        {
+          name: "Certificates",
+          description: "Full access to certificate management",
+          granted: false,
+        },
+        {
+          name: "Users",
+          description: "Can manage user accounts",
+          granted: false,
+        },
+        {
+          name: "Reports",
+          description: "Access to all system reports",
+          granted: false,
+        },
+        {
+          name: "Settings",
+          description: "Access to system settings",
+          granted: false,
+        },
+      ],
+      activityLog: [
+        {
+          action: "Account Created",
+          timestamp: "2025-03-21 14:28",
+          details: "Admin account created with basic access",
+        },
+        {
+          action: "Access Requested",
+          timestamp: "2025-03-21 14:29",
+          details:
+            "Requested additional permissions for certificate management",
+        },
+        {
+          action: "Login Attempt",
+          timestamp: "2025-03-21 14:35",
+          details: "Successful login from IP: 192.168.1.100",
+        },
+        {
+          action: "Permission Changed",
+          timestamp: "2025-03-21 14:40",
+          details: "Certificates permission granted by superadmin",
+        },
+        {
+          action: "Certificate Request",
+          timestamp: "2025-03-21 14:45",
+          details: "Requested certificate for user ID: 12345",
+        },
+      ],
+    },
+    {
+      id: 2,
+      name: "Jane Smith",
+      email: "jane.smith@example.com",
+      requestedDate: "2025-03-20 09:45",
+      role: "Junior Admin",
+      department: "User Management",
+      location: "Cebu",
+      contact: "+63 998 765 4321",
+      access: [
+        {
+          name: "Certificates",
+          description: "Full access to certificate management",
+          granted: false,
+        },
+        {
+          name: "Users",
+          description: "Can manage user accounts",
+          granted: false,
+        },
+        {
+          name: "Settings",
+          description: "Access to system settings",
+          granted: false,
+        },
+      ],
+      activityLog: [
+        {
+          action: "Account Created",
+          timestamp: "2025-03-20 09:45",
+          details: "Admin account created with basic access",
+        },
+        {
+          action: "Access Requested",
+          timestamp: "2025-03-20 09:46",
+          details: "Requested user management permissions",
+        },
+        {
+          action: "Login Attempt",
+          timestamp: "2025-03-20 09:50",
+          details: "Successful login from IP: 192.168.1.101",
+        },
+        {
+          action: "Permission Changed",
+          timestamp: "2025-03-20 09:55",
+          details: "Users permission granted by superadmin",
+        },
+        {
+          action: "User Management",
+          timestamp: "2025-03-20 10:00",
+          details: "Reviewed user accounts for department: User Management",
+        },
+      ],
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
@@ -490,54 +616,80 @@ const AdminHomePage = () => {
         </div>
 
         {/* Pending Staff Registrations Section */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <h2 className="text-2xl font-bold mb-4">Pending Staff Registrations</h2>
-          <div className="overflow-x-auto">
+        <div className="mt-12 mb-8">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex items-center space-x-2">
+              <FaUsers className="text-2xl text-[#213555]" />
+              <h2 className="text-2xl font-bold text-[#213555]">
+                Pending Staff Registrations
+              </h2>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
             <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+              <thead className="bg-[#213555]">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Joined</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Name
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Email
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Phone
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Date Joined
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {pendingStaff.map((staff) => (
-                  <tr key={staff.id} 
-                      className="hover:bg-gray-50 cursor-pointer"
-                      onClick={() => {
-                        setSelectedAdmin(staff);
-                        setIsModalOpen(true);
-                      }}>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                  <tr
+                    key={staff.id}
+                    className="hover:bg-gray-50 cursor-pointer"
+                    onClick={() => {
+                      setSelectedAdmin(staff);
+                      setIsModalOpen(true);
+                    }}
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
                       {staff.first_name} {staff.last_name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">{staff.email}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">{staff.phone_number}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      {staff.email}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      {staff.phone_number}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
                       {new Date(staff.date_joined).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex space-x-2">
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <div className="flex space-x-2 justify-center">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedAdmin(staff);
                             setIsModalOpen(true);
                           }}
-                          className="bg-[#213555] text-white px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                          className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
                         >
                           View Details
                         </button>
                       </div>
                     </td>
-                </tr>
+                  </tr>
                 ))}
                 {pendingStaff.length === 0 && (
                   <tr>
-                    <td colSpan="5" className="px-6 py-4 text-center text-gray-500">
+                    <td
+                      colSpan="5"
+                      className="px-6 py-4 text-center text-gray-500"
+                    >
                       No pending staff registrations
                     </td>
                   </tr>
@@ -548,55 +700,77 @@ const AdminHomePage = () => {
         </div>
 
         {/* Approved Staff Accounts Section */}
-        <div className="mt-8 bg-white rounded-lg shadow-md p-6">
+        <div className="mt-12 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
-              <FaUserCheck className="text-2xl text-[#213555]" />
+              <FaUsers className="text-2xl text-[#213555]" />
               <h2 className="text-2xl font-bold text-[#213555]">
                 Approved Staff Accounts
               </h2>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
             <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+              <thead className="bg-[#213555]">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Joined</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Name
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Email
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Phone
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Date Joined
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {approvedStaff.map((staff) => (
-                  <tr key={staff.id} 
-                      className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
+                  <tr key={staff.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
                       {staff.first_name} {staff.last_name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">{staff.email}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">{staff.phone_number}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      {staff.email}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      {staff.phone_number}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
                       {new Date(staff.date_joined).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        staff.is_locked 
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-green-100 text-green-800'
-                      }`}>
-                        {staff.is_locked ? 'Locked' : 'Active'}
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          staff.is_locked
+                            ? "bg-red-100 text-red-800"
+                            : "bg-green-100 text-green-800"
+                        }`}
+                      >
+                        {staff.is_locked ? "Locked" : "Active"}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap flex justify-center">
                       <button
-                        onClick={() => handleStaffLockToggle(staff.id, staff.is_locked ? 'unlock' : 'lock')}
+                        onClick={() =>
+                          handleStaffLockToggle(
+                            staff.id,
+                            staff.is_locked ? "unlock" : "lock"
+                          )
+                        }
                         className={`px-3 py-1 rounded-md transition-colors flex items-center space-x-1 ${
                           staff.is_locked
-                            ? 'bg-green-500 hover:bg-green-600 text-white'
-                            : 'bg-red-500 hover:bg-red-600 text-white'
+                            ? "bg-green-500 hover:bg-green-600 text-white"
+                            : "bg-red-500 hover:bg-red-600 text-white"
                         }`}
                       >
                         {staff.is_locked ? (
@@ -616,7 +790,10 @@ const AdminHomePage = () => {
                 ))}
                 {approvedStaff.length === 0 && (
                   <tr>
-                    <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
+                    <td
+                      colSpan="6"
+                      className="px-6 py-4 text-center text-white"
+                    >
                       No approved staff accounts
                     </td>
                   </tr>
