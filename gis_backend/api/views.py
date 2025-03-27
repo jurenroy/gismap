@@ -1,6 +1,7 @@
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.contrib.auth import get_user_model
-from rest_framework import status, renderers, generics
+from rest_framework import renderers, generics
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser, BasePermission
@@ -11,6 +12,11 @@ from django.contrib.gis.gdal import SpatialReference, CoordTransform
 from django.contrib.gis.geos import Point, Polygon, MultiPolygon, LineString
 from osgeo import ogr, osr
 from django.conf import settings
+from django.utils import timezone
+from django.shortcuts import get_object_or_404
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.views import TokenObtainPairView
+from djoser.views import UserViewSet
 from .serializers import (
     CustomUserCreateSerializer,
     UserSerializer,
@@ -18,7 +24,7 @@ from .serializers import (
     StaffLoginSerializer,
     CustomTokenObtainPairSerializer,
     PolygonsSerializer,
-    StaffUserCreateSerializer  # Add this line
+    StaffUserCreateSerializer
 )
 from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code
 import datetime
@@ -33,46 +39,31 @@ import logging
 import os
 import json
 import mimetypes
-from django.http import HttpResponse
 import time
 from rest_framework import viewsets
 import jwt
-from rest_framework_simplejwt.tokens import AccessToken
-from rest_framework import generics
-from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.parsers import JSONParser
-from rest_framework.renderers import JSONRenderer, BrowsableAPIRenderer
-from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from django.utils import timezone
-from rest_framework.permissions import IsAdminUser, BasePermission
-from rest_framework import status
-from djoser.views import UserViewSet
-from rest_framework.permissions import IsAuthenticated
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
-
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def check_username_exists(request):
     if not request.data.get('username'):
-        return Response({'error': 'Bad_request'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'Bad_request'}, status=400)
 
     username = request.data.get('username')
     try:
         User.objects.get(username=username)
-        return Response({'username_exists': True}, status=status.HTTP_200_OK)
+        return Response({'username_exists': True}, status=200)
     except User.DoesNotExist:
-        return Response({'username_exists': False}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'username_exists': False}, status=404)
 
 
 @api_view(['GET'])
 def home(request):
-    return Response({'detail': 'Welcome to DENR Mapping System'}, status=status.HTTP_200_OK)
+    return Response({'detail': 'Welcome to DENR Mapping System'}, status=200)
 
   
 # @api_view(['POST'])
@@ -101,12 +92,12 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                 user = User.objects.get(username=username)
             except User.DoesNotExist:
                 return Response({'detail': 'Invalid username or password'}, 
-                              status=status.HTTP_401_UNAUTHORIZED)
+                              status=401)
 
             # If this is an admin login attempt but the user is not staff
             if is_admin_login and not user.is_staff:
                 return Response({'detail': 'User is not authorized for admin access'}, 
-                              status=status.HTTP_403_FORBIDDEN)
+                              status=403)
                 
             response = super().post(request, *args, **kwargs)
             
@@ -118,7 +109,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
             return response
             
         except Exception as e:
-            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': str(e)}, status=400)
 
 
 # CreateUserView using Djoser's UserCreateSerializer
@@ -161,7 +152,7 @@ class CustomUserViewSet(UserViewSet):
             except (TypeError, ValueError) as e:
                 return Response(
                     {"role_id": [f"Invalid role_id: {role_id}. Must be 1 (admin), 2 (staff), or 3 (user)"]},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=400
                 )
         
         # Call parent create method
@@ -209,21 +200,21 @@ def validate_superuser(request):
         username = request.data.get('username')
         if not username:
             return Response({'error': 'Username is required'}, 
-                          status=status.HTTP_400_BAD_REQUEST)
+                          status=400)
 
         try:
             user = User.objects.get(username=username)
             return Response({
                 'is_superuser': user.is_superuser,
                 'is_active': user.is_active
-            }, status=status.HTTP_200_OK)
+            }, status=200)
         except User.DoesNotExist:
             return Response({'error': 'User not found'}, 
-                          status=status.HTTP_404_NOT_FOUND)
+                          status=404)
 
     except Exception as e:
         return Response({'error': str(e)}, 
-                       status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                       status=500)
 
 class PolygonViewSet(viewsets.ModelViewSet):
     queryset = Polygons.objects.all()
@@ -250,28 +241,28 @@ class PolygonViewSet(viewsets.ModelViewSet):
                 else:
                     # No polygon found for this request form
                     return Response({'error': 'No polygon found for this request form'}, 
-                                   status=status.HTTP_404_NOT_FOUND)
+                                   status=404)
             
             # If not found by request form ID, try regular lookup by polygon ID
             return super().retrieve(request, pk)
         except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'error': str(e)}, status=404)
     
     @action(detail=False, methods=['get'])
     def by_request_form(self, request):
         request_form_id = request.query_params.get('request_form_id')
         if not request_form_id:
-            return Response({'error': 'request_form_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'request_form_id is required'}, status=400)
         
         try:
             polygon = Polygons.objects.filter(request_form_id=request_form_id).first()
             if not polygon:
-                return Response({'error': 'No polygon found for this request form'}, status=status.HTTP_404_NOT_FOUND)
+                return Response({'error': 'No polygon found for this request form'}, status=404)
             
             serializer = self.get_serializer(polygon)
             return Response(serializer.data)
         except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': str(e)}, status=500)
 
 
 class GeoServerWFSView(APIView):
@@ -299,12 +290,12 @@ class GeoServerWFSView(APIView):
             else:
                 return Response(
                     {"error": f"GeoServer returned status code {response.status_code}"},
-                    status=status.HTTP_502_BAD_GATEWAY
+                    status=502
                 )
         except Exception as e:
             return Response(
                 {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=500
             )
     
     def post(self, request):
@@ -341,7 +332,7 @@ class GeoServerWFSView(APIView):
                     # If not JSON, return as text
                     return Response(
                         {"data": response.text},
-                        status=status.HTTP_200_OK
+                        status=200
                     )
             else:
                 return Response(
@@ -349,12 +340,12 @@ class GeoServerWFSView(APIView):
                         "error": f"GeoServer returned status code {response.status_code}",
                         "details": response.text
                     },
-                    status=status.HTTP_502_BAD_GATEWAY
+                    status=502
                 )
         except Exception as e:
             return Response(
                 {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=500
             )
     
     def process_wfs_response(self, json_response):
@@ -416,7 +407,7 @@ class StaffLoginView(generics.GenericAPIView):
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(serializer.validated_data, status=status.HTTP_200_OK)
+        return Response(serializer.validated_data, status=200)
 
 class GeoUploadView(APIView):
     """
@@ -434,7 +425,7 @@ class GeoUploadView(APIView):
                 return Response({
                     'error': 'No file provided',
                     'detail': 'Please provide a geospatial file'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                }, status=400)
             
             # Get the file name and extension
             file_name = geofile.name
@@ -481,7 +472,7 @@ class GeoUploadView(APIView):
                         return Response({
                             'error': 'No supported files found in zip',
                             'detail': f"Supported formats: shp, kml, gpx, geojson, json"
-                        }, status=status.HTTP_400_BAD_REQUEST)
+                        }, status=400)
                 
                 try:
                     # For all files, use geopandas
@@ -498,7 +489,7 @@ class GeoUploadView(APIView):
                             return Response({
                                 'error': 'Failed to process shapefile',
                                 'detail': f"Error reading shapefile: {str(e)}. Make sure all required files (.shp, .shx, .dbf, .prj) are included."
-                            }, status=status.HTTP_400_BAD_REQUEST)
+                            }, status=400)
                     else:
                         # For other file types
                         try:
@@ -508,7 +499,7 @@ class GeoUploadView(APIView):
                             return Response({
                                 'error': 'Failed to process geospatial file',
                                 'detail': f"Error reading file: {str(e)}. The file may be corrupted or in an unsupported format."
-                            }, status=status.HTTP_400_BAD_REQUEST)
+                            }, status=400)
                     
                     # Check if the GeoDataFrame has a CRS, if not set it to EPSG:4326 (WGS84)
                     try:
@@ -518,7 +509,7 @@ class GeoUploadView(APIView):
                             return Response({
                                 'error': 'Invalid geospatial file',
                                 'detail': 'The file does not contain valid geometry data. Make sure it is a proper geospatial file.'
-                            }, status=status.HTTP_400_BAD_REQUEST)
+                            }, status=400)
                             
                         # Check if CRS is missing and set it to WGS84
                         if not hasattr(gdf, 'crs') or gdf.crs is None:
@@ -534,7 +525,7 @@ class GeoUploadView(APIView):
                                 return Response({
                                     'error': 'Failed to convert coordinate system',
                                     'detail': f"Could not convert to WGS84: {str(e)}"
-                                }, status=status.HTTP_400_BAD_REQUEST)
+                                }, status=400)
                         
                         # Convert to GeoJSON
                         try:
@@ -544,7 +535,7 @@ class GeoUploadView(APIView):
                             return Response({
                                 'error': 'Failed to convert to GeoJSON',
                                 'detail': 'The file could not be converted to GeoJSON format.'
-                            }, status=status.HTTP_400_BAD_REQUEST)
+                            }, status=400)
                         
                         # Ensure the GeoJSON has a proper type
                         if 'type' not in geojson_data:
@@ -556,7 +547,7 @@ class GeoUploadView(APIView):
                             return Response({
                                 'error': 'No features found',
                                 'detail': 'The uploaded file contains no valid geographic features.'
-                            }, status=status.HTTP_400_BAD_REQUEST)
+                            }, status=400)
                         
                         # Add CRS information to the GeoJSON
                         geojson_data['crs'] = {
@@ -571,27 +562,27 @@ class GeoUploadView(APIView):
                         return Response({
                             'error': 'Failed to convert to GeoJSON',
                             'detail': str(e)
-                        }, status=status.HTTP_400_BAD_REQUEST)
+                        }, status=400)
                     
                     # Return the GeoJSON data
                     return Response({
                         'geojson': geojson_data,
                         'message': f'{file_extension.upper()} file processed successfully'
-                    }, status=status.HTTP_200_OK)
+                    }, status=200)
                     
                 except Exception as e:
                     logger.error(f"Error processing file: {str(e)}")
                     return Response({
                         'error': 'Failed to process file',
                         'detail': str(e)
-                    }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                    }, status=500)
                 
         except Exception as e:
             logger.error(f"Error in GeoUploadView: {str(e)}")
             return Response({
                 'error': 'Server error',
                 'detail': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            }, status=500)
 
 
 class IsAdmin(BasePermission):
@@ -616,14 +607,14 @@ class ExportPolygonView(APIView):
     
     def get(self, request, *args, **kwargs):
         # Debug: List all available GDAL drivers
-        print("Available GDAL drivers:")
+        logger.info("Available GDAL drivers:")
         for i in range(ogr.GetDriverCount()):
             driver = ogr.GetDriver(i)
-            print(f"  - {driver.GetName()}")
+            logger.info(f"  - {driver.GetName()}")
             
         # Check for token in query parameters (for direct downloads)
         token_param = request.query_params.get('token')
-        print(f"Received token: {token_param[:20]}..." if token_param else "No token received")
+        logger.info(f"Received token: {token_param[:20]}..." if token_param else "No token received")
         
         if token_param:
             # Try multiple authentication methods
@@ -631,86 +622,86 @@ class ExportPolygonView(APIView):
             
             # Method 1: Try JWT token
             try:
-                print("Attempting to decode JWT token...")
+                logger.info("Attempting to decode JWT token...")
                 decoded_token = jwt.decode(
                     token_param,
                     settings.SECRET_KEY,
                     algorithms=["HS256"],
                     options={"verify_signature": False}  # Skip signature verification for testing
                 )
-                print(f"Decoded token: {decoded_token}")
+                logger.info(f"Decoded token: {decoded_token}")
                 
                 # Get the user from the decoded token
                 user_id = decoded_token.get('user_id')
-                print(f"User ID from token: {user_id}")
+                logger.info(f"User ID from token: {user_id}")
                 
                 if user_id:
                     User = get_user_model()
                     try:
                         request.user = User.objects.get(id=user_id)
-                        print(f"Found user: {request.user.username}")
+                        logger.info(f"Found user: {request.user.username}")
                         authenticated = True
                     except User.DoesNotExist:
-                        print(f"User with ID {user_id} not found")
+                        logger.info(f"User with ID {user_id} not found")
             except Exception as e:
-                print(f"JWT authentication failed: {str(e)}")
+                logger.info(f"JWT authentication failed: {str(e)}")
             
             # Method 2: Try DRF Token
             if not authenticated:
                 try:
-                    print("Attempting Token authentication...")
+                    logger.info("Attempting Token authentication...")
                     token_obj = Token.objects.get(key=token_param)
                     request.user = token_obj.user
-                    print(f"Found user via Token: {request.user.username}")
+                    logger.info(f"Found user via Token: {request.user.username}")
                     authenticated = True
                 except Exception as e:
-                    print(f"Token authentication failed: {str(e)}")
+                    logger.info(f"Token authentication failed: {str(e)}")
             
             # If all authentication methods failed
             if not authenticated:
-                print("All authentication methods failed")
+                logger.info("All authentication methods failed")
                 # For testing purposes, let's proceed anyway
-                print("Proceeding without authentication for testing")
+                logger.info("Proceeding without authentication for testing")
                 # In production, you would return a 401 response:
                 # return Response({"error": "Authentication failed"}, status=401)
         else:
             # If no token provided and user is not authenticated, return error
             if not request.user.is_authenticated:
-                print("No token provided and user is not authenticated")
+                logger.info("No token provided and user is not authenticated")
                 # For testing purposes, let's proceed anyway
-                print("Proceeding without authentication for testing")
+                logger.info("Proceeding without authentication for testing")
                 # In production, you would return a 401 response:
                 # return Response({"error": "Authentication required"}, status=401)
             else:
-                print(f"User already authenticated: {request.user.username}")
+                logger.info(f"User already authenticated: {request.user.username}")
         
         export_format = kwargs.get("export_format", "").lower()
-        print(f"Received format: {export_format}")
+        logger.info(f"Received format: {export_format}")
         export_formats = ["shp", "kml", "gpx", "geojson"]
-        print(f"Valid formats: {export_formats}")
+        logger.info(f"Valid formats: {export_formats}")
 
         if export_format not in export_formats:
             return Response({"error": "Invalid format"}, status=400)
 
         request_form_id = kwargs.get("request_form_id")
-        print(f"Request form ID: {request_form_id}")
+        logger.info(f"Request form ID: {request_form_id}")
         
         # Get polygons associated with the request form
         try:
             request_form = RequestForm.objects.get(id=request_form_id)
             polygons = request_form.polygons.all()
-            print(f"Found request form with ID {request_form_id}")
+            logger.info(f"Found request form with ID {request_form_id}")
         except RequestForm.DoesNotExist:
-            print(f"Request form with ID {request_form_id} not found")
+            logger.info(f"Request form with ID {request_form_id} not found")
             # Try alternative ways to find polygons
             polygons = Polygons.objects.filter(request_form_id=request_form_id)
             if not polygons.exists():
-                print(f"No polygons found with request_form_id={request_form_id}")
+                logger.info(f"No polygons found with request_form_id={request_form_id}")
                 return Response({"error": "No polygons found for this request form"}, status=404)
             
         polygon_count = polygons.count()
             
-        print(f"Found {polygon_count} polygons for request form {request_form_id}")
+        logger.info(f"Found {polygon_count} polygons for request form {request_form_id}")
         
         output_dir = os.path.join(settings.MEDIA_ROOT, "exports")
         os.makedirs(output_dir, exist_ok=True)
@@ -745,12 +736,12 @@ class ExportPolygonView(APIView):
                             if geom_field:
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                             else:
-                                print(f"No geometry field found for polygon {polygon.id}")
+                                logger.info(f"No geometry field found for polygon {polygon.id}")
                                 continue
                                 
                         geojson_geom = json.loads(geom.ExportToJson())
                     except Exception as e:
-                        print(f"Error processing polygon {polygon.id}: {str(e)}")
+                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
                         continue
                     
                     # Create feature
@@ -774,7 +765,7 @@ class ExportPolygonView(APIView):
                 with open(geojson_path, 'w') as f:
                     json.dump(geojson_data, f)
                 
-                print(f"GeoJSON file created at: {geojson_path}")
+                logger.info(f"GeoJSON file created at: {geojson_path}")
                 
                 # Create SHP files inside a directory
                 shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
@@ -792,15 +783,15 @@ class ExportPolygonView(APIView):
                     geojson_path
                 ]
                 
-                print(f"Running command: {' '.join(cmd)}")
+                logger.info(f"Running command: {' '.join(cmd)}")
                 result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
                 
                 if result.returncode != 0:
-                    print(f"Error converting GeoJSON to Shapefile: {result.stderr}")
+                    logger.info(f"Error converting GeoJSON to Shapefile: {result.stderr}")
                     return Response({"error": f"Failed to create shapefile: {result.stderr}"}, status=500)
                 
-                print(f"Shapefile created at: {shapefile_path}")
-                print(f"Checking directory contents: {os.listdir(shp_dir)}")
+                logger.info(f"Shapefile created at: {shapefile_path}")
+                logger.info(f"Checking directory contents: {os.listdir(shp_dir)}")
                 
                 # Create ZIP file
                 zip_filename = f"polygons_{request_form_id}.zip"
@@ -808,10 +799,10 @@ class ExportPolygonView(APIView):
                 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                     for file in os.listdir(shp_dir):
                         file_path = os.path.join(shp_dir, file)
-                        print(f"Adding to zip: {file_path}")
+                        logger.info(f"Adding to zip: {file_path}")
                         zipf.write(file_path, arcname=file)
                 
-                print(f"ZIP file created at: {zip_path}")
+                logger.info(f"ZIP file created at: {zip_path}")
                 
                 # Return the ZIP file
                 with open(zip_path, "rb") as f:
@@ -820,7 +811,7 @@ class ExportPolygonView(APIView):
                     return response
                 
             except Exception as e:
-                print(f"Error in shapefile creation: {str(e)}")
+                logger.info(f"Error in shapefile creation: {str(e)}")
                 return Response({"error": f"Failed to create shapefile: {str(e)}"}, status=500)
         
         # Other formats (KML, GPX, GeoJSON)
@@ -835,14 +826,14 @@ class ExportPolygonView(APIView):
         output_path = os.path.join(output_dir, output_filename)
 
         driver = ogr.GetDriverByName(driver_name)
-        print(f"Driver for {export_format}: {driver}")
+        logger.info(f"Driver for {export_format}: {driver}")
         
         # Check if driver is valid
         if driver is None:
             return Response({"error": f"Failed to create {export_format} driver"}, status=500)
             
         ds = driver.CreateDataSource(output_path)
-        print(f"Data source for {export_format}: {ds}")
+        logger.info(f"Data source for {export_format}: {ds}")
         
         # Check if data source is valid
         if ds is None:
@@ -882,10 +873,10 @@ class ExportPolygonView(APIView):
                     if geom_field:
                         geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                     else:
-                        print(f"No geometry field found for polygon {polygon.id}")
+                        logger.info(f"No geometry field found for polygon {polygon.id}")
                         continue
             except Exception as e:
-                print(f"Error processing polygon {polygon.id}: {str(e)}")
+                logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
                 continue
             
             feature.SetGeometry(geom)
@@ -897,7 +888,7 @@ class ExportPolygonView(APIView):
         # Close dataset to flush to disk
         ds = None
         
-        print(f"{export_format.upper()} file created at: {output_path}")
+        logger.info(f"{export_format.upper()} file created at: {output_path}")
         
         # Return the file
         content_type_mapping = {
@@ -918,15 +909,11 @@ class PolygonSubmissionsView(APIView):
     
     def get(self, request):
         try:
-            # Import inside the method to avoid circular imports
-            from gis.models import Polygons
-            User = get_user_model()
-            
-            print("Fetching polygon submissions...")
+            logger.info("Fetching polygon submissions...")
             
             # Get all unique transaction_ids
             transaction_ids = Polygons.objects.values_list('transaction_id', flat=True).distinct()
-            print(f"Found {len(transaction_ids)} unique transaction IDs")
+            logger.info(f"Found {len(transaction_ids)} unique transaction IDs")
             
             submissions_data = []
             for transaction_id in transaction_ids:
@@ -954,16 +941,16 @@ class PolygonSubmissionsView(APIView):
                         
                         submissions_data.append(submission)
                 except Exception as inner_e:
-                    print(f"Error processing transaction {transaction_id}: {str(inner_e)}")
+                    logger.info(f"Error processing transaction {transaction_id}: {str(inner_e)}")
                     # Continue with next transaction instead of failing completely
             
             return Response(submissions_data)
             
         except Exception as e:
-            print(f"Error in PolygonSubmissionsView: {str(e)}")
+            logger.info(f"Error in PolygonSubmissionsView: {str(e)}")
             return Response(
                 {"error": "Failed to retrieve polygon submissions"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=500
             )
 
 
@@ -973,9 +960,9 @@ class CreateRequestFormView(APIView):
     def post(self, request):
         try:
             # Log the incoming data for debugging
-            print(f"Request data: {request.data}")
-            print(f"Request POST: {request.POST}")
-            print(f"Request FILES: {request.FILES}")
+            logger.info(f"Request data: {request.data}")
+            logger.info(f"Request POST: {request.POST}")
+            logger.info(f"Request FILES: {request.FILES}")
             
             # Extract data from request (try both request.data and request.POST)
             data = request.data
@@ -1012,7 +999,7 @@ class CreateRequestFormView(APIView):
             
             # Process and save any uploaded files
             files = request.FILES.getlist('files')
-            print(f"Found {len(files)} files to process")
+            logger.info(f"Found {len(files)} files to process")
             
             for file in files:
                 # Determine file type based on extension
@@ -1035,10 +1022,10 @@ class CreateRequestFormView(APIView):
                     file_name=file_name,
                     file_type=file_type
                 )
-                print(f"Saved file: {request_file.file_name} ({request_file.file_type})")
+                logger.info(f"Saved file: {request_file.file_name} ({request_file.file_type})")
             
             # Log the created request form
-            print(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
+            logger.info(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
             
             return JsonResponse({
                 'id': request_form.id,
@@ -1047,7 +1034,7 @@ class CreateRequestFormView(APIView):
             }, status=201)
             
         except Exception as e:
-            print(f"Error creating request form: {str(e)}")
+            logger.info(f"Error creating request form: {str(e)}")
             return JsonResponse({
                 'error': f'Failed to create request form: {str(e)}'
             }, status=400)
@@ -1069,9 +1056,7 @@ class UploadRequestFileView(APIView):
         )
         
         return JsonResponse({'message': 'File uploaded successfully!', 'file_name': request_file.file.name})
-    
-    
-    
+
 
 class CreatePolygonView(APIView):
     """
@@ -1107,18 +1092,18 @@ class CreatePolygonView(APIView):
             try:
                 request_form = RequestForm.objects.get(id=request_form_id)
                 polygons = request_form.polygons.all()
-                print(f"Found request form with ID {request_form_id}")
+                logger.info(f"Found request form with ID {request_form_id}")
             except RequestForm.DoesNotExist:
-                print(f"Request form with ID {request_form_id} not found")
+                logger.info(f"Request form with ID {request_form_id} not found")
                 # Try alternative ways to find polygons
                 polygons = Polygons.objects.filter(request_form_id=request_form_id)
                 if not polygons.exists():
-                    print(f"No polygons found with request_form_id={request_form_id}")
+                    logger.info(f"No polygons found with request_form_id={request_form_id}")
                     return Response({"error": "No polygons found for this request form"}, status=404)
             
             polygon_count = polygons.count()
             
-            print(f"Found {polygon_count} polygons for request form {request_form_id}")
+            logger.info(f"Found {polygon_count} polygons for request form {request_form_id}")
             
             if polygon_count > 0:
                 # Create a GeoJSON FeatureCollection
@@ -1126,10 +1111,10 @@ class CreatePolygonView(APIView):
                 
                 for i, polygon in enumerate(polygons):
                     # Debug: Print polygon details
-                    print(f"Processing polygon {i+1}/{polygon_count} (ID: {polygon.id})")
-                    print(f"  - Shape area: {polygon.shape_area}")
-                    print(f"  - Shape length: {polygon.shape_length}")
-                    print(f"  - Coordinates: ({polygon.latitude}, {polygon.longitude})")
+                    logger.info(f"Processing polygon {i+1}/{polygon_count} (ID: {polygon.id})")
+                    logger.info(f"  - Shape area: {polygon.shape_area}")
+                    logger.info(f"  - Shape length: {polygon.shape_length}")
+                    logger.info(f"  - Coordinates: ({polygon.latitude}, {polygon.longitude})")
                     
                     # Convert from WKT to GeoJSON
                     # Try different possible geometry field names
@@ -1151,12 +1136,12 @@ class CreatePolygonView(APIView):
                             if geom_field:
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                             else:
-                                print(f"No geometry field found for polygon {polygon.id}")
+                                logger.info(f"No geometry field found for polygon {polygon.id}")
                                 continue
                                 
                         geojson_geom = json.loads(geom.ExportToJson())
                     except Exception as e:
-                        print(f"Error processing polygon {polygon.id}: {str(e)}")
+                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
                         continue
                     
                     # Create a GeoJSON Feature for each polygon
@@ -1194,7 +1179,7 @@ class CreatePolygonView(APIView):
                     }
                 }
                 
-                print(f"Returning FeatureCollection with {len(features)} features")
+                logger.info(f"Returning FeatureCollection with {len(features)} features")
                 return Response(feature_collection)
             else:
                 # Return empty FeatureCollection if no polygons exist
@@ -1219,53 +1204,53 @@ class CreatePolygonView(APIView):
                 })
             
         except RequestForm.DoesNotExist:
-            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'error': 'Request form not found'}, status=404)
         except Exception as e:
-            print(f"Error in polygon retrieval: {str(e)}")
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            logger.info(f"Error in polygon retrieval: {str(e)}")
+            return Response({'error': str(e)}, status=500)
     
     def post(self, request, request_form_id=None):
         """
         Create a new polygon associated with a request form
         """
-        print(f"\n=== POLYGON CREATION STARTED ===")
-        print(f"Request data: {request.data}")
-        print(f"Request form ID from URL: {request_form_id}")
+        logger.info(f"\n=== POLYGON CREATION STARTED ===")
+        logger.info(f"Request data: {request.data}")
+        logger.info(f"Request form ID from URL: {request_form_id}")
         
         try:
             # If request_form_id is 0, treat it as None (standalone polygon)
             if request_form_id == 0:
                 request_form_id = None
-                print("Request form ID is 0, treating as standalone polygon")
+                logger.info("Request form ID is 0, treating as standalone polygon")
             
             # Get the request form
             request_form = None
             if request_form_id:
                 try:
                     request_form = RequestForm.objects.get(id=request_form_id)
-                    print(f"Found request form from URL parameter: {request_form}")
+                    logger.info(f"Found request form from URL parameter: {request_form}")
                 except RequestForm.DoesNotExist:
-                    print(f"Request form with ID {request_form_id} not found")
+                    logger.info(f"Request form with ID {request_form_id} not found")
                     request_form_id = None
             
             # Create the polygon
             data = request.data.copy()
             if request_form:
                 data['request_form'] = request_form.id
-            print(f"Final data for polygon creation: {data}")
+            logger.info(f"Final data for polygon creation: {data}")
             
             serializer = PolygonsSerializer(data=data)
             if serializer.is_valid():
                 polygon = serializer.save()
-                print(f"Successfully created polygon: {polygon}")
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
+                logger.info(f"Successfully created polygon: {polygon}")
+                return Response(serializer.data, status=201)
             else:
-                print(f"Serializer errors: {serializer.errors}")
-                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+                logger.info(f"Serializer errors: {serializer.errors}")
+                return Response(serializer.errors, status=400)
         
         except Exception as e:
-            print(f"Error in polygon creation: {str(e)}")
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            logger.info(f"Error in polygon creation: {str(e)}")
+            return Response({'error': str(e)}, status=500)
 
 
 class UserRequestFormsView(APIView):
@@ -1275,8 +1260,8 @@ class UserRequestFormsView(APIView):
     
     def get(self, request):
         try:
-            print(f"Debug: request.user = {request.user}")
-            print(f"Debug: request.auth = {request.auth}")
+            logger.info(f"Debug: request.user = {request.user}")
+            logger.info(f"Debug: request.auth = {request.auth}")
             
             if not request.user.is_authenticated:
                 return Response({
@@ -1286,7 +1271,7 @@ class UserRequestFormsView(APIView):
             # Get all request forms for the current user
             request_forms = RequestForm.objects.filter(user=request.user).order_by('-created_at')
             
-            print(f"Found {request_forms.count()} request forms")
+            logger.info(f"Found {request_forms.count()} request forms")
             
             response_data = {
                 "request_forms": []
@@ -1339,11 +1324,11 @@ class UserRequestFormsView(APIView):
                     "proponent": form.proponent
                 })
             
-            print(f"Returning {len(response_data['request_forms'])} request forms")
+            logger.info(f"Returning {len(response_data['request_forms'])} request forms")
             return Response(response_data)
             
         except Exception as e:
-            print(f"Error fetching request forms: {str(e)}")
+            logger.info(f"Error fetching request forms: {str(e)}")
             return Response({
                 'error': f'Failed to fetch request forms: {str(e)}'
             }, status=400)
@@ -1359,7 +1344,7 @@ class UserFormsByUserIdView(APIView):
             
             # Get all request forms for the user
             request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
-            print(f"Found {request_forms.count()} request forms for user {user.username}")
+            logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
             
             # Prepare the response data
             response_data = {
@@ -1413,7 +1398,7 @@ class UserFormsByUserIdView(APIView):
                     "proponent": form.proponent
                 })
             
-            print(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
+            logger.info(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
             return Response(response_data)
             
         except User.DoesNotExist:
@@ -1421,109 +1406,141 @@ class UserFormsByUserIdView(APIView):
                 'error': f'User with ID {user_id} not found'
             }, status=404)
         except Exception as e:
-            print(f"Error fetching request forms: {str(e)}")
+            logger.info(f"Error fetching request forms: {str(e)}")
             return Response({
                 'error': f'Failed to fetch request forms: {str(e)}'
             }, status=400)
 
 class AdminRequestFormsView(APIView):
     permission_classes = [IsAuthenticated]
-    
+
     def get(self, request):
-        # Check if a user_id query parameter is provided
-        user_id = request.query_params.get('user_id')
-        
-        # Fetch request forms based on user_id if provided, otherwise fetch all
-        if user_id:
-            try:
-                user = User.objects.get(id=user_id)
-                print(f"Filtering request forms for user: {user.username} (ID: {user_id})")
-                request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
-                print(f"Found {request_forms.count()} request forms for user {user.username}")
-            except User.DoesNotExist:
-                print(f"User with ID {user_id} not found")
-                return Response({
-                    'error': f'User with ID {user_id} not found'
-                }, status=404)
-        else:
-            # Fetch all request forms for admin review
-            request_forms = RequestForm.objects.all().order_by('-created_at')
-            print(f"Fetching all request forms. Found {request_forms.count()} forms")
-        
-        # Prepare the response data
-        response_data = {
-            "request_forms": []
-        }
-        
-        for form in request_forms:
-            # Get the user's name
-            user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
+        try:
+            # Check if a user_id query parameter is provided
+            user_id = request.query_params.get('user_id')
             
-            # Get the assessor's name if available
-            assessor_name = None
-            if form.approved_by:
-                if form.approved_by.first_name and form.approved_by.last_name:
-                    assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                else:
-                    assessor_name = form.approved_by.username
+            # Fetch request forms based on user_id if provided, otherwise fetch all
+            if user_id:
+                try:
+                    user = User.objects.get(id=user_id)
+                    logger.info(f"Filtering request forms for user: {user.username} (ID: {user_id})")
+                    request_forms = RequestForm.objects.filter(user=user).order_by('-created_at')
+                    logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
+                except User.DoesNotExist:
+                    logger.info(f"User with ID {user_id} not found")
+                    return Response({
+                        'error': f'User with ID {user_id} not found'
+                    }, status=404)
+            else:
+                # Fetch all request forms for admin review
+                request_forms = RequestForm.objects.all().order_by('-created_at')
+                logger.info(f"Fetching all request forms. Found {request_forms.count()} forms")
+            
+            # Prepare the response data
+            response_data = []
+            
+            for form in request_forms:
+                # Get the user's name
+                user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
                 
-            # Get the reviewer's name if available
-            reviewer_name = None
-            if form.reviewed_by:
-                if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                    reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                else:
-                    reviewer_name = form.reviewed_by.username
-            
-            # Get the PDF file if available
-            pdf_file = None
-            request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-            if request_files.exists():
-                pdf_file = request.build_absolute_uri(request_files.first().file.url)
-            
-            # Format the created_at date and time
-            date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
-            
-            # Add the form data to the response
-            response_data["request_forms"].append({
-                "id": form.id,
-                "index_code": form.index_code,
-                "transaction_type": form.transaction_type,
-                "status": form.status,
-                "created_at": form.created_at,
-                "date_submitted": date_submitted,
-                "user_name": user_name,
-                "user_email": form.user.email if form.user else "",
-                "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                "approved_by": assessor_name,
-                "reviewed_by": reviewer_name,
-                "pdf_file": pdf_file
-            })
-        
-        return Response(response_data)
+                # Get the assessor's name if available
+                assessor_name = None
+                if form.approved_by:
+                    if form.approved_by.first_name and form.approved_by.last_name:
+                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    else:
+                        assessor_name = form.approved_by.username
+                    
+                # Get the reviewer's name if available
+                reviewer_name = None
+                if form.reviewed_by:
+                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                    else:
+                        reviewer_name = form.reviewed_by.username
+
+                # Get the PDF file if available
+                pdf_file = None
+                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+                if request_files.exists():
+                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
+                
+                # Format the created_at date and time
+                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                
+                # Add the form data to the response
+                form_data = {
+                    "id": form.id,
+                    "index_code": form.index_code,
+                    "transaction_type": form.transaction_type,
+                    "status": form.status,
+                    "created_at": form.created_at,
+                    "date_submitted": date_submitted,
+                    "user_name": user_name,
+                    "user_email": form.user.email if form.user else "",
+                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
+                    "approved_by": assessor_name,
+                    "reviewed_by": reviewer_name,
+                    "pdf_file": pdf_file
+                }
+                response_data.append(form_data)
+
+            return Response({"request_forms": response_data})
+
+        except Exception as e:
+            logger.error(f"Error in get request forms: {str(e)}")
+            return Response(
+                {"error": "An error occurred while fetching request forms"},
+                status=500
+            )
 
     def post(self, request, form_id, action):
         try:
             # Get the request form
             form = RequestForm.objects.get(id=form_id)
-            
+            staff_id = request.data.get('staff_id')
+            staff_name = request.data.get('staff_name')
+
+            if not staff_id:
+                return Response({"error": "Staff ID is required"}, status=400)
+
+            try:
+                staff = User.objects.get(id=staff_id)
+            except User.DoesNotExist:
+                return Response({"error": "Staff member not found"}, status=404)
+
             # Update the form status based on the action
             if action == 'review':
                 form.status = 'on_review'
-                form.reviewed_by = request.user
+                form.reviewed_by = staff
                 form.save()
-                return Response({"message": "Request form marked for review successfully"})
-            
+                return Response({
+                    "message": "Request form marked for review successfully",
+                    "reviewer": {
+                        'id': staff.id,
+                        'name': f"{staff.first_name} {staff.last_name}",
+                        'username': staff.username
+                    }
+                })
+                
             elif action == 'approve':
+                # Check if form is already approved
+                if form.status == 'approved':
+                    return Response({"error": "Form is already approved"}, status=400)
+
                 form.status = 'approved'
-                form.approved_by = request.user
+                form.approved_by = staff
                 form.approved_at = timezone.now()
                 form.save()
                 
-                # Generate PDF for approved request
-                # This would be implemented based on your PDF generation logic
-                
-                return Response({"message": "Request form approved successfully"})
+                return Response({
+                    "message": "Request form approved successfully",
+                    "approver": {
+                        'id': staff.id,
+                        'name': f"{staff.first_name} {staff.last_name}",
+                        'username': staff.username
+                    }
+                })
             
             elif action == 'reject':
                 form.status = 'rejected'
@@ -1532,10 +1549,11 @@ class AdminRequestFormsView(APIView):
             
             else:
                 return Response({"error": "Invalid action"}, status=400)
-            
+
         except RequestForm.DoesNotExist:
             return Response({"error": "Request form not found"}, status=404)
         except Exception as e:
+            logger.error(f"Error in post request forms: {str(e)}")
             return Response({"error": str(e)}, status=500)
 
 
@@ -1568,6 +1586,7 @@ class RequestFormPDFDownloadView(APIView):
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
+
 class RequestFormPDFDownloadView(APIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
     
@@ -1594,9 +1613,9 @@ class RequestFormPDFDownloadView(APIView):
             response.write(pdf_content.encode())
             return response
         except RequestForm.DoesNotExist:
-            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'error': 'Request form not found'}, status=404)
         except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': str(e)}, status=500)
 
 
 class RequestFormFilesView(APIView):
@@ -1620,11 +1639,12 @@ class RequestFormFilesView(APIView):
                     'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None
                 })
             
-            return Response(files_data, status=status.HTTP_200_OK)
+            return Response(files_data, status=200)
         except RequestForm.DoesNotExist:
-            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'error': 'Request form not found'}, status=404)
         except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': str(e)}, status=500)
+
 
 class RequestFileDownloadView(APIView):
     permission_classes = []  # Remove authentication temporarily for testing
@@ -1680,14 +1700,14 @@ class RequestFileDownloadView(APIView):
             
             # Check if file exists
             if not request_file.file:
-                return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
+                return Response({'error': 'File not found'}, status=404)
             
             # Get the file path
             file_path = request_file.file.path
             
             # Check if file exists on disk
             if not os.path.exists(file_path):
-                return Response({'error': 'File not found on disk'}, status=status.HTTP_404_NOT_FOUND)
+                return Response({'error': 'File not found on disk'}, status=404)
             
             # Get file name
             file_name = request_file.file_name or os.path.basename(file_path)
@@ -1713,10 +1733,11 @@ class RequestFileDownloadView(APIView):
             return response
             
         except RequestFile.DoesNotExist:
-            return Response({'error': 'File not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'error': 'File not found'}, status=404)
         except Exception as e:
             logger.error(f"Error downloading file: {str(e)}")
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'error': str(e)}, status=500)
+
 
 class StaffDashboardView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
@@ -1730,7 +1751,7 @@ class StaffDashboardView(generics.RetrieveAPIView):
             if not user.is_staff:
                 return Response(
                     {'error': 'Not a staff user'}, 
-                    status=status.HTTP_403_FORBIDDEN
+                    status=403
                 )
                 
             # Return staff data
@@ -1754,8 +1775,9 @@ class StaffDashboardView(generics.RetrieveAPIView):
             logger.error(f"Staff dashboard error: {str(e)}")
             return Response(
                 {'error': str(e)}, 
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=500
             )
+
 
 class UserPermissionsView(APIView):
     permission_classes = [IsAuthenticated]
@@ -1789,6 +1811,7 @@ class UserPermissionsView(APIView):
             'permissions': role_info['permissions']
         })
 
+
 class CustomActivationView(APIView):
     permission_classes = [AllowAny]
 
@@ -1799,7 +1822,7 @@ class CustomActivationView(APIView):
         if not uid or not token:
             return Response(
                 {'detail': 'Missing uid or token'},
-                status=status.HTTP_400_BAD_REQUEST
+                status=400
             )
         
         try:
@@ -1814,7 +1837,7 @@ class CustomActivationView(APIView):
             )
             
             if response.status_code == 204:
-                return Response(status=status.HTTP_204_NO_CONTENT)
+                return Response(status=204)
             
             return Response(
                 response.json(),
@@ -1824,8 +1847,9 @@ class CustomActivationView(APIView):
         except Exception as e:
             return Response(
                 {'detail': str(e)},
-                status=status.HTTP_400_BAD_REQUEST
+                status=400
             )
+
 
 class StaffRegistrationView(generics.CreateAPIView):
     queryset = User.objects.all()
@@ -1836,13 +1860,14 @@ class StaffRegistrationView(generics.CreateAPIView):
         logger.info(f"Staff registration request data: {request.data}")
         return super().post(request, *args, **kwargs)
 
+
 class StaffApprovalView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         """Get all pending staff registrations"""
         if not request.user.role_id == 1:  # Only superadmin (role_id=1) can access
-            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "Unauthorized"}, status=403)
         
         # Get all inactive staff accounts
         pending_staff = User.objects.filter(is_active=False, role_id=2)
@@ -1862,11 +1887,11 @@ class StaffApprovalView(APIView):
     def post(self, request, user_id):
         """Approve or deny staff registration"""
         if not request.user.role_id == 1:  # Only superadmin can approve/deny
-            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "Unauthorized"}, status=403)
         
         action = request.data.get('action')
         if action not in ['approve', 'deny']:
-            return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Invalid action"}, status=400)
         
         try:
             staff_user = User.objects.get(id=user_id, role_id=2)
@@ -1880,7 +1905,8 @@ class StaffApprovalView(APIView):
                 return Response({"message": f"Staff user {staff_user.username} has been denied"})
                 
         except User.DoesNotExist:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"error": "User not found"}, status=404)
+
 
 class ApprovedStaffView(APIView):
     permission_classes = [IsAuthenticated]
@@ -1888,7 +1914,7 @@ class ApprovedStaffView(APIView):
     def get(self, request):
         # Only superadmins can view approved staff
         if request.user.role_id != 1:
-            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "Unauthorized"}, status=403)
 
         # Get all staff users (role_id=2), including both active and locked accounts
         # Exclude pending staff (those who haven't been approved yet)
@@ -1911,14 +1937,14 @@ class ApprovedStaffView(APIView):
     def post(self, request, user_id):
         # Only superadmins can toggle staff status
         if request.user.role_id != 1:
-            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "Unauthorized"}, status=403)
 
         try:
             staff = User.objects.get(id=user_id, role_id=2)
             action = request.data.get('action')
 
             if action not in ['lock', 'unlock']:
-                return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({"error": "Invalid action"}, status=400)
 
             # Toggle the is_active status
             staff.is_active = action == 'unlock'
@@ -1930,4 +1956,96 @@ class ApprovedStaffView(APIView):
             })
 
         except User.DoesNotExist:
-            return Response({"error": "Staff not found"}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"error": "Staff not found"}, status=404)
+
+
+class RequestFormView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, status=None, staff_id=None):
+        """Get request forms based on status and staff ID"""
+        try:
+            if status == 'pending':
+                # Get all pending forms (not being reviewed by any staff)
+                forms = RequestForm.objects.filter(status='pending', reviewing_staff=None)
+            elif status == 'on_review' and staff_id:
+                # Get only forms being reviewed by the specified staff
+                forms = RequestForm.objects.filter(
+                    status='on_review',
+                    reviewing_staff_id=staff_id
+                )
+            else:
+                # Get all forms and include reviewer information
+                forms = RequestForm.objects.all()
+
+            form_data = []
+            for form in forms:
+                data = {
+                    'id': form.id,
+                    'user_name': f"{form.user.first_name} {form.user.last_name}",
+                    'date_submitted': form.created_at,
+                    'status': form.status,
+                    'index_code': form.index_code,
+                    'user_email': form.user.email,
+                    'transaction_type': form.transaction_type,
+                    'created_at': form.created_at
+                }
+                
+                # Add reviewer info if the form is being reviewed
+                if form.reviewing_staff and form.status == 'on_review':
+                    data['reviewing_staff_id'] = form.reviewing_staff.id
+                    data['reviewing_staff_name'] = f"{form.reviewing_staff.first_name} {form.reviewing_staff.last_name}"
+                    data['reviewing_staff_username'] = form.reviewing_staff.username
+
+                form_data.append(data)
+
+            return Response({'request_forms': form_data})
+
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+    def post(self, request, form_id=None):
+        """Set a form to 'on review' status and assign it to a staff member"""
+        try:
+            if form_id is None:
+                return Response({"error": "Form ID is required"}, 
+                             status=400)
+
+            form = RequestForm.objects.get(id=form_id)
+            staff_id = request.data.get('staff_id')
+            staff_name = request.data.get('staff_name')
+
+            if not staff_id:
+                return Response({"error": "Staff ID is required"}, 
+                             status=400)
+
+            # Check if form is already being reviewed
+            if form.reviewing_staff is not None:
+                reviewing_staff = form.reviewing_staff
+                return Response({
+                    "error": "Form is already being reviewed",
+                    "reviewer": {
+                        'id': reviewing_staff.id,
+                        'name': f"{reviewing_staff.first_name} {reviewing_staff.last_name}",
+                        'username': reviewing_staff.username
+                    }
+                }, status=400)
+
+            # Update the form status and reviewer
+            form.status = 'on_review'
+            form.reviewing_staff_id = staff_id
+            form.save()
+
+            return Response({
+                "message": "Form set to review successfully",
+                "reviewer": {
+                    'id': form.reviewing_staff.id,
+                    'name': f"{form.reviewing_staff.first_name} {form.reviewing_staff.last_name}",
+                    'username': form.reviewing_staff.username
+                }
+            })
+
+        except RequestForm.DoesNotExist:
+            return Response({"error": "Form not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)

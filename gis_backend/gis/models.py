@@ -167,6 +167,8 @@ class RequestForm(models.Model):
                                   null=True, blank=True, related_name="approved_requests")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="reviewed_requests")
+    reviewing_staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name="reviewing_forms")
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided

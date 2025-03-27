@@ -43,20 +43,42 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const fetchRequestForms = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("adminAccessToken");
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       if (!token) {
         throw new Error("Authentication token not found");
       }
 
-      const response = await axios.get(`${API_URL}/admin/request-forms/`, {
+      const response = await axios.get(`${API_URL}/request-forms/`, {
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `JWT ${token}`,
         },
       });
 
-      setRequestForms(response.data.request_forms);
+      console.log("Raw response data:", response.data.request_forms);
+
+      // Transform the data to include reviewer and approver information
+      const formsWithInfo = response.data.request_forms.map(form => {
+        console.log("Form data:", form);
+        return {
+          ...form,
+          reviewer: form.status === 'on_review' ? {
+            id: form.reviewing_staff_id,
+            name: form.reviewing_staff_name || 'Unknown Staff',
+            username: form.reviewing_staff_username
+          } : null,
+          approved_by: form.approved_by_name || form.approved_by || 'Unknown'  // Try both fields
+        };
+      });
+
+      console.log("Transformed forms:", formsWithInfo);
+      setRequestForms(formsWithInfo);
     } catch (error) {
       console.error("Error fetching request forms:", error);
+      if (error.response) {
+        console.log("Error response:", error.response);
+        console.log("Error status:", error.response.status);
+        console.log("Error data:", error.response.data);
+      }
       setError("Failed to load request forms. Please try again.");
     } finally {
       setLoading(false);
@@ -66,28 +88,66 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("adminAccessToken");
-      await axios.post(
-        `${API_URL}/admin/request-forms/${requestId}/review/`,
-        {},
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
+      // Get user data first
+      const userResponse = await axios.get(`${API_URL}/auth/users/me/`, {
+        headers: {
+          Authorization: `JWT ${token}`,
+        },
+      });
+
+      console.log("User data:", userResponse.data);
+
+      const staffId = userResponse.data.id;
+      const staffName = `${userResponse.data.first_name} ${userResponse.data.last_name}`.trim();
+
+      if (!staffId) {
+        throw new Error("Staff ID not found in user data");
+      }
+
+      const requestData = {
+        staff_id: staffId,
+        staff_name: staffName
+      };
+
+      console.log("Sending review request:", {
+        url: `${API_URL}/request-forms/${requestId}/review/`,
+        data: requestData
+      });
+
+      const response = await axios.post(
+        `${API_URL}/request-forms/${requestId}/review/`,
+        requestData,
         {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `JWT ${token}`,
+            'Content-Type': 'application/json'
           },
         }
       );
 
-      // Update the local state
+      // Update the local state with the reviewer information from the response
       setRequestForms((prevForms) =>
         prevForms.map((form) =>
-          form.id === requestId ? { ...form, status: "on_review" } : form
+          form.id === requestId ? { 
+            ...form, 
+            status: "on_review",
+            reviewer: response.data.reviewer
+          } : form
         )
       );
 
       alert("Request marked for review successfully!");
     } catch (error) {
       console.error("Error marking request for review:", error);
-      alert("Failed to mark request for review. Please try again.");
+      if (error.response?.data) {
+        console.log("Error details:", error.response.data);
+      }
+      alert(error.message || "Failed to mark request for review. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -96,36 +156,68 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const handleApprove = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      await axios.post(
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
+      // Get user data first
+      const userResponse = await axios.get(`${API_URL}/auth/users/me/`, {
+        headers: {
+          Authorization: `JWT ${token}`,
+        },
+      });
+
+      console.log("User data:", userResponse.data);
+
+      const staffId = userResponse.data.id;
+      const staffName = `${userResponse.data.first_name} ${userResponse.data.last_name}`.trim();
+
+      if (!staffId) {
+        throw new Error("Staff ID not found in user data");
+      }
+
+      console.log("Sending approve request:", {
+        url: `${API_URL}/admin/request-forms/${requestId}/approve/`,
+        data: {
+          staff_id: staffId,
+          staff_name: staffName
+        }
+      });
+
+      const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/approve/`,
-        {},
+        {
+          staff_id: staffId,
+          staff_name: staffName
+        },
         {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `JWT ${token}`,
+            'Content-Type': 'application/json'
           },
         }
       );
 
-      // Update the local state
-      setRequestForms((prevForms) =>
-        prevForms.map((form) =>
-          form.id === requestId
-            ? {
-                ...form,
-                status: "approved",
-                approved_by:
-                  JSON.parse(localStorage.getItem("userData"))?.username ||
-                  "Admin",
-              }
-            : form
-        )
-      );
-
-      alert("Request approved successfully!");
+      if (response.status === 200) {
+        // Update the local state with the approver's name
+        setRequestForms((prevForms) =>
+          prevForms.map((form) =>
+            form.id === requestId ? { 
+              ...form, 
+              status: "approved",
+              approved_by: staffName // Add the approver's name
+            } : form
+          )
+        );
+        alert("Request form approved successfully");
+      }
     } catch (error) {
       console.error("Error approving request:", error);
-      alert("Failed to approve request. Please try again.");
+      if (error.response?.data) {
+        console.log("Error details:", error.response.data);
+      }
+      alert(error.message || "Failed to approve request. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -134,8 +226,12 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const handleReject = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      await axios.post(
+      const token = localStorage.getItem("adminAccessToken");
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
+      const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
         {},
         {
@@ -163,7 +259,11 @@ const RequestFormsList = ({ filter = "Pending" }) => {
 
   const handleDownload = async (requestId) => {
     try {
-      const token = localStorage.getItem(ACCESS_TOKEN);
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
       window.open(
         `${API_URL}/admin/request-forms/${requestId}/download/`,
         "_blank"
@@ -181,6 +281,21 @@ const RequestFormsList = ({ filter = "Pending" }) => {
 
   const closePopup = () => {
     setIsPopupOpen(false);
+  };
+
+  const getStatusDisplay = (form) => {
+    switch (form.status) {
+      case "pending":
+        return "Pending";
+      case "on_review":
+        return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
+      case "approved":
+        return `Approved (By: ${form.approved_by || "Unknown"})`;
+      case "rejected":
+        return "Rejected";
+      default:
+        return form.status;
+    }
   };
 
   const getStatusBadgeClass = (status) => {
@@ -310,7 +425,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                         form.status
                       )}`}
                     >
-                      {getStatusText(form.status)}
+                      {getStatusDisplay(form)}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center">

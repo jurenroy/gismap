@@ -22,7 +22,8 @@ from .views import (
     RequestFormFilesView,
     RequestFileDownloadView,
     UserPermissionsView,
-    CustomActivationView
+    CustomActivationView,
+    RequestFormView
 )
 
 router = DefaultRouter()
@@ -57,8 +58,10 @@ urlpatterns = [
     path('polygons/user-submissions/', PolygonViewSet.as_view({'get': 'user_submissions'}), name='user-submitted-polygons'),
     path('polygons/by_request_form/', PolygonViewSet.as_view({'get': 'by_request_form'}), name='polygon-by-request-form'),
     
-    # Create request form
-    path('request-forms/', CreateRequestFormView.as_view(), name='create-request-form'),
+    # Request Forms endpoints
+    path('request-forms/create/', CreateRequestFormView.as_view(), name='create-request-form'),
+    path('request-forms/', RequestFormView.as_view(), name='request-forms-list'),
+    path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
 
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),

@@ -588,7 +588,7 @@ export default function UserDashboard() {
       });
 
       // Submit the form data to create a request form
-      const response = await api.post("/api/request-forms/", formData, {
+      const response = await api.post("/api/request-forms/create/", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
           Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
