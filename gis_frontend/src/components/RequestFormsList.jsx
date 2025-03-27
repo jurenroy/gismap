@@ -92,6 +92,10 @@ const RequestFormsList = ({ filter = "Pending" }) => {
           reviewing_staff_id: form.reviewing_staff_id,
           reviewing_staff_name: form.reviewing_staff_name,
           reviewing_staff_username: form.reviewing_staff_username,
+          rejected_by: form.rejected_by,
+          rejected_by_id: form.rejected_by_id,
+          rejected_by_name: form.rejected_by_name,
+          rejected_by_username: form.rejected_by_username,
         });
 
         return {
@@ -110,6 +114,14 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                   id: form.approved_by_id,
                   name: form.approved_by_name || "Unknown Staff",
                   username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
                 }
               : null,
         };
@@ -248,32 +260,57 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const handleReject = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       if (!token) {
-        throw new Error("Authentication token not found");
+        throw new Error("No staff/admin authentication token found");
       }
 
+      console.log("Sending approval request for form:", requestId);
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
         {},
         {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `JWT ${token}`,
           },
         }
       );
 
-      // Update the local state
-      setRequestForms((prevForms) =>
-        prevForms.map((form) =>
-          form.id === requestId ? { ...form, status: "rejected" } : form
-        )
-      );
+      console.log("Reject response:", response.data);
 
-      setSuccessMessage("Request rejected successfully!");
-      setShowSuccessModal(true);
+      if (response.status === 200) {
+        const rejecter = response.data.rejecter;
+        console.log("Setting rejecter info:", rejecter);
+
+        // Update the local state with the rejecter information from the response
+        setRequestForms((prevForms) =>
+          prevForms.map((form) =>
+            form.id === requestId
+              ? {
+                  ...form,
+                  status: "rejected",
+                  rejected_by: {
+                    id: rejecter.staff_id,
+                    name: rejecter.staff_name,
+                    username: rejecter.staff_username,
+                  },
+                  rejected_by_id: rejecter.staff_id,
+                  rejected_by_name: rejecter.staff_name,
+                  rejected_by_username: rejecter.staff_username,
+                }
+              : form
+          )
+        );
+        setSuccessMessage("Request form rejected successfully");
+        setShowSuccessModal(true);
+      }
     } catch (error) {
-      console.error("Error rejecting request:", error);
+      console.error("Error rejecting request form:", error);
+      if (error.response) {
+        console.error("Error response:", error.response.data);
+      }
     } finally {
       setProcessingId(null);
     }
@@ -315,7 +352,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
       case "approved":
         return `Approved (By: ${form.approver?.name || "Unknown Staff"})`;
       case "rejected":
-        return "Rejected";
+        return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`;
       default:
         return form.status;
     }
@@ -575,7 +612,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
 
                         {form.status === "approved" && (
                           <span className="text-gray-400">
-                            Done {form.approver?.name || "N/A"}
+                            Approved
                           </span>
                         )}
 
