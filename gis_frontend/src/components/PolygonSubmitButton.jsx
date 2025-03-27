@@ -607,7 +607,7 @@ const PolygonSubmitButton = ({
       const requestFormId = localStorage.getItem("request_form_id");
       if (requestFormId) {
         console.log(`Request form ID found: ${requestFormId}. Navigating back to form page...`);
-        navigate("/user/dashboard");
+        navigate("/user/homepage");
       }
       
     } catch (error) {

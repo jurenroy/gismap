@@ -15,7 +15,6 @@ python-decouple
 django-leaflet
 django-geojson
 djangorestframework-gis
-# gdal==3.10.2
 shapely==2.0.1
 requests==2.31.0
 geopandas==0.13.2
