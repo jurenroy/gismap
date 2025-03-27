@@ -240,7 +240,17 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                   </h3>
                   <p className="text-gray-600">{staff.email}</p>
                   <p className="text-sm text-gray-500">
-                    Requested: {new Date(staff.date_joined).toLocaleString()}
+                    Requested:{" "}
+                    {new Date(staff.date_joined).toLocaleString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })} ||{" "}
+                    {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
+                    })}
                   </p>
                   <p className="text-gray-600">Phone: {staff.phone_number}</p>
                 </div>
@@ -666,7 +676,16 @@ const AdminHomePage = () => {
                       {staff.phone_number}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleDateString()}
+                      {new Date(staff.date_joined).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })} ||{" "}
+                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="flex space-x-2 justify-center">
@@ -746,7 +765,16 @@ const AdminHomePage = () => {
                       {staff.phone_number}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleDateString()}
+                      {new Date(staff.date_joined).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })} ||{" "}
+                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <span
