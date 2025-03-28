@@ -13,10 +13,7 @@ import {
   FaFileAlt,
   FaBars,
 } from "react-icons/fa";
-import {
-  ACCESS_TOKEN,
-  REFRESH_TOKEN
-} from "../../constants";
+import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import RequestFormsList from "../../components/RequestFormsList";
 
@@ -41,8 +38,8 @@ const NavBar = () => {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const handleLogout = () => {
-    localStorage.removeItem('adminAccessToken');
-    localStorage.removeItem('adminRefreshToken');
+    localStorage.removeItem("adminAccessToken");
+    localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminUsername");
     localStorage.removeItem("isAdmin");
     navigate("/");
@@ -61,7 +58,7 @@ const NavBar = () => {
         </div>
 
         {/* Mobile Menu Button */}
-        <button 
+        <button
           className="md:hidden p-2"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
         >
@@ -69,7 +66,13 @@ const NavBar = () => {
         </button>
 
         {/* Right Side Items */}
-        <div className={`${showMobileMenu ? 'absolute top-16 right-0 bg-[#D8C4B6] w-full shadow-lg' : 'hidden'} md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}>
+        <div
+          className={`${
+            showMobileMenu
+              ? "absolute top-16 right-0 bg-[#D8C4B6] w-full shadow-lg"
+              : "hidden"
+          } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
+        >
           {/* Notifications */}
           <div className="relative p-2 md:p-0">
             <button
@@ -94,7 +97,11 @@ const NavBar = () => {
                       notification.unread ? "bg-blue-50" : ""
                     }`}
                   >
-                    <p className={`text-sm ${notification.unread ? "font-semibold" : ""}`}>
+                    <p
+                      className={`text-sm ${
+                        notification.unread ? "font-semibold" : ""
+                      }`}
+                    >
                       {notification.text}
                     </p>
                   </div>
@@ -165,7 +172,7 @@ const StaffHomePage = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem('adminAccessToken');
+        const token = localStorage.getItem("adminAccessToken");
         if (!token) {
           navigate("/staff");
           return;
@@ -260,33 +267,27 @@ const StaffHomePage = () => {
 
         {/* Filter Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mt-8 sm:mt-16 mb-8">
-          {["Pending", "On Review", "Rejected", "Approved", "All"].map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 ${
-                activeFilter === filter
-                  ? "bg-[#213555] text-white"
-                  : "bg-white text-[#213555] hover:bg-gray-100"
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
+          {["Pending", "On Review", "Rejected", "Approved", "All"].map(
+            (filter) => (
+              <button
+                key={filter}
+                onClick={() => setActiveFilter(filter)}
+                className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 ${
+                  activeFilter === filter
+                    ? "bg-[#213555] text-white"
+                    : "bg-white text-[#213555] hover:bg-gray-100"
+                }`}
+              >
+                {filter}
+              </button>
+            )
+          )}
         </div>
 
         {/* Request Forms Section */}
         <div>
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center space-x-2">
-              <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
-              <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
-                Request Forms
-              </h2>
-            </div>
-          </div>
-          <RequestFormsList 
-            filter={activeFilter} 
+          <RequestFormsList
+            filter={activeFilter}
             showSuccessModal={showSuccessModal}
             setShowSuccessModal={setShowSuccessModal}
             successMessage={successMessage}
@@ -303,10 +304,16 @@ const StatCard = ({ title, value, icon, change, color, textColor }) => (
   <div className={`${color} p-4 sm:p-6 rounded-lg shadow-lg`}>
     <div className="flex justify-between items-start mb-4">
       <div>
-        <h3 className={`text-base sm:text-lg font-semibold ${textColor}`}>{title}</h3>
-        <p className={`text-2xl sm:text-3xl font-bold ${textColor} mt-2`}>{value}</p>
+        <h3 className={`text-base sm:text-lg font-semibold ${textColor}`}>
+          {title}
+        </h3>
+        <p className={`text-2xl sm:text-3xl font-bold ${textColor} mt-2`}>
+          {value}
+        </p>
       </div>
-      <div className={`p-2 sm:p-3 rounded-full ${color} ${textColor}`}>{icon}</div>
+      <div className={`p-2 sm:p-3 rounded-full ${color} ${textColor}`}>
+        {icon}
+      </div>
     </div>
     <p className="text-xs sm:text-sm text-gray-600">{change}</p>
   </div>

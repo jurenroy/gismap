@@ -3,12 +3,14 @@ import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import {
   FaDownload,
+  FaFileAlt,
   FaCheck,
   FaTimes,
   FaSpinner,
   FaEye,
   FaSearchPlus,
   FaCheckCircle,
+  FaSearch,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import ConfirmationModal from "./ConfirmationModal";
@@ -33,6 +35,7 @@ const RequestFormsList = ({
     message: "",
     action: null,
   });
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     const token =
@@ -60,6 +63,16 @@ const RequestFormsList = ({
     setShowSuccessModal(false);
     setSuccessMessage("");
   }, [filter]);
+
+  useEffect(() => {
+    const filtered = requestForms.filter(
+      (form) =>
+        form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    setFilteredForms(filtered);
+  }, [searchQuery, requestForms]);
 
   const fetchRequestForms = async () => {
     setLoading(true);
@@ -379,8 +392,31 @@ const RequestFormsList = ({
     setShowConfirmModal(false);
   };
 
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+  };
+
   return (
     <div className="relative">
+      <div className="flex justify-between items-center mb-4">
+        <div className="flex items-center space-x-2">
+          <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
+          <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
+            Request Forms
+          </h2>
+        </div>
+        <div className="relative transition-all duration-300">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder="Search by name, email, or index code"
+            className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+          />
+          <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+        </div>
+      </div>
+
       {showSuccessModal && (
         <div className="fixed inset-0 flex items-center justify-center z-[60]">
           <div className="fixed inset-0 bg-black opacity-30"></div>
@@ -388,7 +424,9 @@ const RequestFormsList = ({
             <div className="flex items-center justify-center mb-4 text-green-600">
               <FaCheckCircle className="text-4xl" />
             </div>
-            <h3 className="text-lg font-medium text-center mb-4">{successMessage}</h3>
+            <h3 className="text-lg font-medium text-center mb-4">
+              {successMessage}
+            </h3>
           </div>
         </div>
       )}
@@ -541,9 +579,7 @@ const RequestFormsList = ({
                         )}
 
                         {form.status === "approved" && (
-                          <span className="text-gray-400">
-                            Approved
-                          </span>
+                          <span className="text-gray-400">Approved</span>
                         )}
 
                         {form.status === "rejected" && (
