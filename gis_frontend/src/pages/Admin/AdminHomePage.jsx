@@ -648,7 +648,7 @@ const AdminHomePage = () => {
             <div className="overflow-x-auto">
               <div className="overflow-y-auto max-h-[365px]">
                 <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-[#213555] sticky top-0">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Name
@@ -746,7 +746,7 @@ const AdminHomePage = () => {
             <div className="overflow-x-auto">
               <div className="overflow-y-auto max-h-[345px]">
                 <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-[#213555] sticky top-0">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Name
@@ -895,7 +895,7 @@ const AdminHomePage = () => {
             <div className="overflow-x-auto">
               <div className="overflow-y-auto max-h-[330px]">
                 <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50 sticky top-0">
+                  <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Date
