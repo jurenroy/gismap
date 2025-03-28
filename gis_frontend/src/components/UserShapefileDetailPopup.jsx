@@ -462,7 +462,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                       polygonData.features[0].properties.created_at
                         ? new Date(
                             polygonData.features[0].properties.created_at
-                          ).toLocaleString()
+                          ).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
                         : "N/A"}
                     </span>
                   </div>

@@ -2123,3 +2123,16 @@ class RequestFormView(APIView):
             return Response({"error": "Form not found"}, status=404)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+        
+        
+@api_view(['GET'])
+def get_user_by_request_form(request, request_form_id):
+    try:
+        request_form = RequestForm.objects.get(id=request_form_id)
+        user = request_form.user  # Adjust this based on your relationship
+        print("Retrieved user:", user)  # Debugging line
+        user_name = f"{user.first_name} {user.last_name}"  # Concatenate first and last name
+        serializer = UserSerializer(user)  # Use a serializer to format the response
+        return Response({**serializer.data, 'user_name': user_name})  # Include the full name
+    except RequestForm.DoesNotExist:
+        return Response({'error': 'Request form not found'}, status=404)

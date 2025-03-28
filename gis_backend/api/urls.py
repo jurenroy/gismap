@@ -23,7 +23,8 @@ from .views import (
     RequestFileDownloadView,
     UserPermissionsView,
     CustomActivationView,
-    RequestFormView
+    RequestFormView,
+    get_user_by_request_form
 )
 
 router = DefaultRouter()
@@ -84,4 +85,7 @@ urlpatterns = [
     path('request-forms/polygons/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon-no-id'),
     # Direct endpoint for polygon creation (request_form_id in request body)
     path('polygons/create/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon'),
+    
+    # Get user by request form
+    path('request-forms/<int:request_form_id>/user/', get_user_by_request_form, name='get-user-by-request-form'),
 ]

@@ -5,6 +5,7 @@ import {
   FaFileAlt,
   FaTimesCircle,
   FaDownload,
+  FaUser
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
@@ -123,61 +124,44 @@ const ShapefileDetailPopup = ({
   }, [isOpen, requestFormId]);
 
   const fetchPolygonData = async () => {
-    setLoading(true);
-    setError(null);
-    console.log(
-      `=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`
-    );
-
-    try {
-      const response = await api.get(
-        `/api/request-forms/${requestFormId}/polygons/`,
-        {
-          headers: {
-            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-          },
-        }
-      );
-
-      console.log("Polygon data response:", response.data);
-
-      if (
-        response.data &&
-        response.data.features &&
-        response.data.features.length > 0
-      ) {
-        console.log(`Found ${response.data.features.length} polygon features`);
-
-        // Log each feature's geometry type for debugging
-        response.data.features.forEach((feature, index) => {
-          console.log(
-            `Feature ${index + 1} geometry type: ${feature.geometry.type}`
-          );
-        });
-
-        setPolygonData(response.data);
-      } else if (response.data && response.data.type === "FeatureCollection") {
-        console.log("Found FeatureCollection but no features");
-        setPolygonData(null);
-      } else {
-        console.log("No polygon data found or invalid format:", response.data);
-        setPolygonData(null);
+      setLoading(true);
+      setError(null);
+      console.log(`=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`);
+  
+      try {
+          // Fetch user data first
+          const userResponse = await api.get(`/api/request-forms/${requestFormId}/user/`, {
+              headers: {
+                  Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+              },
+          });
+  
+          console.log("User data response:", userResponse.data); // Log the user response
+  
+          // Fetch polygon data
+          const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`, {
+              headers: {
+                  Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+              },
+          });
+  
+          console.log("Polygon data response:", response.data);
+  
+          // If we have user data, add it to the polygon properties
+          if (userResponse.data && response.data?.features?.[0]) {
+              response.data.features[0].properties.user_name = userResponse.data.user_name; // Ensure the name is set
+              response.data.features[0].properties.user_email = userResponse.data.email || "N/A"; // Set email
+              response.data.features[0].properties.user_phone_number = userResponse.data.phone_number || "N/A"; // Set phone number
+          }
+  
+          setPolygonData(response.data);
+          console.log("Updated polygon data:", response.data); // Log the updated polygon data
+      } catch (error) {
+          console.error("Error fetching polygon data:", error);
+          setError("Failed to fetch polygon data. Please try again later.");
+      } finally {
+          setLoading(false);
       }
-
-      setLoading(false);
-    } catch (error) {
-      console.error("Error fetching polygon data:", error);
-      console.error(
-        "Error details:",
-        error.response ? error.response.data : "No response data"
-      );
-      console.error(
-        "Error status:",
-        error.response ? error.response.status : "No status"
-      );
-      setError(`Failed to fetch polygon data: ${error.message}`);
-      setLoading(false);
-    }
   };
 
   // Function to fetch files associated with the request form
@@ -247,7 +231,7 @@ const ShapefileDetailPopup = ({
       // Add base layer
       L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
         attribution:
-          'Google Maps © Google',
+          'Google Maps &copy; Google',
       }).addTo(mapRef.current);
 
       // Add zoom control
@@ -640,7 +624,7 @@ const ShapefileDetailPopup = ({
             <div className="grid grid-cols-1 gap-4">
               <div className="bg-gray-100 rounded-lg p-4">
                 <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
-                  <FaFileDownload className="mr-2" />
+                  <FaUser className="mr-2" />
                   User Information
                 </h3>
                 <div className="grid grid-cols-1 gap-1">
@@ -648,7 +632,7 @@ const ShapefileDetailPopup = ({
                     <span className="font-medium min-w-[180px]">Name:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
-                        ? polygonData.features[0].properties.user_name
+                        ? polygonData.features[0].properties.user_name || "N/A"
                         : "N/A"}
                     </span>
                   </div>
@@ -656,7 +640,7 @@ const ShapefileDetailPopup = ({
                     <span className="font-medium min-w-[180px]">Email:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
-                        ? polygonData.features[0].properties.user_email
+                        ? polygonData.features[0].properties.user_email || "N/A"
                         : "N/A"}
                     </span>
                   </div>
@@ -664,7 +648,7 @@ const ShapefileDetailPopup = ({
                     <span className="font-medium min-w-[180px]">Phone Number:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0
-                        ? polygonData.features[0].properties.user_phone_number
+                        ? polygonData.features[0].properties.user_phone_number || "N/A"
                         : "N/A"}
                     </span>
                   </div>
@@ -703,7 +687,7 @@ const ShapefileDetailPopup = ({
                       polygonData.features[0].properties.created_at
                         ? new Date(
                             polygonData.features[0].properties.created_at
-                          ).toLocaleString()
+                          ).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
                         : "N/A"}
                     </span>
                   </div>
@@ -964,7 +948,7 @@ const ShapefileDetailPopup = ({
                               {file.uploaded_at
                                 ? new Date(
                                     file.uploaded_at
-                                  ).toLocaleDateString()
+                                  ).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
                                 : "Unknown date"}
                             </p>
                           </div>
