@@ -24,6 +24,7 @@ import {
   FaUserCheck,
   FaLock,
   FaLockOpen,
+  FaSearch,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
@@ -373,6 +374,8 @@ const AdminHomePage = () => {
   const [selectedLog, setSelectedLog] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
+  const [approvedStaffSearchQuery, setApprovedStaffSearchQuery] = useState('');
 
   // Fetch pending staff registrations
   const fetchPendingStaff = async () => {
@@ -585,6 +588,20 @@ const AdminHomePage = () => {
     },
   ];
 
+  const filteredStaff = pendingStaff.filter(staff =>
+    staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const filteredApprovedStaff = approvedStaff.filter(staff =>
+    staff.first_name.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
+    staff.last_name.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
+    staff.email.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
+    staff.phone_number.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase())
+  );
+
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
       <NavBar />
@@ -643,6 +660,16 @@ const AdminHomePage = () => {
                 Pending Staff Registrations
               </h2>
             </div>
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, email, or phone"
+                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+            </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
             <div className="overflow-x-auto">
@@ -668,54 +695,65 @@ const AdminHomePage = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {pendingStaff.map((staff) => (
-                      <tr
-                        key={staff.id}
-                        className="hover:bg-gray-50 cursor-pointer"
-                        onClick={() => {
-                          setSelectedAdmin(staff);
-                          setIsModalOpen(true);
-                        }}
-                      >
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.first_name} {staff.last_name}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.email}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.phone_number}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {new Date(staff.date_joined).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                          })}{" "}
-                          ||{" "}
-                          {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: true,
-                          })}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          <div className="flex space-x-2 justify-center">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedAdmin(staff);
-                                setIsModalOpen(true);
-                              }}
-                              className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
-                            >
-                              View Details
-                            </button>
-                          </div>
+                    {filteredStaff.length === 0 && searchQuery ? (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No staff found matching "{searchQuery}"
                         </td>
                       </tr>
-                    ))}
-                    {pendingStaff.length === 0 && (
+                    ) : (
+                      filteredStaff.map((staff) => (
+                        <tr
+                          key={staff.id}
+                          className="hover:bg-gray-50 cursor-pointer"
+                          onClick={() => {
+                            setSelectedAdmin(staff);
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.first_name} {staff.last_name}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.email}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.phone_number}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(staff.date_joined).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            })}{" "}
+                            ||{" "}
+                            {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div className="flex space-x-2 justify-center">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedAdmin(staff);
+                                  setIsModalOpen(true);
+                                }}
+                                className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                              >
+                                View Details
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                    {filteredStaff.length === 0 && !searchQuery && (
                       <tr>
                         <td
                           colSpan="5"
@@ -740,6 +778,16 @@ const AdminHomePage = () => {
               <h2 className="text-2xl font-bold text-[#213555]">
                 Approved Staff Accounts
               </h2>
+            </div>
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={approvedStaffSearchQuery}
+                onChange={(e) => setApprovedStaffSearchQuery(e.target.value)}
+                placeholder="Search by name, email, or phone"
+                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
@@ -769,61 +817,72 @@ const AdminHomePage = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {approvedStaff.map((staff) => (
-                      <tr key={staff.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.first_name} {staff.last_name}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.email}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {staff.phone_number}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          {new Date(staff.date_joined).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                          })}{" "}
-                          ||{" "}
-                          {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: true,
-                          })}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-center">
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              staff.is_locked
-                                ? "bg-red-100 text-red-800"
-                                : "bg-green-100 text-green-800"
-                            }`}
-                          >
-                            {staff.is_locked ? "Locked" : "Active"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap flex justify-center">
-                          <div className="flex items-center space-x-2">
-                            <Switch
-                              checked={!staff.is_locked}
-                              onChange={() =>
-                                handleStaffLockToggle(
-                                  staff.id,
-                                  staff.is_locked ? "unlock" : "lock"
-                                )
-                              }
-                              onColor="#34C759"
-                              offColor="#dc3545"
-                              handleDiameter={20}
-                              className="react-switch"
-                            />
-                          </div>
+                    {filteredApprovedStaff.length === 0 && approvedStaffSearchQuery ? (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No staff found matching "{approvedStaffSearchQuery}"
                         </td>
                       </tr>
-                    ))}
-                    {approvedStaff.length === 0 && (
+                    ) : (
+                      filteredApprovedStaff.map((staff) => (
+                        <tr key={staff.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.first_name} {staff.last_name}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.email}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.phone_number}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(staff.date_joined).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            })}{" "}
+                            ||{" "}
+                            {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <span
+                              className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                staff.is_locked
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-green-100 text-green-800"
+                              }`}
+                            >
+                              {staff.is_locked ? "Locked" : "Active"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap flex justify-center">
+                            <div className="flex items-center space-x-2">
+                              <Switch
+                                checked={!staff.is_locked}
+                                onChange={() =>
+                                  handleStaffLockToggle(
+                                    staff.id,
+                                    staff.is_locked ? "unlock" : "lock"
+                                  )
+                                }
+                                onColor="#34C759"
+                                offColor="#dc3545"
+                                handleDiameter={20}
+                                className="react-switch"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                    {filteredApprovedStaff.length === 0 && !approvedStaffSearchQuery && (
                       <tr>
                         <td
                           colSpan="6"
