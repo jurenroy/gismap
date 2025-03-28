@@ -14,7 +14,7 @@ const UserRequestFormsList = ({ userId }) => {
   const { hasPermission, isAdmin, isStaff } = usePermissions();
 
   useEffect(() => {
-    if (hasPermission('view_requests')) {
+    if (hasPermission("view_requests")) {
       fetchRequestForms();
     } else {
       setError("You don't have permission to view request forms");
@@ -64,7 +64,7 @@ const UserRequestFormsList = ({ userId }) => {
   };
 
   const handleDownload = async (requestId) => {
-    if (!hasPermission('approve_requests') && !isAdmin) {
+    if (!hasPermission("approve_requests") && !isAdmin) {
       alert("You don't have permission to download request forms");
       return;
     }
@@ -162,6 +162,15 @@ const UserRequestFormsList = ({ userId }) => {
     );
   }
 
+  console.log(
+    "Form data for rejected forms:",
+    requestForms.filter((form) => form.status === "rejected")
+  );
+  console.log(
+    "Detailed rejected form:",
+    requestForms.find((form) => form.status === "rejected")
+  );
+
   return (
     <div className="overflow-x-auto">
       <div className="overflow-y-auto max-h-[330px]">
@@ -183,9 +192,7 @@ const UserRequestFormsList = ({ userId }) => {
               <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Actions
               </th>
-              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                
-              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
@@ -207,15 +214,21 @@ const UserRequestFormsList = ({ userId }) => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
-                    {form.assessor || "Not assigned"}
+                    {form.reviewing_staff_name ||
+                      form.reviewer?.staff_name ||
+                      "--"}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
                   <div className="text-sm text-gray-900">
-                    {form.date_submitted || (form.created_at ? new Date(form.created_at).toLocaleString() : 'N/A')}
+                    {form.date_submitted ||
+                      (form.created_at
+                        ? new Date(form.created_at).toLocaleString("en-SG", {
+                            timeZone: "Asia/Singapore",
+                          })
+                        : "N/A")}
                   </div>
                 </td>
-
 
                 {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
@@ -228,12 +241,14 @@ const UserRequestFormsList = ({ userId }) => {
                     </button>
                   ) : (
                     <span className="text-gray-400">
-                      {form.status === "pending" ? "Waiting for Review" : "Processing"}
+                      {form.status === "pending"
+                        ? "Waiting for Review"
+                        : form.status === "rejected"
+                        ? "Rejected"
+                        : "Processing"}
                     </span>
                   )}
                 </td>
-
-
 
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
                   <div className="flex justify-center space-x-4 items-center">
@@ -243,7 +258,7 @@ const UserRequestFormsList = ({ userId }) => {
                     >
                       See Details
                     </button>
-                    
+
                     {form.status === "approved" && (
                       <button
                         onClick={() => handleDownload(form.id)}

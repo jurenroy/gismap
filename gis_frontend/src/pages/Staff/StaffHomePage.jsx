@@ -153,6 +153,8 @@ const StaffHomePage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState("October");
   const [activeFilter, setActiveFilter] = useState("Pending");
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
   const [stats, setStats] = useState({
     totalUsers: 40689,
     totalCertificates: 10293,
@@ -283,7 +285,13 @@ const StaffHomePage = () => {
               </h2>
             </div>
           </div>
-          <RequestFormsList filter={activeFilter} />
+          <RequestFormsList 
+            filter={activeFilter} 
+            showSuccessModal={showSuccessModal}
+            setShowSuccessModal={setShowSuccessModal}
+            successMessage={successMessage}
+            setSuccessMessage={setSuccessMessage}
+          />
         </div>
       </div>
     </div>
