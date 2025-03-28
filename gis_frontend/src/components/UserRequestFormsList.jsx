@@ -14,7 +14,7 @@ const UserRequestFormsList = ({ userId }) => {
   const { hasPermission, isAdmin, isStaff } = usePermissions();
 
   useEffect(() => {
-    if (hasPermission('view_requests')) {
+    if (hasPermission("view_requests")) {
       fetchRequestForms();
     } else {
       setError("You don't have permission to view request forms");
@@ -64,7 +64,7 @@ const UserRequestFormsList = ({ userId }) => {
   };
 
   const handleDownload = async (requestId) => {
-    if (!hasPermission('approve_requests') && !isAdmin) {
+    if (!hasPermission("approve_requests") && !isAdmin) {
       alert("You don't have permission to download request forms");
       return;
     }
@@ -162,102 +162,120 @@ const UserRequestFormsList = ({ userId }) => {
     );
   }
 
+  console.log(
+    "Form data for rejected forms:",
+    requestForms.filter((form) => form.status === "rejected")
+  );
+  console.log(
+    "Detailed rejected form:",
+    requestForms.find((form) => form.status === "rejected")
+  );
+
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
-          <tr>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Status
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Index Code
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Assessor
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Date Submitted
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Actions
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              
-            </th>
-          </tr>
-        </thead>
-        <tbody className="bg-white divide-y divide-gray-200">
-          {requestForms.map((form) => (
-            <tr key={form.id} className="hover:bg-gray-50">
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div
-                  className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                    form.status
-                  )}`}
-                >
-                  {getStatusText(form.status)}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm font-medium text-gray-900">
-                  {form.index_code}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm text-gray-900">
-                  {form.assessor || "Not assigned"}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm text-gray-900">
-                  {form.date_submitted || (form.created_at ? new Date(form.created_at).toLocaleString() : 'N/A')}
-                </div>
-              </td>
-
-
-              {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                {form.status === "approved" && form.pdf_file ? (
-                  <button
-                    onClick={() => handleDownload(form.id)}
-                    className="text-blue-600 hover:text-blue-900 mr-3 flex items-center"
+      <div className="overflow-y-auto max-h-[330px]">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50 sticky top-0">
+            <tr>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Status
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Index Code
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Assessor
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Date Submitted
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Actions
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {requestForms.map((form) => (
+              <tr key={form.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div
+                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                      form.status
+                    )}`}
                   >
-                    <FaDownload className="mr-1" /> Download
-                  </button>
-                ) : (
-                  <span className="text-gray-400">
-                    {form.status === "pending" ? "Waiting for Review" : "Processing"}
-                  </span>
-                )}
-              </td>
+                    {getStatusText(form.status)}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm font-medium text-gray-900">
+                    {form.index_code}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
+                    {form.reviewing_staff_name ||
+                      form.reviewer?.staff_name ||
+                      "--"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  {form.date_submitted ? (
+                    <>
+                      {new Date(form.date_submitted).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </>
+                  ) : (
+                    <div className="text-sm text-gray-900">N/A</div>
+                  )}
+                </td>
 
-
-
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                <div className="flex justify-center space-x-4 items-center">
-                  <button
-                    onClick={() => handleViewDetails(form)}
-                    className="text-blue-600 hover:text-blue-900 hover:underline"
-                  >
-                    See Details
-                  </button>
-                  
-                  {form.status === "approved" && (
+                {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 flex items-center justify-center">
+                  {form.status === "approved" && form.pdf_file ? (
                     <button
                       onClick={() => handleDownload(form.id)}
-                      className="text-blue-600 hover:text-blue-900"
-                      title="Download"
+                      className="text-blue-600 hover:text-blue-900 flex items-center"
                     >
-                      <FaDownload />
+                      <FaDownload className="mr-1" /> Download
                     </button>
+                  ) : (
+                    <span className="text-gray-400">
+                      {form.status === "pending"
+                        ? "Waiting for Review"
+                        : form.status === "rejected"
+                        ? "Rejected"
+                        : "Processing"}
+                    </span>
                   )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                </td>
+
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                  <div className="flex justify-center space-x-4 items-center">
+                    <button
+                      onClick={() => handleViewDetails(form)}
+                      className="text-blue-600 hover:text-blue-900 hover:underline"
+                    >
+                      See Details
+                    </button>
+
+                    {form.status === "approved" && (
+                      <button
+                        onClick={() => handleDownload(form.id)}
+                        className="text-blue-600 hover:text-blue-900"
+                        title="Download"
+                      ></button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {isPopupOpen && selectedFormId && (
         <UserShapefileDetailPopup

@@ -3,17 +3,25 @@ import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import {
   FaDownload,
+  FaFileAlt,
   FaCheck,
   FaTimes,
   FaSpinner,
   FaEye,
   FaSearchPlus,
   FaCheckCircle,
+  FaSearch,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import ConfirmationModal from "./ConfirmationModal";
 
-const RequestFormsList = ({ filter = "Pending" }) => {
+const RequestFormsList = ({
+  filter = "Pending",
+  showSuccessModal,
+  setShowSuccessModal,
+  successMessage,
+  setSuccessMessage,
+}) => {
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,8 +35,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
     message: "",
     action: null,
   });
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const token =
@@ -44,22 +51,25 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   }, []);
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredForms(requestForms);
-    } else {
-      const status = filter.toLowerCase().replace(" ", "_");
-      setFilteredForms(requestForms.filter((form) => form.status === status));
-    }
-  }, [filter]);
+    // First filter by status
+    const statusFiltered = requestForms.filter(form => 
+      form.status === filter.toLowerCase().replace(" ", "_") || filter === 'All'
+    );
+
+    // Then filter by search query
+    const searchFiltered = statusFiltered.filter(form =>
+      form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    setFilteredForms(searchFiltered);
+  }, [searchQuery, requestForms, filter]);
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredForms(requestForms);
-    } else {
-      const status = filter.toLowerCase().replace(" ", "_");
-      setFilteredForms(requestForms.filter((form) => form.status === status));
-    }
-  }, [requestForms]);
+    setShowSuccessModal(false);
+    setSuccessMessage("");
+  }, [filter]);
 
   const fetchRequestForms = async () => {
     setLoading(true);
@@ -77,27 +87,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         },
       });
 
-      console.log("Raw response data:", response.data.request_forms);
-
-      // Transform the data to include reviewer and approver information
       const formsWithInfo = response.data.request_forms.map((form) => {
-        console.log("Form data:", form);
-        console.log(`Form ${form.id} approval info:`, {
-          status: form.status,
-          approved_by: form.approved_by,
-          approved_by_id: form.approved_by_id,
-          approved_by_name: form.approved_by_name,
-          approved_by_username: form.approved_by_username,
-          reviewed_by: form.reviewed_by,
-          reviewing_staff_id: form.reviewing_staff_id,
-          reviewing_staff_name: form.reviewing_staff_name,
-          reviewing_staff_username: form.reviewing_staff_username,
-          rejected_by: form.rejected_by,
-          rejected_by_id: form.rejected_by_id,
-          rejected_by_name: form.rejected_by_name,
-          rejected_by_username: form.rejected_by_username,
-        });
-
         return {
           ...form,
           reviewer:
@@ -127,19 +117,25 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         };
       });
 
-      console.log("Transformed forms:", formsWithInfo);
       setRequestForms(formsWithInfo);
     } catch (error) {
       console.error("Error fetching request forms:", error);
       if (error.response) {
-        console.log("Error response:", error.response);
-        console.log("Error status:", error.response.status);
-        console.log("Error data:", error.response.data);
+        console.error("Error response:", error.response.data);
       }
       setError("Failed to load request forms. Please try again.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleActionSuccess = (message) => {
+    setSuccessMessage(message);
+    setShowSuccessModal(true);
+    setTimeout(() => {
+      setShowSuccessModal(false);
+      setSuccessMessage("");
+    }, 2000);
   };
 
   const handleReview = async (requestId) => {
@@ -152,10 +148,6 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         throw new Error("No staff/admin authentication token found");
       }
 
-      console.log("Sending review request:", {
-        url: `${API_URL}/admin/request-forms/${requestId}/review/`,
-      });
-
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
@@ -166,13 +158,8 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         }
       );
 
-      console.log("Review response:", response.data);
-
       if (response.status === 200) {
         const reviewer = response.data.reviewer;
-        console.log("Setting reviewer info:", reviewer);
-
-        // Update the local state with the reviewer information from the response
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
@@ -188,13 +175,12 @@ const RequestFormsList = ({ filter = "Pending" }) => {
               : form
           )
         );
-        setSuccessMessage("Request form marked for review successfully");
-        setShowSuccessModal(true);
+        handleActionSuccess("Request form marked for review successfully");
       }
     } catch (error) {
-      console.error("Error marking request for review:", error);
-      if (error.response?.data) {
-        console.log("Error details:", error.response.data);
+      console.error("Error reviewing request form:", error);
+      if (error.response) {
+        console.error("Error response:", error.response.data);
       }
     } finally {
       setProcessingId(null);
@@ -211,7 +197,6 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         throw new Error("No staff/admin authentication token found");
       }
 
-      console.log("Sending approval request for form:", requestId);
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/approve/`,
         {},
@@ -222,13 +207,8 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         }
       );
 
-      console.log("Approval response:", response.data);
-
       if (response.status === 200) {
         const approver = response.data.approver;
-        console.log("Setting approver info:", approver);
-
-        // Update the local state with the approver information from the response
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
@@ -244,8 +224,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
               : form
           )
         );
-        setSuccessMessage("Request form approved successfully");
-        setShowSuccessModal(true);
+        handleActionSuccess("Request form approved successfully");
       }
     } catch (error) {
       console.error("Error approving request form:", error);
@@ -267,7 +246,6 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         throw new Error("No staff/admin authentication token found");
       }
 
-      console.log("Sending approval request for form:", requestId);
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
         {},
@@ -278,13 +256,8 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         }
       );
 
-      console.log("Reject response:", response.data);
-
       if (response.status === 200) {
         const rejecter = response.data.rejecter;
-        console.log("Setting rejecter info:", rejecter);
-
-        // Update the local state with the rejecter information from the response
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
@@ -296,15 +269,11 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                     name: rejecter.staff_name,
                     username: rejecter.staff_username,
                   },
-                  rejected_by_id: rejecter.staff_id,
-                  rejected_by_name: rejecter.staff_name,
-                  rejected_by_username: rejecter.staff_username,
                 }
               : form
           )
         );
-        setSuccessMessage("Request form rejected successfully");
-        setShowSuccessModal(true);
+        handleActionSuccess("Request form rejected successfully");
       }
     } catch (error) {
       console.error("Error rejecting request form:", error);
@@ -413,62 +382,59 @@ const RequestFormsList = ({ filter = "Pending" }) => {
     setShowConfirmModal(true);
   };
 
-  const confirmAction = () => {
+  const confirmAction = async () => {
     if (modalConfig.action) {
-      modalConfig.action();
+      await modalConfig.action();
     }
     setShowConfirmModal(false);
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <FaSpinner className="animate-spin text-4xl text-[#213555]" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
-    );
-  }
-
-  if (filteredForms.length === 0) {
-    return (
-      <div className="bg-gray-100 p-6 rounded-md text-center">
-        <p className="text-gray-600">
-          No {filter.toLowerCase()} request forms found.
-        </p>
-      </div>
-    );
-  }
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+  };
 
   return (
-    <>
+    <div className="relative">
+      <div className="flex justify-between items-center mb-4">
+        <div className="flex items-center space-x-2">
+          <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
+          <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
+            Request Forms
+          </h2>
+        </div>
+        <div className="relative transition-all duration-300">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder="Search by name, email, or index code"
+            className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+          />
+          <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+        </div>
+      </div>
+
       {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 ease-in-out">
-          <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-lg transform transition-all duration-300 ease-in-out relative">
-            <button
-              onClick={() => {
-                setShowSuccessModal(false);
-                setSuccessMessage("");
-              }}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-500 transition-colors"
-            >
-              <FaTimes className="text-xl" />
-            </button>
-            <div className="mb-4">
-              <FaCheckCircle className="text-green-500 text-6xl mx-auto" />
+        <div className="fixed inset-0 flex items-center justify-center z-[60]">
+          <div className="fixed inset-0 bg-black opacity-30"></div>
+          <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
+            <div className="flex items-center justify-center mb-4 text-green-600">
+              <FaCheckCircle className="text-4xl" />
             </div>
-            <div className="">
-              <p className="text-center text-gray-700 font-medium text-lg leading-relaxed">
-                {successMessage}
-              </p>
-            </div>
+            <h3 className="text-lg font-medium text-center mb-4">
+              {successMessage}
+            </h3>
           </div>
         </div>
       )}
+
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={confirmAction}
+        title={modalConfig.title}
+        message={modalConfig.message}
+      />
 
       {loading ? (
         <div className="flex justify-center items-center h-64">
@@ -591,8 +557,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                           </button>
                         )}
 
-                        {(form.status === "pending" ||
-                          form.status === "on_review") && (
+                        {form.status === "on_review" && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation(); // Prevent row click event
@@ -611,9 +576,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                         )}
 
                         {form.status === "approved" && (
-                          <span className="text-gray-400">
-                            Approved
-                          </span>
+                          <span className="text-gray-400">Approved</span>
                         )}
 
                         {form.status === "rejected" && (
@@ -636,16 +599,7 @@ const RequestFormsList = ({ filter = "Pending" }) => {
           />
         </div>
       )}
-
-      {/* Confirmation Modal */}
-      <ConfirmationModal
-        isOpen={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
-        onConfirm={confirmAction}
-        title={modalConfig.title}
-        message={modalConfig.message}
-      />
-    </>
+    </div>
   );
 };
 
