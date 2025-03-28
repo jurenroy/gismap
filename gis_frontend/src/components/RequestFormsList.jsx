@@ -35,7 +35,7 @@ const RequestFormsList = ({
     message: "",
     action: null,
   });
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const token =
@@ -51,28 +51,25 @@ const RequestFormsList = ({
   }, []);
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredForms(requestForms);
-    } else {
-      const status = filter.toLowerCase().replace(" ", "_");
-      setFilteredForms(requestForms.filter((form) => form.status === status));
-    }
-  }, [filter, requestForms]);
+    // First filter by status
+    const statusFiltered = requestForms.filter(form => 
+      form.status === filter.toLowerCase().replace(" ", "_") || filter === 'All'
+    );
+
+    // Then filter by search query
+    const searchFiltered = statusFiltered.filter(form =>
+      form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    setFilteredForms(searchFiltered);
+  }, [searchQuery, requestForms, filter]);
 
   useEffect(() => {
     setShowSuccessModal(false);
     setSuccessMessage("");
   }, [filter]);
-
-  useEffect(() => {
-    const filtered = requestForms.filter(
-      (form) =>
-        form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    setFilteredForms(filtered);
-  }, [searchQuery, requestForms]);
 
   const fetchRequestForms = async () => {
     setLoading(true);
