@@ -220,22 +220,25 @@ const UserRequestFormsList = ({ userId }) => {
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-center">
-                  <div className="text-sm text-gray-900">
-                    {form.date_submitted ||
-                      (form.created_at
-                        ? new Date(form.created_at).toLocaleString("en-SG", {
-                            timeZone: "Asia/Singapore",
-                          })
-                        : "N/A")}
-                  </div>
+                  {form.date_submitted ? (
+                    <>
+                      {new Date(form.date_submitted).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </>
+                  ) : (
+                    <div className="text-sm text-gray-900">N/A</div>
+                  )}
                 </td>
 
                 {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 flex items-center justify-center">
                   {form.status === "approved" && form.pdf_file ? (
                     <button
                       onClick={() => handleDownload(form.id)}
-                      className="text-blue-600 hover:text-blue-900 mr-3 flex items-center"
+                      className="text-blue-600 hover:text-blue-900 flex items-center"
                     >
                       <FaDownload className="mr-1" /> Download
                     </button>
@@ -264,9 +267,7 @@ const UserRequestFormsList = ({ userId }) => {
                         onClick={() => handleDownload(form.id)}
                         className="text-blue-600 hover:text-blue-900"
                         title="Download"
-                      >
-                        <FaDownload />
-                      </button>
+                      ></button>
                     )}
                   </div>
                 </td>
