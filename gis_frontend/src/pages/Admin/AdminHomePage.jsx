@@ -401,9 +401,11 @@ const AdminHomePage = () => {
       // Refresh both lists after action
       fetchPendingStaff();
       fetchApprovedStaff();
-      setSuccessMessage(`Staff registration ${
-        action === "approve" ? "approved" : "denied"
-      } successfully`);
+      setSuccessMessage(
+        `Staff registration ${
+          action === "approve" ? "approved" : "denied"
+        } successfully`
+      );
       setShowSuccessModal(true);
     } catch (error) {
       console.error("Error processing staff action:", error);
@@ -643,86 +645,90 @@ const AdminHomePage = () => {
             </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-[#213555]">
-                <tr>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Date Joined
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {pendingStaff.map((staff) => (
-                  <tr
-                    key={staff.id}
-                    className="hover:bg-gray-50 cursor-pointer"
-                    onClick={() => {
-                      setSelectedAdmin(staff);
-                      setIsModalOpen(true);
-                    }}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.first_name} {staff.last_name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.phone_number}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}{" "}
-                      ||{" "}
-                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="flex space-x-2 justify-center">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedAdmin(staff);
-                            setIsModalOpen(true);
-                          }}
-                          className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[365px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-[#213555] sticky top-0">
+                    <tr>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Name
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Email
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Phone
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Date Joined
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {pendingStaff.map((staff) => (
+                      <tr
+                        key={staff.id}
+                        className="hover:bg-gray-50 cursor-pointer"
+                        onClick={() => {
+                          setSelectedAdmin(staff);
+                          setIsModalOpen(true);
+                        }}
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.first_name} {staff.last_name}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.email}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.phone_number}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {new Date(staff.date_joined).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          })}{" "}
+                          ||{" "}
+                          {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          })}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          <div className="flex space-x-2 justify-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedAdmin(staff);
+                                setIsModalOpen(true);
+                              }}
+                              className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                            >
+                              View Details
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {pendingStaff.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="px-6 py-4 text-center text-gray-500"
                         >
-                          View Details
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {pendingStaff.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan="5"
-                      className="px-6 py-4 text-center text-gray-500"
-                    >
-                      No pending staff registrations
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                          No pending staff registrations
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -737,96 +743,100 @@ const AdminHomePage = () => {
             </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-[#213555]">
-                <tr>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Date Joined
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {approvedStaff.map((staff) => (
-                  <tr key={staff.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.first_name} {staff.last_name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.phone_number}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}{" "}
-                      ||{" "}
-                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          staff.is_locked
-                            ? "bg-red-100 text-red-800"
-                            : "bg-green-100 text-green-800"
-                        }`}
-                      >
-                        {staff.is_locked ? "Locked" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap flex justify-center">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          checked={!staff.is_locked}
-                          onChange={() =>
-                            handleStaffLockToggle(
-                              staff.id,
-                              staff.is_locked ? "unlock" : "lock"
-                            )
-                          }
-                          onColor="#34C759"
-                          offColor="#dc3545"
-                          handleDiameter={20}
-                          className="react-switch"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {approvedStaff.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan="6"
-                      className="px-6 py-4 text-center text-white"
-                    >
-                      No approved staff accounts
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[345px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-[#213555] sticky top-0">
+                    <tr>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Name
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Email
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Phone
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Date Joined
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {approvedStaff.map((staff) => (
+                      <tr key={staff.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.first_name} {staff.last_name}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.email}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {staff.phone_number}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          {new Date(staff.date_joined).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          })}{" "}
+                          ||{" "}
+                          {new Date(staff.date_joined).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          })}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              staff.is_locked
+                                ? "bg-red-100 text-red-800"
+                                : "bg-green-100 text-green-800"
+                            }`}
+                          >
+                            {staff.is_locked ? "Locked" : "Active"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap flex justify-center">
+                          <div className="flex items-center space-x-2">
+                            <Switch
+                              checked={!staff.is_locked}
+                              onChange={() =>
+                                handleStaffLockToggle(
+                                  staff.id,
+                                  staff.is_locked ? "unlock" : "lock"
+                                )
+                              }
+                              onColor="#34C759"
+                              offColor="#dc3545"
+                              handleDiameter={20}
+                              className="react-switch"
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {approvedStaff.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-6 py-4 text-center text-white"
+                        >
+                          No approved staff accounts
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -882,54 +892,28 @@ const AdminHomePage = () => {
             </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    User
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Action
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {/*admins.map((admin) => (
-                  <tr
-                    key={admin.id}
-                    className="hover:bg-gray-50 transition-colors cursor-pointer"
-                    onClick={() => handleLogRowClick(admin)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">
-                        {admin.activityLog[0]?.timestamp || "No logs yet"}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm font-medium text-[#213555]">
-                        {admin.name}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">
-                        {admin.activityLog[0]?.action || "No actions yet"}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-600">
-                        {admin.activityLog[0]?.details || "No additional details"}
-                      </p>
-                    </td>
-                  </tr>
-                ))*/}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[330px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50 sticky top-0">
+                    <tr>
+                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        User
+                      </th>
+                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Action
+                      </th>
+                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Details
+                      </th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -965,27 +949,6 @@ const AdminHomePage = () => {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {/*selectedLog.activityLog.map((log, index) => (
-                        <tr key={index} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm text-gray-700">
-                              {log.timestamp}
-                            </p>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm font-medium text-[#213555]">
-                              {log.action}
-                            </p>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm text-gray-600">
-                              {log.details || "No additional details"}
-                            </p>
-                          </td>
-                        </tr>
-                      ))*/}
-                    </tbody>
                   </table>
                 </div>
               </div>
