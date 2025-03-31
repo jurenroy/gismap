@@ -251,3 +251,20 @@ def generate_index_code(transaction_type):
     count = RequestForm.objects.filter(transaction_type=transaction_type).count() + 1
     # Use the transaction_type directly as the prefix
     return f"{transaction_type}-{year_month}{count:04d}"  # Example: CRT-2025030001
+
+
+# Activity Log Model this is an additional table in the database
+class ActivityLog(models.Model):
+    ACTION_CHOICES = (
+        ('REVIEW', 'Reviewed Request'),
+        ('APPROVE', 'Approved Request'),
+        ('REJECT', 'Rejected Request'),
+    )
+    staff = models.ForeignKey(User, on_delete=models.CASCADE, related_name='activity_logs')
+    action = models.CharField(max_length=50, choices=ACTION_CHOICES)
+    request_id = models.IntegerField()
+    timestamp = models.DateTimeField(auto_now_add=True)
+    details = models.TextField(blank=True, null=True)
+    
+    def __str__(self):
+        return f"{self.staff.username} - {self.action} - {self.request_id}"

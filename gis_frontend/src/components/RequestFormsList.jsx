@@ -21,6 +21,9 @@ const RequestFormsList = ({
   setShowSuccessModal,
   successMessage,
   setSuccessMessage,
+  activityLogs,
+  setActivityLogs,
+  addActivityLog,
 }) => {
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
@@ -141,37 +144,18 @@ const RequestFormsList = ({
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
-
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
+        { headers: { Authorization: `JWT ${token}` } }
       );
-
       if (response.status === 200) {
         const reviewer = response.data.reviewer;
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "on_review",
-                  reviewer: {
-                    id: reviewer.staff_id,
-                    name: reviewer.staff_name,
-                    username: reviewer.staff_username,
-                  },
-                }
+              ? { ...form, status: "on_review", reviewer }
               : form
           )
         );
@@ -179,9 +163,6 @@ const RequestFormsList = ({
       }
     } catch (error) {
       console.error("Error reviewing request form:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
-      }
     } finally {
       setProcessingId(null);
     }
@@ -190,37 +171,18 @@ const RequestFormsList = ({
   const handleApprove = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
-
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/approve/`,
         {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
+        { headers: { Authorization: `JWT ${token}` } }
       );
-
       if (response.status === 200) {
         const approver = response.data.approver;
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "approved",
-                  approver: {
-                    id: approver.staff_id,
-                    name: approver.staff_name,
-                    username: approver.staff_username,
-                  },
-                }
+              ? { ...form, status: "approved", approver }
               : form
           )
         );
@@ -228,9 +190,6 @@ const RequestFormsList = ({
       }
     } catch (error) {
       console.error("Error approving request form:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
-      }
     } finally {
       setProcessingId(null);
     }
@@ -239,37 +198,18 @@ const RequestFormsList = ({
   const handleReject = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
-
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
         {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
+        { headers: { Authorization: `JWT ${token}` } }
       );
-
       if (response.status === 200) {
         const rejecter = response.data.rejecter;
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "rejected",
-                  rejected_by: {
-                    id: rejecter.staff_id,
-                    name: rejecter.staff_name,
-                    username: rejecter.staff_username,
-                  },
-                }
+              ? { ...form, status: "rejected", rejected_by: rejecter }
               : form
           )
         );
@@ -277,9 +217,6 @@ const RequestFormsList = ({
       }
     } catch (error) {
       console.error("Error rejecting request form:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
-      }
     } finally {
       setProcessingId(null);
     }
