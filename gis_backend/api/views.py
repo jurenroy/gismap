@@ -2165,7 +2165,7 @@ class AdminStatsView(APIView):
             
             # Get finished certificates (assuming this is related to RequestForm)
             finished_orders = RequestForm.objects.filter(
-                status__in=['completed', 'finished']
+                status__in=['approved', 'rejected']  # Changed from ['completed', 'finished'] to match STATUS_CHOICES
             ).count()
             
             return Response({

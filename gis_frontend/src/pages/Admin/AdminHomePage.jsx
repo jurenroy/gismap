@@ -660,7 +660,7 @@ const AdminHomePage = () => {
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Pending Certificates"
+            title="Pending Requests"
             value={statsLoading ? "Loading..." : (stats.pendingCertificates || 0).toLocaleString()}
             icon={<FaClock className="text-4xl sm:text-5xl" />}
             change="4.3% Down from yesterday"
@@ -668,7 +668,7 @@ const AdminHomePage = () => {
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Finished Certificates"
+            title="Completed Requests"
             value={statsLoading ? "Loading..." : (stats.finishedOrders || 0).toLocaleString()}
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
             change="1.8% Up from yesterday"
