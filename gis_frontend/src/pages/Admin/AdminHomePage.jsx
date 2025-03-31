@@ -16,22 +16,16 @@ import {
   FaTimesCircle,
   FaCog,
   FaTimes,
-  FaToggleOn,
-  FaToggleOff,
   FaCalendar,
   FaCalendarDay,
   FaChartBar,
-  FaUserCheck,
-  FaLock,
-  FaLockOpen,
   FaSearch,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
-import RequestFormsList from "../../components/RequestFormsList";
 import Switch from "react-switch";
 
-// Navigation Bar Component
+// Navigation Bar Component (unchanged)
 const NavBar = () => {
   const navigate = useNavigate();
   const [adminName, setAdminName] = useState("");
@@ -52,7 +46,6 @@ const NavBar = () => {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const handleLogout = () => {
-    // Clear all auth data
     localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminAuthData");
@@ -62,7 +55,6 @@ const NavBar = () => {
   return (
     <nav className="bg-[#D8C4B6] shadow-md px-2 sm:px-4 py-1">
       <div className="flex justify-between items-center">
-        {/* Logo */}
         <div className="flex items-center">
           <img
             src="../src/assets/logofinal.png"
@@ -70,16 +62,12 @@ const NavBar = () => {
             className="ml-2 h-[40px] sm:h-[50px] w-auto"
           />
         </div>
-
-        {/* Mobile Menu Button */}
         <button
           className="md:hidden p-2"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
         >
           <FaBars className="text-[#213555] text-xl" />
         </button>
-
-        {/* Right Side Items */}
         <div
           className={`${
             showMobileMenu
@@ -87,7 +75,6 @@ const NavBar = () => {
               : "hidden"
           } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
         >
-          {/* Notifications */}
           <div className="relative p-2 md:p-0">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
@@ -100,8 +87,6 @@ const NavBar = () => {
                 </span>
               )}
             </button>
-
-            {/* Notifications Dropdown */}
             {showNotifications && (
               <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg py-2 z-50">
                 {notifications.map((notification) => (
@@ -123,8 +108,6 @@ const NavBar = () => {
               </div>
             )}
           </div>
-
-          {/* Admin Profile */}
           <div className="relative p-2 md:p-0">
             <button
               onClick={() => setShowProfile(!showProfile)}
@@ -141,8 +124,6 @@ const NavBar = () => {
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
             </button>
-
-            {/* Profile Dropdown */}
             {showProfile && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50">
                 <button className="w-full px-4 py-2 text-left text-[#213555] hover:bg-gray-50">
@@ -168,7 +149,7 @@ const NavBar = () => {
   );
 };
 
-// Modal Component
+// AdminDetailsModal Component (unchanged)
 const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
   const [permissions, setPermissions] = useState({
     certificates: false,
@@ -229,7 +210,6 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
         </div>
         <div className="p-6">
           <div className="space-y-6">
-            {/* Account Details (Full Width) */}
             <div>
               <div className="flex items-center space-x-4 mb-6">
                 <img
@@ -260,10 +240,7 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                 </div>
               </div>
             </div>
-
-            {/* Grid Layout for Staff Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Grant Access Section */}
               <div className="bg-[#F5EFE7] p-4 rounded-lg">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
                   Grant Access
@@ -311,8 +288,6 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                   ))}
                 </div>
               </div>
-
-              {/* Action Buttons */}
               <div className="bg-[#F5EFE7] p-4 rounded-lg">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
                   Account Approval
@@ -375,8 +350,48 @@ const AdminHomePage = () => {
   const [selectedLog, setSelectedLog] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
-  const [searchQuery, setSearchQuery] = useState('');
-  const [approvedStaffSearchQuery, setApprovedStaffSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [approvedStaffSearchQuery, setApprovedStaffSearchQuery] = useState("");
+  const [activityLogs, setActivityLogs] = useState([]);
+
+  // Fetch activity logs from the backend
+  const fetchActivityLogs = async () => {
+    try {
+      const response = await api.get("/api/activity-logs/");
+      console.log("Fetched logs:", response.data);
+      setActivityLogs(response.data);
+    } catch (error) {
+      console.error(
+        "Error fetching activity logs:",
+        error.response?.data || error.message
+      );
+    }
+  };
+
+  // Filter logs based on the active filter
+  const filterActivityLogs = () => {
+    const today = new Date();
+    const last7Days = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const last30Days = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    return activityLogs.filter((log) => {
+      const logDate = new Date(log.timestamp);
+      switch (activeFilter) {
+        case "Today":
+          return (
+            logDate.getFullYear() === today.getFullYear() &&
+            logDate.getMonth() === today.getMonth() &&
+            logDate.getDate() === today.getDate()
+          );
+        case "Last 7 Days":
+          return logDate >= last7Days;
+        case "Last 30 Days":
+          return logDate >= last30Days;
+        default:
+          return true;
+      }
+    });
+  };
 
   // Fetch pending staff registrations
   const fetchPendingStaff = async () => {
@@ -426,9 +441,9 @@ const AdminHomePage = () => {
   const handleStaffAction = async (userId, action, permissions = {}) => {
     try {
       await api.post(`/staff/approve/${userId}/`, { action, permissions });
-      // Refresh both lists after action
       fetchPendingStaff();
       fetchApprovedStaff();
+      fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(
         `Staff registration ${
           action === "approve" ? "approved" : "denied"
@@ -446,8 +461,8 @@ const AdminHomePage = () => {
   const handleStaffLockToggle = async (userId, action) => {
     try {
       await api.post(`/staff/approved/${userId}/`, { action });
-      // Only refresh approved staff list since this doesn't affect pending staff
       fetchApprovedStaff();
+      fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
     } catch (error) {
@@ -473,6 +488,7 @@ const AdminHomePage = () => {
     fetchPendingStaff();
     fetchApprovedStaff();
     fetchStats();
+    fetchActivityLogs(); // Fetch logs on mount
   }, [navigate]);
 
   if (isLoading) {
@@ -492,147 +508,38 @@ const AdminHomePage = () => {
     setIsModalOpen(true);
   };
 
-  const handleLogRowClick = (admin) => {
-    setSelectedLog(admin);
+  const handleLogRowClick = (log) => {
+    setSelectedLog(log);
   };
 
-  // TEST
-  const admins = [
-    {
-      id: 1,
-      name: "John Doe",
-      email: "john.doe@example.com",
-      requestedDate: "2025-03-21 14:28",
-      role: "Senior Admin",
-      department: "Certificates Department",
-      location: "Manila",
-      contact: "+63 912 345 6789",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Reports",
-          description: "Access to all system reports",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-21 14:28",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-21 14:29",
-          details:
-            "Requested additional permissions for certificate management",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-21 14:35",
-          details: "Successful login from IP: 192.168.1.100",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-21 14:40",
-          details: "Certificates permission granted by superadmin",
-        },
-        {
-          action: "Certificate Request",
-          timestamp: "2025-03-21 14:45",
-          details: "Requested certificate for user ID: 12345",
-        },
-      ],
-    },
-    {
-      id: 2,
-      name: "Jane Smith",
-      email: "jane.smith@example.com",
-      requestedDate: "2025-03-20 09:45",
-      role: "Junior Admin",
-      department: "User Management",
-      location: "Cebu",
-      contact: "+63 998 765 4321",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-20 09:45",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-20 09:46",
-          details: "Requested user management permissions",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-20 09:50",
-          details: "Successful login from IP: 192.168.1.101",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-20 09:55",
-          details: "Users permission granted by superadmin",
-        },
-        {
-          action: "User Management",
-          timestamp: "2025-03-20 10:00",
-          details: "Reviewed user accounts for department: User Management",
-        },
-      ],
-    },
-  ];
-
-  const filteredStaff = pendingStaff.filter(staff =>
-    staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredStaff = pendingStaff.filter(
+    (staff) =>
+      staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredApprovedStaff = approvedStaff.filter(staff =>
-    staff.first_name.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
-    staff.last_name.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
-    staff.email.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase()) ||
-    staff.phone_number.toLowerCase().includes(approvedStaffSearchQuery.toLowerCase())
+  const filteredApprovedStaff = approvedStaff.filter(
+    (staff) =>
+      staff.first_name
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.last_name
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.email
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.phone_number
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase())
   );
 
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
       <NavBar />
       <div className="mx-4 sm:mx-8 md:mx-12 lg:mx-20 pb-8">
-        {/* Header */}
         <div className="flex justify-between items-center mx-1 mb-4">
           <div className="flex items-center space-x-4">
             <h1 className="mt-10 text-xl sm:text-2xl font-bold text-[#213555]">
@@ -641,7 +548,6 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <StatCard
             title="Total User Account"
@@ -677,7 +583,6 @@ const AdminHomePage = () => {
           />
         </div>
 
-        {/* Pending Staff Registrations Section */}
         <div className="mt-12 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
@@ -735,10 +640,7 @@ const AdminHomePage = () => {
                         <tr
                           key={staff.id}
                           className="hover:bg-gray-50 cursor-pointer"
-                          onClick={() => {
-                            setSelectedAdmin(staff);
-                            setIsModalOpen(true);
-                          }}
+                          onClick={() => handleRowClick(staff)}
                         >
                           <td className="px-6 py-4 whitespace-nowrap text-center">
                             {staff.first_name} {staff.last_name}
@@ -750,31 +652,35 @@ const AdminHomePage = () => {
                             {staff.phone_number}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center">
-                            {new Date(staff.date_joined).toLocaleString("en-US", {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            })}{" "}
+                            {new Date(staff.date_joined).toLocaleString(
+                              "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }
+                            )}{" "}
                             ||{" "}
-                            {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: true,
-                            })}
+                            {new Date(staff.date_joined).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              }
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div className="flex space-x-2 justify-center">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedAdmin(staff);
-                                  setIsModalOpen(true);
-                                }}
-                                className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
-                              >
-                                View Details
-                              </button>
-                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedAdmin(staff);
+                                setIsModalOpen(true);
+                              }}
+                              className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                            >
+                              View Details
+                            </button>
                           </td>
                         </tr>
                       ))
@@ -796,7 +702,6 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        {/* Approved Staff Accounts Section */}
         <div className="mt-12 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
@@ -843,7 +748,8 @@ const AdminHomePage = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {filteredApprovedStaff.length === 0 && approvedStaffSearchQuery ? (
+                    {filteredApprovedStaff.length === 0 &&
+                    approvedStaffSearchQuery ? (
                       <tr>
                         <td
                           colSpan="6"
@@ -865,17 +771,23 @@ const AdminHomePage = () => {
                             {staff.phone_number}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center">
-                            {new Date(staff.date_joined).toLocaleString("en-US", {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            })}{" "}
+                            {new Date(staff.date_joined).toLocaleString(
+                              "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }
+                            )}{" "}
                             ||{" "}
-                            {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: true,
-                            })}
+                            {new Date(staff.date_joined).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              }
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center">
                             <span
@@ -908,16 +820,17 @@ const AdminHomePage = () => {
                         </tr>
                       ))
                     )}
-                    {filteredApprovedStaff.length === 0 && !approvedStaffSearchQuery && (
-                      <tr>
-                        <td
-                          colSpan="6"
-                          className="px-6 py-4 text-center text-white"
-                        >
-                          No approved staff accounts
-                        </td>
-                      </tr>
-                    )}
+                    {filteredApprovedStaff.length === 0 &&
+                      !approvedStaffSearchQuery && (
+                        <tr>
+                          <td
+                            colSpan="6"
+                            className="px-6 py-4 text-center text-gray-500"
+                          >
+                            No approved staff accounts
+                          </td>
+                        </tr>
+                      )}
                   </tbody>
                 </table>
               </div>
@@ -986,7 +899,7 @@ const AdminHomePage = () => {
                         Date
                       </th>
                       <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        User
+                        Staff
                       </th>
                       <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Action
@@ -996,6 +909,46 @@ const AdminHomePage = () => {
                       </th>
                     </tr>
                   </thead>
+                  <tbody>
+                    {filterActivityLogs().length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="4"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No activity logs available.
+                        </td>
+                      </tr>
+                    ) : (
+                      filterActivityLogs().map((log) => (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-gray-50 cursor-pointer"
+                          onClick={() => handleLogRowClick(log)}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {new Date(log.timestamp).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "2-digit",
+                              day: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                            })}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {log.staff_first_name} {log.staff_last_name}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {log.action}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {log.details}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
                 </table>
               </div>
             </div>
@@ -1009,7 +962,7 @@ const AdminHomePage = () => {
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h3 className="text-xl font-bold text-[#213555]">
-                    Activity History for {selectedLog.name}
+                    Activity Details for {selectedLog.staff_name}
                   </h3>
                   <button
                     onClick={() => setSelectedLog(null)}
@@ -1018,37 +971,37 @@ const AdminHomePage = () => {
                     <FaTimes className="h-6 w-6" />
                   </button>
                 </div>
-
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Action
-                        </th>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Details
-                        </th>
-                      </tr>
-                    </thead>
-                  </table>
+                <div className="space-y-4">
+                  <p>
+                    <strong>Date:</strong>{" "}
+                    {new Date(selectedLog.timestamp).toLocaleString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
+                    })}
+                  </p>
+                  <p>
+                    <strong>Action:</strong> {selectedLog.action}
+                  </p>
+                  <p>
+                    <strong>Details:</strong> {selectedLog.details}
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         )}
       </div>
-      {/* Admin Details Modal */}
+
       <AdminDetailsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         staff={selectedAdmin}
         onStaffAction={handleStaffAction}
       />
-      {/* Success Modal */}
       {showSuccessModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 ease-in-out">
           <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-lg transform transition-all duration-300 ease-in-out relative">
@@ -1073,7 +1026,7 @@ const AdminHomePage = () => {
   );
 };
 
-// Stat Card Component
+// StatCard Component (unchanged)
 const StatCard = ({ title, value, icon, change, color, textColor }) => (
   <div className={`${color} p-4 sm:p-6 rounded-lg shadow-lg`}>
     <div className="flex justify-between items-start mb-4">

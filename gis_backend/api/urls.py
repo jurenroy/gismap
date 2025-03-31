@@ -25,7 +25,11 @@ from .views import (
     CustomActivationView,
     RequestFormView,
     get_user_by_request_form,
-    AdminStatsView
+    AdminStatsView,
+    ActivityLogListView,
+    reject_request,
+    approve_request,
+    review_request,
 )
 
 router = DefaultRouter()
@@ -90,4 +94,10 @@ urlpatterns = [
     
     # Get user by request form
     path('request-forms/<int:request_form_id>/user/', get_user_by_request_form, name='get-user-by-request-form'),
+    
+    # Activity log, Request form actions
+    path('activity-logs/', ActivityLogListView.as_view(), name='activity-log'),
+    path('admin/request-forms/<int:request_id>/review/', review_request, name='review-request'),
+    path('admin/request-forms/<int:request_id>/approve/', approve_request, name='approve-request'),
+    path('admin/request-forms/<int:request_id>/reject/', reject_request, name='reject-request'),
 ]
