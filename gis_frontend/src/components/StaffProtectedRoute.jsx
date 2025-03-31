@@ -68,8 +68,8 @@ function StaffProtectedRoute({ children }) {
   }
 
   if (!isAuthorized) {
-    console.log("Not authorized, redirecting to /staff");
-    return <Navigate to="/staff" replace />;
+    console.log("Not authorized, redirecting to /");
+    return <Navigate to="/" replace />;
   }
 
   // Check if user has the correct role for the requested page
