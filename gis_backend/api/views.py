@@ -2072,7 +2072,7 @@ class RequestFormView(APIView):
                 form_data.append(data)
 
             return Response({'request_forms': form_data})
-
+            
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
@@ -2170,9 +2170,9 @@ class AdminStatsView(APIView):
             
             return Response({
                 'totalUsers': total_users,
-                'totalCertificates': total_staff,
+                'totalStaffs': total_staff,
                 'pendingCertificates': pending_certificates,
-                'finishedOrders': finished_orders
+                'finishedCertificates': finished_orders
             })
         except Role.DoesNotExist as e:
             logger.error(f"Role not found: {str(e)}")

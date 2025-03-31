@@ -365,9 +365,9 @@ const AdminHomePage = () => {
   const [approvedStaff, setApprovedStaff] = useState([]);
   const [stats, setStats] = useState({
     totalUsers: 0,
-    totalCertificates: 0,
+    totalStaffs: 0,
     pendingCertificates: 0,
-    finishedOrders: 0,
+    finishedCertificates: 0,
   });
   const [statsLoading, setStatsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -413,9 +413,9 @@ const AdminHomePage = () => {
       // Set default values if fetch fails
       setStats({
         totalUsers: 0,
-        totalCertificates: 0,
+        totalStaffs: 0,
         pendingCertificates: 0,
-        finishedOrders: 0,
+        finishedCertificates: 0,
       });
     } finally {
       setStatsLoading(false);
@@ -653,7 +653,7 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Total Staff Account"
-            value={statsLoading ? "Loading..." : (stats.totalCertificates || 0).toLocaleString()}
+            value={statsLoading ? "Loading..." : (stats.totalStaffs || 0).toLocaleString()}
             icon={<FaBox className="text-4xl sm:text-5xl" />}
             change="1.3% Up from past week"
             color="bg-[#F5EFE7]"
@@ -669,7 +669,7 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Completed Requests"
-            value={statsLoading ? "Loading..." : (stats.finishedOrders || 0).toLocaleString()}
+            value={statsLoading ? "Loading..." : (stats.finishedCertificates || 0).toLocaleString()}
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
             change="1.8% Up from yesterday"
             color="bg-[#F5EFE7]"
