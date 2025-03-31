@@ -562,7 +562,13 @@ const AdminHomePage = () => {
   const fetchStats = async () => {
     try {
       setStatsLoading(true);
-      const response = await api.get("/api/stats/");
+      const token = localStorage.getItem("adminAccessToken");
+      console.log(`Fetching stats with token: ${token}`);  // Replaced logger.info
+      const response = await api.get("/api/admin/stats/", {  // Changed to /api/admin/stats/
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
       console.log("Stats API Response:", response.data);
       setStats(response.data);
     } catch (error) {

@@ -2141,52 +2141,43 @@ def get_user_by_request_form(request, request_form_id):
 
 # Admin Stats View
 class AdminStatsView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        # Log user details for debugging
+        logger.info(f"User: {request.user.username}, Role ID: {request.user.role_id}")
+
+        # Allow role_id=1 (admin) and role_id=2 (staff)
+        if request.user.role_id not in [1, 2]:
+            logger.warning(f"Permission denied for user {request.user.username} with role_id {request.user.role_id}")
+            return Response({'detail': 'You do not have permission to perform this action.'}, status=403)
+
         try:
-            # Get total users with role_id=3 (User role)
-            user_role = Role.objects.get(name=Role.USER)
-            total_users = User.objects.filter(
-                role=user_role,
-                is_active=True
+            user_role = Role.objects.get(name=Role.USER)  # role_id=3
+            total_users = User.objects.filter(role=user_role, is_active=True).count()
+            
+            staff_role = Role.objects.get(name=Role.STAFF)  # role_id=2
+            total_staff = User.objects.filter(role=staff_role, is_active=True).count()
+            
+            pending_certificates = RequestForm.objects.filter(status='pending').count()
+            
+            finished_certificates = RequestForm.objects.filter(
+                status__in=['approved', 'rejected']
             ).count()
             
-            # Get total staff with role_id=2 (Staff role)
-            staff_role = Role.objects.get(name=Role.STAFF)
-            total_staff = User.objects.filter(
-                role=staff_role,
-                is_active=True
-            ).count()
-            
-            # Get pending certificates (assuming this is related to RequestForm)
-            pending_certificates = RequestForm.objects.filter(
-                status='pending'
-            ).count()
-            
-            # Get finished certificates (assuming this is related to RequestForm)
-            finished_orders = RequestForm.objects.filter(
-                status__in=['approved', 'rejected']  # Changed from ['completed', 'finished'] to match STATUS_CHOICES
-            ).count()
-            
+            logger.info(f"Stats fetched: users={total_users}, staff={total_staff}, pending={pending_certificates}, finished={finished_certificates}")
             return Response({
                 'totalUsers': total_users,
                 'totalStaffs': total_staff,
                 'pendingCertificates': pending_certificates,
-                'finishedCertificates': finished_orders
+                'finishedCertificates': finished_certificates
             })
         except Role.DoesNotExist as e:
             logger.error(f"Role not found: {str(e)}")
-            return Response({
-                'error': 'Role configuration not found',
-                'detail': str(e)
-            }, status=500)
+            return Response({'error': 'Role configuration not found', 'detail': str(e)}, status=500)
         except Exception as e:
             logger.error(f"Error fetching admin stats: {str(e)}")
-            return Response({
-                'error': 'Failed to fetch statistics',
-                'detail': str(e)
-            }, status=500)
+            return Response({'error': 'Failed to fetch statistics', 'detail': str(e)}, status=500)
 
 
 
