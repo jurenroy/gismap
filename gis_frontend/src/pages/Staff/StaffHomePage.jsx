@@ -162,19 +162,46 @@ const StaffHomePage = () => {
   const [activeFilter, setActiveFilter] = useState("Pending");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [pendingForms, setPendingForms] = useState([]);
+  const [reviewingForms, setReviewingForms] = useState([]);
+  const [rejectedForms, setRejectedForms] = useState([]);
+  const [approvedForms, setApprovedForms] = useState([]);
   const [stats, setStats] = useState({
-    totalUsers: 40689,
-    totalCertificates: 10293,
-    pendingCertificates: 9000,
-    finishedOrders: 2040,
+    totalUsers: 0,
+    pendingCertificates: 0,
+    finishedCertificates: 0,
   });
+  const [statsLoading, setStatsLoading] = useState(false);
+
+  // Fetch system statistics
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const response = await api.get("/api/stats/");
+      console.log("Stats API Response:", response.data);
+      setStats(response.data);
+    } catch (error) {
+      console.error("Error fetching statistics:", error);
+      if (error.response) {
+        console.error("API Error Response:", error.response.data);
+      }
+      // Set default values if fetch fails
+      setStats({
+        totalUsers: 0,
+        pendingCertificates: 0,
+        finishedCertificates: 0,
+      });
+    } finally {
+      setStatsLoading(false);
+    }
+  };
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const token = localStorage.getItem("adminAccessToken");
         if (!token) {
-          navigate("/staff");
+          navigate("/");
           return;
         }
 
@@ -202,6 +229,7 @@ const StaffHomePage = () => {
     };
 
     checkAuth();
+    fetchStats();
   }, [navigate]);
 
   if (isLoading) {
@@ -230,39 +258,46 @@ const StaffHomePage = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
-          <StatCard
-            title="Total User"
-            value={stats.totalUsers.toLocaleString()}
-            icon={<FaUsers className="text-4xl sm:text-5xl" />}
-            change="8.5% Up from yesterday"
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
-          <StatCard
-            title="Total Certificate Order"
-            value={stats.totalCertificates.toLocaleString()}
-            icon={<FaBox className="text-4xl sm:text-5xl" />}
-            change="1.3% Up from past week"
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
-          <StatCard
-            title="Pending Certificates"
-            value={stats.pendingCertificates.toLocaleString()}
-            icon={<FaClock className="text-4xl sm:text-5xl" />}
-            change="4.3% Down from yesterday"
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
-          <StatCard
-            title="Finished Order"
-            value={stats.finishedOrders.toLocaleString()}
-            icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
-            change="1.8% Up from yesterday"
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
+        <div className="flex flex-wrap justify-between gap-4 sm:gap-6 mb-8">
+          <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
+            <StatCard
+              title="Total User Account"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.totalUsers || 0).toLocaleString()
+              }
+              icon={<FaUsers className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
+          </div>
+          <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
+            <StatCard
+              title="Pending Requests"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.pendingCertificates || 0).toLocaleString()
+              }
+              icon={<FaClock className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
+          </div>
+          <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
+            <StatCard
+              title="Completed Requests"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.finishedCertificates || 0).toLocaleString()
+              }
+              icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
+          </div>
         </div>
 
         {/* Filter Buttons */}

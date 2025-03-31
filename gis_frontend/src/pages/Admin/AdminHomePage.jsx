@@ -647,7 +647,7 @@ const AdminHomePage = () => {
             title="Total User Account"
             value={statsLoading ? "Loading..." : (stats.totalUsers || 0).toLocaleString()}
             icon={<FaUsers className="text-4xl sm:text-5xl" />}
-            change="8.5% Up from yesterday"
+            // change="8.5% Up from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
@@ -655,7 +655,7 @@ const AdminHomePage = () => {
             title="Total Staff Account"
             value={statsLoading ? "Loading..." : (stats.totalStaffs || 0).toLocaleString()}
             icon={<FaBox className="text-4xl sm:text-5xl" />}
-            change="1.3% Up from past week"
+            // change="1.3% Up from past week"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
@@ -663,7 +663,7 @@ const AdminHomePage = () => {
             title="Pending Requests"
             value={statsLoading ? "Loading..." : (stats.pendingCertificates || 0).toLocaleString()}
             icon={<FaClock className="text-4xl sm:text-5xl" />}
-            change="4.3% Down from yesterday"
+            // change="4.3% Down from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
@@ -671,7 +671,7 @@ const AdminHomePage = () => {
             title="Completed Requests"
             value={statsLoading ? "Loading..." : (stats.finishedCertificates || 0).toLocaleString()}
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
-            change="1.8% Up from yesterday"
+            // change="1.8% Up from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
