@@ -149,7 +149,7 @@ const NavBar = () => {
   );
 };
 
-// AdminDetailsModal Component (unchanged)
+// AdminDetailsModal Component
 const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
   const [permissions, setPermissions] = useState({
     certificates: false,
@@ -164,6 +164,17 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
       [permission]: !prev[permission],
     }));
   };
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
 
   if (!isOpen) return null;
 
@@ -353,6 +364,7 @@ const AdminHomePage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [approvedStaffSearchQuery, setApprovedStaffSearchQuery] = useState("");
   const [activityLogs, setActivityLogs] = useState([]);
+  const [activityLogsSearchQuery, setActivityLogsSearchQuery] = useState("");
 
   // Fetch activity logs from the backend
   const fetchActivityLogs = async () => {
@@ -368,7 +380,7 @@ const AdminHomePage = () => {
     }
   };
 
-  // Filter logs based on the active filter
+  // Filter logs based on the active filter and search query
   const filterActivityLogs = () => {
     const today = new Date();
     const last7Days = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -376,20 +388,31 @@ const AdminHomePage = () => {
 
     return activityLogs.filter((log) => {
       const logDate = new Date(log.timestamp);
-      switch (activeFilter) {
-        case "Today":
-          return (
-            logDate.getFullYear() === today.getFullYear() &&
-            logDate.getMonth() === today.getMonth() &&
-            logDate.getDate() === today.getDate()
-          );
-        case "Last 7 Days":
-          return logDate >= last7Days;
-        case "Last 30 Days":
-          return logDate >= last30Days;
-        default:
-          return true;
-      }
+      const matchesFilter = () => {
+        switch (activeFilter) {
+          case "Today":
+            return (
+              logDate.getFullYear() === today.getFullYear() &&
+              logDate.getMonth() === today.getMonth() &&
+              logDate.getDate() === today.getDate()
+            );
+          case "Last 7 Days":
+            return logDate >= last7Days;
+          case "Last 30 Days":
+            return logDate >= last30Days;
+          default:
+            return true;
+        }
+      };
+
+      const matchesSearch = activityLogsSearchQuery
+        ? ((log.staff_first_name || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
+           (log.staff_last_name || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
+           (log.action || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
+           (log.timestamp || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()))
+        : true;
+
+      return matchesFilter() && matchesSearch;
     });
   };
 
@@ -417,7 +440,7 @@ const AdminHomePage = () => {
   const fetchStats = async () => {
     try {
       setStatsLoading(true);
-      const response = await api.get("/api/stats/");  
+      const response = await api.get("/api/stats/");
       console.log("Stats API Response:", response.data);
       setStats(response.data);
     } catch (error) {
@@ -491,6 +514,17 @@ const AdminHomePage = () => {
     fetchActivityLogs(); // Fetch logs on mount
   }, [navigate]);
 
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === 'Escape' && showSuccessModal) {
+        setShowSuccessModal(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [showSuccessModal]);
+
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-screen">
@@ -551,7 +585,11 @@ const AdminHomePage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <StatCard
             title="Total User Account"
-            value={statsLoading ? "Loading..." : (stats.totalUsers || 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.totalUsers || 0).toLocaleString()
+            }
             icon={<FaUsers className="text-4xl sm:text-5xl" />}
             // change="8.5% Up from yesterday"
             color="bg-[#F5EFE7]"
@@ -559,7 +597,11 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Total Staff Account"
-            value={statsLoading ? "Loading..." : (stats.totalStaffs || 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.totalStaffs || 0).toLocaleString()
+            }
             icon={<FaBox className="text-4xl sm:text-5xl" />}
             // change="1.3% Up from past week"
             color="bg-[#F5EFE7]"
@@ -567,7 +609,11 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Pending Requests"
-            value={statsLoading ? "Loading..." : (stats.pendingCertificates || 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.pendingCertificates || 0).toLocaleString()
+            }
             icon={<FaClock className="text-4xl sm:text-5xl" />}
             // change="4.3% Down from yesterday"
             color="bg-[#F5EFE7]"
@@ -575,7 +621,11 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Completed Requests"
-            value={statsLoading ? "Loading..." : (stats.finishedCertificates || 0).toLocaleString()}
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.finishedCertificates || 0).toLocaleString()
+            }
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
             // change="1.8% Up from yesterday"
             color="bg-[#F5EFE7]"
@@ -702,7 +752,7 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        <div className="mt-12 mb-8">
+        <div className="mt-20 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
               <FaUsers className="text-2xl text-[#213555]" />
@@ -840,7 +890,7 @@ const AdminHomePage = () => {
 
         {/* Logs Section */}
         <div>
-          <div className="flex justify-between items-center mt-10 mb-4">
+          <div className="flex justify-between items-center mt-20 mb-4">
             <div className="flex items-center space-x-2">
               <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
               <h2 className="text-2xl font-bold text-[#213555]">
@@ -848,6 +898,16 @@ const AdminHomePage = () => {
               </h2>
             </div>
             <div className="flex items-center space-x-2">
+              <div className="relative transition-all duration-300">
+                <input
+                  type="text"
+                  value={activityLogsSearchQuery}
+                  onChange={(e) => setActivityLogsSearchQuery(e.target.value)}
+                  placeholder="Search by user or action"
+                  className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                />
+                <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+              </div>
               <button
                 onClick={() => setActiveFilter("Today")}
                 className={`px-4 py-2 rounded-lg transition-all duration-200 ${
@@ -893,23 +953,23 @@ const AdminHomePage = () => {
             <div className="overflow-x-auto">
               <div className="overflow-y-auto max-h-[330px]">
                 <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50 sticky top-0 z-10">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
                     <tr>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Account
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Date
                       </th>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Staff
-                      </th>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Action
                       </th>
-                      <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Details
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-white divide-y divide-gray-200">
                     {filterActivityLogs().length === 0 ? (
                       <tr>
                         <td
@@ -923,26 +983,31 @@ const AdminHomePage = () => {
                       filterActivityLogs().map((log) => (
                         <tr
                           key={log.id}
-                          className="hover:bg-gray-50 cursor-pointer"
+                          className="hover:bg-gray-50"
                           onClick={() => handleLogRowClick(log)}
                         >
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {new Date(log.timestamp).toLocaleString("en-US", {
-                              year: "numeric",
-                              month: "2-digit",
-                              day: "2-digit",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit",
-                            })}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             {log.staff_first_name} {log.staff_last_name}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(log.timestamp).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              timeZone: "Asia/Singapore"
+                            })}{' '}
+                            ||{' '}
+                            {new Date(log.timestamp).toLocaleTimeString("en-US", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                              timeZone: "Asia/Singapore"
+                            })}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             {log.action}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             {log.details}
                           </td>
                         </tr>
@@ -955,7 +1020,7 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        {/* Activity Log Modal */}
+        {/* Activity Log Modal
         {selectedLog && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
@@ -978,9 +1043,14 @@ const AdminHomePage = () => {
                       year: "numeric",
                       month: "long",
                       day: "numeric",
+                      timeZone: "Asia/Singapore"
+                    })}{' '}
+                    ||{' '}
+                    {new Date(selectedLog.timestamp).toLocaleTimeString("en-US", {
                       hour: "2-digit",
                       minute: "2-digit",
                       hour12: true,
+                      timeZone: "Asia/Singapore"
                     })}
                   </p>
                   <p>
@@ -993,7 +1063,7 @@ const AdminHomePage = () => {
               </div>
             </div>
           </div>
-        )}
+        )} */}
       </div>
 
       <AdminDetailsModal
