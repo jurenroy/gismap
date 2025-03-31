@@ -20,12 +20,14 @@ import {
   FaCalendarDay,
   FaChartBar,
   FaSearch,
+  FaUserCircle,
+  FaQuestionCircle,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import Switch from "react-switch";
 
-// Navigation Bar Component (unchanged)
+// Navigation Bar Component
 const NavBar = () => {
   const navigate = useNavigate();
   const [adminName, setAdminName] = useState("");
@@ -37,23 +39,74 @@ const NavBar = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-
-  useEffect(() => {
-    const name = localStorage.getItem("admin_name") || "Admin";
-    setAdminName(name);
-  }, []);
-
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const profileRef = React.createRef(null);
 
   const handleLogout = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
     localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminAuthData");
     navigate("/");
   };
 
+  const cancelLogout = () => {
+    setShowLogoutConfirm(false);
+  };
+
+  const handleProfileClick = (e) => {
+    e.stopPropagation();
+    setShowProfile(!showProfile);
+  };
+
+  const closeProfile = () => {
+    setShowProfile(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        closeProfile();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem(ACCESS_TOKEN);
+    if (token) {
+      try {
+        // Extract the user_id from the JWT token
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(window.atob(base64));
+        const userId = payload.user_id;
+
+        // Fetch user details from the API
+        api.get(`/auth/users/${userId}/`).then(response => {
+          setAdminName(response.data.username || "Admin");
+        }).catch(error => {
+          console.error("Error fetching admin details:", error);
+          setAdminName("Admin");
+        });
+      } catch (error) {
+        console.error("Error parsing JWT token:", error);
+        setAdminName("Admin");
+      }
+    }
+  }, []);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
   return (
-    <nav className="bg-[#D8C4B6] shadow-md px-2 sm:px-4 py-1">
+    <nav className="bg-[#D8C4B6] shadow-md px-2 sm:px-4 py-1 sticky top-0 z-50">
       <div className="flex justify-between items-center">
         <div className="flex items-center">
           <img
@@ -109,9 +162,9 @@ const NavBar = () => {
             )}
           </div>
           <div className="relative p-2 md:p-0">
-            <button
-              onClick={() => setShowProfile(!showProfile)}
-              className="flex items-center space-x-3 p-2 hover:bg-gray-100 rounded-lg w-full"
+            <div
+              onClick={handleProfileClick}
+              className="flex items-center space-x-3 p-2 hover:bg-gray-100 rounded-lg w-full cursor-pointer"
             >
               <img
                 src="../src/assets/pedro-racoon.gif"
@@ -119,32 +172,101 @@ const NavBar = () => {
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
               />
               <div className="text-left">
-                <p className="text-sm font-bold text-[#213555]">{adminName}</p>
+                <p className="text-sm font-bold text-[#213555] truncate">{adminName}</p>
                 <p className="text-xs text-[#213555]">Administrator</p>
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
-            </button>
+            </div>
             {showProfile && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50">
-                <button className="w-full px-4 py-2 text-left text-[#213555] hover:bg-gray-50">
-                  Profile
-                </button>
-                <button className="w-full px-4 py-2 text-left text-[#213555] hover:bg-gray-50">
-                  Settings
-                </button>
-                <hr className="my-2" />
-                <button
-                  onClick={handleLogout}
-                  className="w-full px-4 py-2 text-left text-red-500 hover:bg-gray-50 flex items-center space-x-2"
-                >
-                  <FaSignOutAlt />
-                  <span>Logout</span>
-                </button>
+              <div 
+                className="absolute right-0 mt-2 w-[240px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
+                ref={profileRef}
+              >
+                <div className="p-4 border-b">
+                  <div className="flex items-center space-x-3">
+                    <img
+                      src="../src/assets/pedro-racoon.gif"
+                      alt="Admin"
+                      className="w-12 h-12 rounded-full"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-[#213555]">{adminName}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="px-4 py-2 space-y-1">
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaUserCircle className="text-gray-500" />
+                    <span>Profile</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaCog className="text-gray-500" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaQuestionCircle className="text-gray-500" />
+                    <span>Help Center</span>
+                  </button>
+                </div>
+
+                <hr className="my-2 border-t border-gray-100" />
+
+                <div className="px-4 py-2">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full px-3 py-2.5 text-left text-red-500 hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaSignOutAlt className="text-red-500" />
+                    <span>Logout</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-[#213555]">Confirm Logout</h3>
+              <button
+                onClick={cancelLogout}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <FaTimes className="text-lg" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <p className="text-gray-600 text-center">
+                Are you sure you want to logout? You'll be redirected to the login page.
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={cancelLogout}
+                  className="px-4 py-2 text-gray-600 hover:text-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmLogout}
+                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 };
