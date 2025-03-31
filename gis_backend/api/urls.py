@@ -23,7 +23,13 @@ from .views import (
     RequestFileDownloadView,
     UserPermissionsView,
     CustomActivationView,
-    RequestFormView
+    RequestFormView,
+    get_user_by_request_form,
+    AdminStatsView,
+    ActivityLogListView,
+    reject_request,
+    approve_request,
+    review_request,
 )
 
 router = DefaultRouter()
@@ -48,6 +54,7 @@ urlpatterns = [
     
     # GIS endpoints
     path('export-polygons/<int:request_form_id>/<str:export_format>/', ExportPolygonView.as_view(), name='export_polygons'),
+    path('stats/', AdminStatsView.as_view(), name='admin-stats'),
     path('polygon-submissions/', PolygonSubmissionsView.as_view(), name='polygon-submissions'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),
@@ -84,4 +91,13 @@ urlpatterns = [
     path('request-forms/polygons/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon-no-id'),
     # Direct endpoint for polygon creation (request_form_id in request body)
     path('polygons/create/', CreatePolygonView.as_view(), {'request_form_id': None}, name='create-polygon'),
+    
+    # Get user by request form
+    path('request-forms/<int:request_form_id>/user/', get_user_by_request_form, name='get-user-by-request-form'),
+    
+    # Activity log, Request form actions
+    path('activity-logs/', ActivityLogListView.as_view(), name='activity-log'),
+    path('admin/request-forms/<int:request_id>/review/', review_request, name='review-request'),
+    path('admin/request-forms/<int:request_id>/approve/', approve_request, name='approve-request'),
+    path('admin/request-forms/<int:request_id>/reject/', reject_request, name='reject-request'),
 ]

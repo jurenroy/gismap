@@ -58,6 +58,7 @@ export default function UserRegistrationPage() {
     email: false,
     password: false,
     confirmPassword: false,
+    phone_number: false,
   });
   // Hook for navigation
   const navigate = useNavigate();
@@ -98,6 +99,17 @@ export default function UserRegistrationPage() {
     );
   };
 
+  // Add phone number validation
+  const validatePhoneNumber = (phone) => {
+    // Remove all non-digit characters
+    const cleaned = ("" + phone).replace(/\D/g, '');
+    // Check if it's a valid Philippine mobile number
+    const isValid = cleaned.length === 11 && cleaned.startsWith('09');
+    return isValid;
+  };
+
+  const [phoneError, setPhoneError] = useState('');
+
   // Validate the registration form
   const validateForm = () => {
     if (password !== confirmPassword) {
@@ -119,6 +131,7 @@ export default function UserRegistrationPage() {
       email: true,
       password: true,
       confirmPassword: true,
+      phone_number: true,
     });
 
     // Check for required fields
@@ -131,6 +144,11 @@ export default function UserRegistrationPage() {
       !password ||
       !confirmPassword
     ) {
+      return;
+    }
+
+    if (!validatePhoneNumber(phone_number)) {
+      setPhoneError('Please enter a valid Philippine mobile number (e.g., 09XXXXXXXXX)');
       return;
     }
 
@@ -276,7 +294,7 @@ export default function UserRegistrationPage() {
             <div>
               <div
                 className={`flex items-center w-full border ${
-                  touched.phone_number && !phone_number
+                  touched.phone_number && (!phone_number || !validatePhoneNumber(phone_number))
                     ? "border-red-500"
                     : "border-gray-300"
                 } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
@@ -284,21 +302,28 @@ export default function UserRegistrationPage() {
                 <input
                   type="text"
                   className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                    touched.phone_number && !phone_number
+                    touched.phone_number && (!phone_number || !validatePhoneNumber(phone_number))
                       ? "placeholder-red-400"
                       : "placeholder-gray-400"
                   }`}
                   value={phone_number}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, phone_number: true }))
-                  }
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setPhoneNumber(value);
+                    setPhoneError('');
+                  }}
+                  onBlur={() => {
+                    setTouched((prev) => ({ ...prev, phone_number: true }));
+                    if (!phone_number || !validatePhoneNumber(phone_number)) {
+                      setPhoneError('Please enter a valid Philippine mobile number (e.g., 09XXXXXXXXX)');
+                    }
+                  }}
                   placeholder="Phone Number"
                 />
               </div>
-              {touched.phone_number && !phone_number && (
+              {touched.phone_number && (!phone_number || !validatePhoneNumber(phone_number)) && (
                 <p className="text-red-500 text-sm mt-1">
-                  Please enter your phone number
+                  {phoneError || 'Please enter your phone number'}
                 </p>
               )}
             </div>

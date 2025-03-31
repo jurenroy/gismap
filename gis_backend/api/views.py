@@ -1,6 +1,6 @@
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.contrib.auth import get_user_model
-from rest_framework import renderers, generics
+from rest_framework import renderers, generics, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -24,9 +24,10 @@ from .serializers import (
     StaffLoginSerializer,
     CustomTokenObtainPairSerializer,
     PolygonsSerializer,
-    StaffUserCreateSerializer
+    StaffUserCreateSerializer,
+    ActivityLogSerializer
 )
-from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code
+from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog
 import datetime
 import uuid
 import tempfile
@@ -2072,7 +2073,7 @@ class RequestFormView(APIView):
                 form_data.append(data)
 
             return Response({'request_forms': form_data})
-
+            
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
@@ -2123,3 +2124,147 @@ class RequestFormView(APIView):
             return Response({"error": "Form not found"}, status=404)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+        
+        
+@api_view(['GET'])
+def get_user_by_request_form(request, request_form_id):
+    try:
+        request_form = RequestForm.objects.get(id=request_form_id)
+        user = request_form.user  # Adjust this based on your relationship
+        print("Retrieved user:", user)  # Debugging line
+        user_name = f"{user.first_name} {user.last_name}"  # Concatenate first and last name
+        serializer = UserSerializer(user)  # Use a serializer to format the response
+        return Response({**serializer.data, 'user_name': user_name})  # Include the full name
+    except RequestForm.DoesNotExist:
+        return Response({'error': 'Request form not found'}, status=404)
+
+
+# Admin Stats View
+class AdminStatsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        try:
+            # Get total users with role_id=3 (User role)
+            user_role = Role.objects.get(name=Role.USER)
+            total_users = User.objects.filter(
+                role=user_role,
+                is_active=True
+            ).count()
+            
+            # Get total staff with role_id=2 (Staff role)
+            staff_role = Role.objects.get(name=Role.STAFF)
+            total_staff = User.objects.filter(
+                role=staff_role,
+                is_active=True
+            ).count()
+            
+            # Get pending certificates (assuming this is related to RequestForm)
+            pending_certificates = RequestForm.objects.filter(
+                status='pending'
+            ).count()
+            
+            # Get finished certificates (assuming this is related to RequestForm)
+            finished_orders = RequestForm.objects.filter(
+                status__in=['approved', 'rejected']  # Changed from ['completed', 'finished'] to match STATUS_CHOICES
+            ).count()
+            
+            return Response({
+                'totalUsers': total_users,
+                'totalStaffs': total_staff,
+                'pendingCertificates': pending_certificates,
+                'finishedCertificates': finished_orders
+            })
+        except Role.DoesNotExist as e:
+            logger.error(f"Role not found: {str(e)}")
+            return Response({
+                'error': 'Role configuration not found',
+                'detail': str(e)
+            }, status=500)
+        except Exception as e:
+            logger.error(f"Error fetching admin stats: {str(e)}")
+            return Response({
+                'error': 'Failed to fetch statistics',
+                'detail': str(e)
+            }, status=500)
+
+
+
+# Only the superadmin can see this section on there own homepage
+class ActivityLogListView(generics.ListAPIView):
+    queryset = ActivityLog.objects.all().order_by('-timestamp')
+    serializer_class = ActivityLogSerializer
+    def get(self, request, *args, **kwargs):
+        if request.user.role_id != 1:
+            return Response({"error": "Permission denied"}, status=403)
+        return super().get(request, *args, **kwargs)
+
+
+
+class RequestFormActionView(APIView):
+    def check_staff_permission(self, request):
+        if not request.user.is_authenticated or request.user.role_id != 2:
+            logger.warning(f"Unauthorized access by {request.user.username}")
+            return False
+        return True
+
+    def get_request_form(self, request_id):
+        try:
+            return RequestForm.objects.get(id=request_id)
+        except RequestForm.DoesNotExist:
+            logger.error(f"Request {request_id} not found")
+            return None
+
+    def post(self, request, request_id, action):
+        logger.info(f"Starting {action} action for request {request_id} - signal v2")  # Updated marker
+        if not self.check_staff_permission(request):
+            return Response({"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
+
+        request_form = self.get_request_form(request_id)
+        if not request_form:
+            return Response({"error": "Request not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        actions = {
+            "review": {"valid_status": "pending", "new_status": "on_review", "staff_field": "reviewing_staff", "response_key": "reviewer", "error_message": "Request is not pending"},
+            "approve": {"valid_status": "on_review", "new_status": "approved", "staff_field": "approved_by", "response_key": "approver", "error_message": "Request is not under review"},
+            "reject": {"valid_status": "on_review", "new_status": "rejected", "staff_field": "rejected_by", "response_key": "rejecter", "error_message": "Request is not under review"}
+        }
+
+        if action not in actions:
+            return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+
+        action_data = actions[action]
+        full_name = request.user.get_full_name() or request.user.username
+
+        if request_form.status != action_data["valid_status"]:
+            logger.warning(f"Request {request_id} not {action_data['valid_status']}, status: {request_form.status}")
+            return Response({"error": action_data["error_message"]}, status=status.HTTP_400_BAD_REQUEST)
+
+        logger.info(f"Form {request_id} {action}ed by {full_name}")
+        request_form.status = action_data["new_status"]
+        setattr(request_form, action_data["staff_field"], request.user)
+        request_form.save()
+        logger.info(f"Verified {action}er saved: {full_name}")
+
+        response_data = {
+            "message": f"Request {action}ed",
+            action_data["response_key"]: {
+                "staff_id": request.user.id,
+                "staff_name": full_name,
+                "staff_username": request.user.username
+            }
+        }
+        logger.info(f"Returning response for request {request_id}")
+        return Response(response_data, status=status.HTTP_200_OK)
+
+def review_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="review")
+
+def approve_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="approve")
+
+def reject_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="reject")
+
+    
+    
