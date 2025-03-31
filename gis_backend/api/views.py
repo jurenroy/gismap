@@ -2136,3 +2136,53 @@ def get_user_by_request_form(request, request_form_id):
         return Response({**serializer.data, 'user_name': user_name})  # Include the full name
     except RequestForm.DoesNotExist:
         return Response({'error': 'Request form not found'}, status=404)
+
+
+# Admin Stats View
+class AdminStatsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        try:
+            # Get total users with role_id=3 (User role)
+            user_role = Role.objects.get(name=Role.USER)
+            total_users = User.objects.filter(
+                role=user_role,
+                is_active=True
+            ).count()
+            
+            # Get total staff with role_id=2 (Staff role)
+            staff_role = Role.objects.get(name=Role.STAFF)
+            total_staff = User.objects.filter(
+                role=staff_role,
+                is_active=True
+            ).count()
+            
+            # Get pending certificates (assuming this is related to RequestForm)
+            pending_certificates = RequestForm.objects.filter(
+                status='pending'
+            ).count()
+            
+            # Get finished certificates (assuming this is related to RequestForm)
+            finished_orders = RequestForm.objects.filter(
+                status__in=['completed', 'finished']
+            ).count()
+            
+            return Response({
+                'totalUsers': total_users,
+                'totalCertificates': total_staff,
+                'pendingCertificates': pending_certificates,
+                'finishedOrders': finished_orders
+            })
+        except Role.DoesNotExist as e:
+            logger.error(f"Role not found: {str(e)}")
+            return Response({
+                'error': 'Role configuration not found',
+                'detail': str(e)
+            }, status=500)
+        except Exception as e:
+            logger.error(f"Error fetching admin stats: {str(e)}")
+            return Response({
+                'error': 'Failed to fetch statistics',
+                'detail': str(e)
+            }, status=500)

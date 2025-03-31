@@ -24,7 +24,8 @@ from .views import (
     UserPermissionsView,
     CustomActivationView,
     RequestFormView,
-    get_user_by_request_form
+    get_user_by_request_form,
+    AdminStatsView
 )
 
 router = DefaultRouter()
@@ -49,6 +50,7 @@ urlpatterns = [
     
     # GIS endpoints
     path('export-polygons/<int:request_form_id>/<str:export_format>/', ExportPolygonView.as_view(), name='export_polygons'),
+    path('stats/', AdminStatsView.as_view(), name='admin-stats'),
     path('polygon-submissions/', PolygonSubmissionsView.as_view(), name='polygon-submissions'),
     path('geoserver-wfs/', GeoServerWFSView.as_view(), name='geoserver-wfs'),
     path('upload-geo/', GeoUploadView.as_view(), name='upload-geo'),

@@ -364,11 +364,12 @@ const AdminHomePage = () => {
   const [pendingStaff, setPendingStaff] = useState([]);
   const [approvedStaff, setApprovedStaff] = useState([]);
   const [stats, setStats] = useState({
-    totalUsers: 40689,
-    totalCertificates: 10293,
-    pendingCertificates: 9000,
-    finishedOrders: 2040,
+    totalUsers: 0,
+    totalCertificates: 0,
+    pendingCertificates: 0,
+    finishedOrders: 0,
   });
+  const [statsLoading, setStatsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
@@ -394,6 +395,30 @@ const AdminHomePage = () => {
       setApprovedStaff(response.data);
     } catch (error) {
       console.error("Error fetching approved staff:", error);
+    }
+  };
+
+  // Fetch system statistics
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const response = await api.get("/api/stats/");  
+      console.log("Stats API Response:", response.data);
+      setStats(response.data);
+    } catch (error) {
+      console.error("Error fetching statistics:", error);
+      if (error.response) {
+        console.error("API Error Response:", error.response.data);
+      }
+      // Set default values if fetch fails
+      setStats({
+        totalUsers: 0,
+        totalCertificates: 0,
+        pendingCertificates: 0,
+        finishedOrders: 0,
+      });
+    } finally {
+      setStatsLoading(false);
     }
   };
 
@@ -444,9 +469,10 @@ const AdminHomePage = () => {
 
     setIsAuthorized(true);
     setIsLoading(false);
-    // Fetch both pending and approved staff
+    // Fetch both pending and approved staff, and system stats
     fetchPendingStaff();
     fetchApprovedStaff();
+    fetchStats();
   }, [navigate]);
 
   if (isLoading) {
@@ -618,16 +644,16 @@ const AdminHomePage = () => {
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <StatCard
-            title="Total User"
-            value={stats.totalUsers.toLocaleString()}
+            title="Total User Account"
+            value={statsLoading ? "Loading..." : (stats.totalUsers || 0).toLocaleString()}
             icon={<FaUsers className="text-4xl sm:text-5xl" />}
             change="8.5% Up from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Total Certificate Order"
-            value={stats.totalCertificates.toLocaleString()}
+            title="Total Staff Account"
+            value={statsLoading ? "Loading..." : (stats.totalCertificates || 0).toLocaleString()}
             icon={<FaBox className="text-4xl sm:text-5xl" />}
             change="1.3% Up from past week"
             color="bg-[#F5EFE7]"
@@ -635,15 +661,15 @@ const AdminHomePage = () => {
           />
           <StatCard
             title="Pending Certificates"
-            value={stats.pendingCertificates.toLocaleString()}
+            value={statsLoading ? "Loading..." : (stats.pendingCertificates || 0).toLocaleString()}
             icon={<FaClock className="text-4xl sm:text-5xl" />}
             change="4.3% Down from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Finished Order"
-            value={stats.finishedOrders.toLocaleString()}
+            title="Finished Certificates"
+            value={statsLoading ? "Loading..." : (stats.finishedOrders || 0).toLocaleString()}
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
             change="1.8% Up from yesterday"
             color="bg-[#F5EFE7]"
