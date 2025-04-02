@@ -669,6 +669,14 @@ const ShapefileDetailPopup = ({
                     </span>
                   </div>
                   <div className="flex items-center">
+                    <span className="font-medium w-[180px]">Proponent:</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.proponent
+                        : "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex items-center">
                     <span className="font-medium min-w-[180px]">Status:</span>
                     <span>
                       {polygonData?.features && polygonData.features.length > 0

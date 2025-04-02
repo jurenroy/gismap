@@ -339,7 +339,7 @@ const RequestFormsList = ({
     setSearchQuery(e.target.value);
   };
 
-  const handlePdfUpload = async (formId, documentType, event) => {
+  const handlePdfUpload = async (event, formId) => {
     event.stopPropagation();
     const file = event.target.files[0];
     
@@ -356,7 +356,7 @@ const RequestFormsList = ({
     setUploadingPdf(formId);
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("document_type", documentType === 'review' ? 'geohazard_certificate' : 'reject');
+    formData.append("document_type", 'geohazard_certificate');
 
     try {
       const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
@@ -372,7 +372,7 @@ const RequestFormsList = ({
       );
 
       if (response.status === 201) {
-        toast.success(`${documentType === 'review' ? 'Geohazard Certificate' : 'Rejection'} PDF uploaded successfully`);
+        toast.success(`Geohazard Certificate PDF uploaded successfully`);
         // Refresh the request forms to show the new PDF
         fetchRequestForms();
       }
@@ -667,10 +667,7 @@ const RequestFormsList = ({
                               type="file"
                               accept=".pdf"
                               className="hidden"
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                handlePdfUpload(form.id, 'review', e);
-                              }}
+                              onChange={(e) => handlePdfUpload(e, form.id)}
                             />
                             {uploadingPdf === form.id ? (
                               <FaSpinner className="animate-spin text-blue-500" />
@@ -679,30 +676,6 @@ const RequestFormsList = ({
                             )}
                           </label>
                         )}
-
-                        {form.status === 'rejected' && (
-                          <label 
-                            className="cursor-pointer mx-1" 
-                            title="Upload Rejection PDF"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="file"
-                              accept=".pdf"
-                              className="hidden"
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                handlePdfUpload(form.id, 'reject', e);
-                              }}
-                            />
-                            {uploadingPdf === form.id ? (
-                              <FaSpinner className="animate-spin text-red-500" />
-                            ) : (
-                              <p className="text-red-500 hover:text-red-700">Upload PDF</p>
-                            )}
-                          </label>
-                        )}
-
                         {form.review_documents?.map((doc) => (
                           <button
                             key={doc.id}

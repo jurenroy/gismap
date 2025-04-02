@@ -402,6 +402,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                   <FaFileDownload className="mr-2" />
                   User Information
                 </h3>
+
                 <div className="grid grid-cols-1 gap-1">
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Name:</span>
@@ -411,6 +412,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Email:</span>
                     <span>
@@ -419,6 +421,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Phone Number:</span>
                     <span>
@@ -427,6 +430,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Index Code:</span>
                     <span>
@@ -435,6 +439,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Type:</span>
                     <span>
@@ -443,6 +448,16 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
+                  <div className="flex items-center">
+                    <span className="font-medium w-[180px]">Proponent:</span>
+                    <span>
+                      {polygonData?.features && polygonData.features.length > 0
+                        ? polygonData.features[0].properties.proponent
+                        : "N/A"}
+                    </span>
+                  </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">Status:</span>
                     <span>
@@ -451,6 +466,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
                   <div className="flex items-center">
                     <span className="font-medium w-[180px]">
                       Date Submitted:
