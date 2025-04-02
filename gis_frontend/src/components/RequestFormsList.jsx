@@ -11,9 +11,11 @@ import {
   FaSearchPlus,
   FaCheckCircle,
   FaSearch,
+  FaFilePdf,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import ConfirmationModal from "./ConfirmationModal";
+import { toast, Toaster } from "react-hot-toast";
 
 const RequestFormsList = ({
   filter = "Pending",
@@ -39,6 +41,13 @@ const RequestFormsList = ({
     action: null,
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [uploadingPdf, setUploadingPdf] = useState(null);
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [pdfModalConfig, setPdfModalConfig] = useState({
+    title: "",
+    message: "",
+    type: "success"
+  });
 
   useEffect(() => {
     const token =
@@ -330,8 +339,114 @@ const RequestFormsList = ({
     setSearchQuery(e.target.value);
   };
 
+  const handlePdfUpload = async (formId, documentType, event) => {
+    event.stopPropagation();
+    const file = event.target.files[0];
+    
+    if (!file) {
+      toast.error("Please select a PDF file to upload");
+      return;
+    }
+
+    if (file.type !== "application/pdf") {
+      toast.error("Only PDF files are allowed");
+      return;
+    }
+
+    setUploadingPdf(formId);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("document_type", documentType === 'review' ? 'geohazard_certificate' : 'reject');
+
+    try {
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const response = await axios.post(
+        `${API_URL}/request-forms/${formId}/review-document/`,
+        formData,
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (response.status === 201) {
+        toast.success(`${documentType === 'review' ? 'Geohazard Certificate' : 'Rejection'} PDF uploaded successfully`);
+        // Refresh the request forms to show the new PDF
+        fetchRequestForms();
+      }
+    } catch (error) {
+      console.error("Error uploading PDF:", error);
+      let errorMessage = "Failed to upload PDF";
+      
+      if (error.response) {
+        // Server responded with an error
+        if (error.response.data && error.response.data.error) {
+          errorMessage = error.response.data.error;
+        } else if (error.response.status === 404) {
+          errorMessage = "Request form not found";
+        } else if (error.response.status === 403) {
+          errorMessage = "You don't have permission to upload PDFs";
+        }
+      } else if (error.request) {
+        // Request was made but no response received
+        errorMessage = "Server is not responding. Please try again later";
+      }
+      
+      toast.error(errorMessage);
+    } finally {
+      setUploadingPdf(null);
+      // Clear the file input
+      event.target.value = '';
+    }
+  };
+
+  const handlePdfDownload = async (documentId) => {
+    try {
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const response = await axios.get(
+        `${API_URL}/review-documents/${documentId}/download/`,
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+          responseType: 'blob',
+        }
+      );
+
+      // Create blob link to download
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `document-${documentId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      
+      toast.success('PDF downloaded successfully');
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      let errorMessage = "Failed to download PDF";
+      
+      if (error.response) {
+        if (error.response.status === 404) {
+          errorMessage = "PDF file not found";
+        } else if (error.response.status === 403) {
+          errorMessage = "You don't have permission to download this PDF";
+        }
+      } else if (error.request) {
+        errorMessage = "Server is not responding. Please try again later";
+      }
+      
+      toast.error(errorMessage);
+    }
+  };
+
   return (
     <div className="relative">
+      <Toaster position="top-right" />
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center space-x-2">
           <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
@@ -373,6 +488,17 @@ const RequestFormsList = ({
         message={modalConfig.message}
       />
 
+      <ConfirmationModal
+        show={showPdfModal}
+        onClose={() => setShowPdfModal(false)}
+        title={pdfModalConfig.title}
+        message={pdfModalConfig.message}
+        confirmText="OK"
+        onConfirm={() => setShowPdfModal(false)}
+        showCancelButton={false}
+        type={pdfModalConfig.type}
+      />
+
       {loading ? (
         <div className="flex justify-center items-center h-64">
           <FaSpinner className="animate-spin text-4xl text-[#213555]" />
@@ -411,6 +537,9 @@ const RequestFormsList = ({
                   </th>
                   <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                     Actions
+                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    PDF Actions
                   </th>
                 </tr>
               </thead>
@@ -477,39 +606,38 @@ const RequestFormsList = ({
                         )}
 
                         {form.status === "on_review" && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation(); // Prevent row click event
-                              handleActionClick("approve", form.id);
-                            }}
-                            disabled={processingId === form.id}
-                            className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                            title="Approve"
-                          >
-                            {processingId === form.id ? (
-                              <FaSpinner className="animate-spin" />
-                            ) : (
-                              <FaCheck />
-                            )}
-                          </button>
-                        )}
-
-                        {form.status === "on_review" && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation(); // Prevent row click event
-                              handleActionClick("reject", form.id);
-                            }}
-                            disabled={processingId === form.id}
-                            className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                            title="Reject"
-                          >
-                            {processingId === form.id ? (
-                              <FaSpinner className="animate-spin" />
-                            ) : (
-                              <FaTimes />
-                            )}
-                          </button>
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation(); // Prevent row click event
+                                handleActionClick("approve", form.id);
+                              }}
+                              disabled={processingId === form.id}
+                              className="text-green-600 hover:text-green-900 disabled:opacity-50"
+                              title="Approve"
+                            >
+                              {processingId === form.id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaCheck />
+                              )}
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation(); // Prevent row click event
+                                handleActionClick("reject", form.id);
+                              }}
+                              disabled={processingId === form.id}
+                              className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                              title="Reject"
+                            >
+                              {processingId === form.id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaTimes />
+                              )}
+                            </button>
+                          </>
                         )}
 
                         {form.status === "approved" && (
@@ -519,6 +647,69 @@ const RequestFormsList = ({
                         {form.status === "rejected" && (
                           <span className="text-gray-400">Rejected</span>
                         )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <div className="flex justify-center space-x-2">
+                        {form.status === 'on_review' && (
+                          <label 
+                            className="cursor-pointer mx-1" 
+                            title="Upload Review PDF"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="file"
+                              accept=".pdf"
+                              className="hidden"
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                handlePdfUpload(form.id, 'review', e);
+                              }}
+                            />
+                            {uploadingPdf === form.id ? (
+                              <FaSpinner className="animate-spin text-blue-500" />
+                            ) : (
+                              <p className="text-blue-500 hover:text-blue-700">Upload PDF</p>
+                            )}
+                          </label>
+                        )}
+
+                        {form.status === 'rejected' && (
+                          <label 
+                            className="cursor-pointer mx-1" 
+                            title="Upload Rejection PDF"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="file"
+                              accept=".pdf"
+                              className="hidden"
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                handlePdfUpload(form.id, 'reject', e);
+                              }}
+                            />
+                            {uploadingPdf === form.id ? (
+                              <FaSpinner className="animate-spin text-red-500" />
+                            ) : (
+                              <p className="text-red-500 hover:text-red-700">Upload PDF</p>
+                            )}
+                          </label>
+                        )}
+
+                        {form.review_documents?.map((doc) => (
+                          <button
+                            key={doc.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePdfDownload(doc.id);
+                            }}
+                            className="mx-1"
+                            title={`Download ${doc.document_type === 'geohazard_certificate' ? 'Geohazard Certificate' : 'Rejection'} PDF`}
+                          >
+                            <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} />
+                          </button>
+                        ))}
                       </div>
                     </td>
                   </tr>

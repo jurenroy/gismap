@@ -1084,7 +1084,7 @@ const AdminHomePage = () => {
                   <thead className="bg-[#213555] sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                        Account
+                        Staff
                       </th>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Date

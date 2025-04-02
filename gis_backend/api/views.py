@@ -25,9 +25,10 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     PolygonsSerializer,
     StaffUserCreateSerializer,
-    ActivityLogSerializer
+    ActivityLogSerializer,
+    RequestFormSerializer  # Add this line
 )
-from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog
+from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog, GeoHazardCertificates
 import datetime
 import uuid
 import tempfile
@@ -1384,6 +1385,17 @@ class UserFormsByUserIdView(APIView):
                 if request_files.exists():
                     pdf_file = request.build_absolute_uri(request_files.first().file.url)
                 
+                # Get geohazard documents if available
+                geohazard_docs = []
+                for doc in form.geo_hazard_certificates.all():
+                    geohazard_docs.append({
+                        'id': doc.id,
+                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
+                        'document_type': doc.document_type,
+                        'uploaded_at': doc.uploaded_at,
+                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
+                    })
+                
                 # Format the created_at date and time
                 date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
                 
@@ -1401,7 +1413,7 @@ class UserFormsByUserIdView(APIView):
                     "approved_by": assessor_name,
                     "approved_by_id": form.approved_by.id if form.approved_by else None,
                     "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,  # Add this line
+                    "approved_by_name": assessor_name,
                     "reviewed_by": reviewer_name,
                     "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
                     "reviewing_staff_name": reviewer_name,
@@ -1411,7 +1423,8 @@ class UserFormsByUserIdView(APIView):
                     "municipal": form.municipal,
                     "province": form.province,
                     "sitio": form.sitio,
-                    "proponent": form.proponent
+                    "proponent": form.proponent,
+                    "geohazard_documents": geohazard_docs
                 })
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
@@ -1422,7 +1435,7 @@ class UserFormsByUserIdView(APIView):
                 'error': f'User with ID {user_id} not found'
             }, status=404)
         except Exception as e:
-            logger.info(f"Error fetching request forms: {str(e)}")
+            logger.error(f"Error fetching request forms: {str(e)}")
             return Response({
                 'error': f'Failed to fetch request forms: {str(e)}'
             }, status=400)
@@ -1706,7 +1719,9 @@ class RequestFormFilesView(APIView):
                     'id': file.id,
                     'file_name': file.file_name or os.path.basename(file.file.name),
                     'file_type': file.file_type,
-                    'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None
+                    'file_size': file.file.size if file.file else 0,
+                    'download_url': f"/api/request-forms/files/{file.id}/download/",
+                    'uploaded_at': file.uploaded_at.isoformat() if file.uploaded_at else None,
                 })
             
             return Response(files_data, status=200)
@@ -2053,25 +2068,63 @@ class RequestFormView(APIView):
 
             form_data = []
             for form in forms:
-                data = {
-                    'id': form.id,
-                    'user_name': f"{form.user.first_name} {form.user.last_name}",
-                    'date_submitted': form.created_at,
-                    'status': form.status,
-                    'index_code': form.index_code,
-                    'user_email': form.user.email,
-                    'transaction_type': form.transaction_type,
-                    'created_at': form.created_at
-                }
+                # Get the user's name
+                user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
                 
-                # Add reviewer info if the form is being reviewed
-                if form.reviewing_staff and form.status == 'on_review':
-                    data['reviewing_staff_id'] = form.reviewing_staff.id
-                    data['reviewing_staff_name'] = f"{form.reviewing_staff.first_name} {form.reviewing_staff.last_name}"
-                    data['reviewing_staff_username'] = form.reviewing_staff.username
-
-                form_data.append(data)
-
+                # Get the assessor's name if available
+                assessor_name = None
+                if form.approved_by:
+                    if form.approved_by.first_name and form.approved_by.last_name:
+                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
+                    else:
+                        assessor_name = form.approved_by.username
+                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
+                
+                # Get the reviewer's name if available
+                reviewer_name = None
+                if form.reviewed_by:
+                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
+                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
+                    else:
+                        reviewer_name = form.reviewed_by.username
+                
+                # Get the PDF file if available
+                pdf_file = None
+                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
+                if request_files.exists():
+                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
+                
+                # Format the created_at date and time
+                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                
+                # Add the form data to the response
+                form_data.append({
+                    "id": form.id,
+                    "index_code": form.index_code,
+                    "transaction_type": form.transaction_type,
+                    "status": form.status,
+                    "created_at": form.created_at,
+                    "date_submitted": date_submitted,
+                    "user_name": user_name,
+                    "user_email": form.user.email if form.user else "",
+                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
+                    "approved_by": assessor_name,
+                    "approved_by_id": form.approved_by.id if form.approved_by else None,
+                    "approved_by_username": form.approved_by.username if form.approved_by else None,
+                    "approved_by_name": assessor_name,
+                    "reviewed_by": reviewer_name,
+                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
+                    "reviewing_staff_name": reviewer_name,
+                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
+                    "pdf_file": pdf_file,
+                    "barangay": form.barangay,
+                    "municipal": form.municipal,
+                    "province": form.province,
+                    "sitio": form.sitio,
+                    "proponent": form.proponent
+                })
+            
+            logger.info(f"Returning {len(form_data)} request forms")
             return Response({'request_forms': form_data})
             
         except Exception as e:
@@ -2257,5 +2310,61 @@ def approve_request(request, request_id):
 def reject_request(request, request_id):
     return RequestFormActionView.as_view()(request, request_id=request_id, action="reject")
 
-    
-    
+class GeoHazardDocumentUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = (MultiPartParser, FormParser)
+
+    def post(self, request, request_form_id):
+        try:
+            request_form = RequestForm.objects.get(id=request_form_id)
+            file = request.FILES.get('file')
+            document_type = request.data.get('document_type')
+
+            if not file:
+                return Response({'error': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+            if not document_type:
+                return Response({'error': 'No document type provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+            if document_type not in ['geohazard_certificate', 'reject']:
+                return Response({'error': 'Invalid document type'}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Create the GeoHazardCertificates instance
+            document = GeoHazardCertificates.objects.create(
+                request_form=request_form,
+                file=file,
+                document_type=document_type,
+                uploaded_by=request.user
+            )
+
+            return Response({'message': 'Document uploaded successfully'}, status=status.HTTP_201_CREATED)
+
+        except RequestForm.DoesNotExist:
+            return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class GeoHazardDocumentDownloadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, document_id):
+        try:
+            document = GeoHazardCertificates.objects.get(id=document_id)
+            
+            if not document.file:
+                return Response({'error': 'No file found'}, status=404)
+
+            file_path = document.file.path
+            if not os.path.exists(file_path):
+                return Response({'error': 'File not found on disk'}, status=404)
+
+            content_type = 'application/pdf'
+            response = FileResponse(open(file_path, 'rb'), content_type=content_type)
+            response["Content-Disposition"] = f'attachment; filename="{os.path.basename(file_path)}"'
+            return response
+
+        except GeoHazardCertificates.DoesNotExist:
+            return Response({'error': 'Document not found'}, status=404)
+        except Exception as e:
+            return Response({'error': str(e)}, status=500)

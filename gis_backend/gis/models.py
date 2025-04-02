@@ -268,3 +268,13 @@ class ActivityLog(models.Model):
     
     def __str__(self):
         return f"{self.staff.username} - {self.action} - {self.request_id}"
+
+class GeoHazardCertificates(models.Model):
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="geo_hazard_certificates")
+    file = models.FileField(upload_to=upload_to)
+    document_type = models.CharField(max_length=50, choices=[('geohazard_certificate', 'Geohazard Certificate'), ('reject', 'Reject')])
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+
+    def __str__(self):
+        return f"{self.document_type} document for {self.request_form}"
