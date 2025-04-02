@@ -570,8 +570,13 @@ const RequestFormsList = ({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="text-sm text-gray-900">
-                        {new Date(form.created_at).toLocaleDateString()}{" "}
-                        {new Date(form.created_at).toLocaleTimeString()}
+                        {new Date(form.created_at).toLocaleString("en-US", {
+                          year: 'numeric',
+                          month: 'long',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -633,7 +638,13 @@ const RequestFormsList = ({
                           <span className="text-gray-400">
                             {form.geo_hazard_certificates?.length > 0 
                               ? (form.geo_hazard_certificates[0].opened_at 
-                                  ? `Opened @ ${form.geo_hazard_certificates[0].opened_at}` 
+                                  ? `Last Opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
+                                      year: 'numeric',
+                                      month: 'long',
+                                      day: '2-digit',
+                                      hour: '2-digit',
+                                      minute: '2-digit'
+                                    })}` 
                                   : "Not Yet Opened")
                               : "Pending Certificate"}
                           </span>
