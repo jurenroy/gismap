@@ -89,9 +89,6 @@ const RequestFormsList = ({
       const token =
         localStorage.getItem("staffAccessToken") ||
         localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
 
       const response = await axios.get(`${API_URL}/admin/request-forms/`, {
         headers: {
@@ -99,43 +96,34 @@ const RequestFormsList = ({
         },
       });
 
-      const formsWithInfo = response.data.request_forms.map((form) => {
-        return {
-          ...form,
-          reviewer:
-            form.status === "on_review"
-              ? {
-                  id: form.reviewing_staff_id,
-                  name: form.reviewing_staff_name || "Unknown Staff",
-                  username: form.reviewing_staff_username,
-                }
-              : null,
-          approver:
-            form.status === "approved"
-              ? {
-                  id: form.approved_by_id,
-                  name: form.approved_by_name || "Unknown Staff",
-                  username: form.approved_by_username,
-                }
-              : null,
-          rejected_by:
-            form.status === "rejected"
-              ? {
-                  id: form.rejected_by_id,
-                  name: form.rejected_by_name || "Unknown Staff",
-                  username: form.rejected_by_username,
-                }
-              : null,
-        };
-      });
+      console.log('Fetch response:', response.data); // Debug log
 
-      setRequestForms(formsWithInfo);
+      // Map the response data to include review_documents
+      const mappedForms = response.data.request_forms.map((form) => ({
+        ...form,
+        reviewer: form.status === "on_review" ? {
+          id: form.reviewing_staff_id,
+          name: form.reviewing_staff_name || "Unknown Staff",
+          username: form.reviewing_staff_username,
+        } : null,
+        approver: form.status === "approved" ? {
+          id: form.approved_by_id,
+          name: form.approved_by_name || "Unknown Staff",
+          username: form.approved_by_username,
+        } : null,
+        rejected_by: form.status === "rejected" ? {
+          id: form.rejected_by_id,
+          name: form.rejected_by_name || "Unknown Staff",
+          username: form.rejected_by_username,
+        } : null,
+        review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
+      }));
+
+      setRequestForms(mappedForms);
+      console.log('Mapped forms:', mappedForms); // Debug log
     } catch (error) {
       console.error("Error fetching request forms:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
-      }
-      setError("Failed to load request forms. Please try again.");
+      toast.error("Failed to fetch request forms");
     } finally {
       setLoading(false);
     }
@@ -371,17 +359,29 @@ const RequestFormsList = ({
         }
       );
 
+      console.log('Upload response:', response.data); // Debug log
+
       if (response.status === 201) {
         toast.success(`Geohazard Certificate PDF uploaded successfully`);
-        // Refresh the request forms to show the new PDF
-        fetchRequestForms();
+        
+        // Fetch all forms to ensure we have the latest data
+        await fetchRequestForms();
+
+        // Double check if the document was properly attached
+        const updatedForm = requestForms.find(f => f.id === formId);
+        console.log('Updated form after fetch:', updatedForm);
+        if (updatedForm?.review_documents?.length > 0) {
+          console.log('Review documents after update:', updatedForm.review_documents);
+        } else {
+          console.log('No review documents found after update');
+        }
       }
     } catch (error) {
       console.error("Error uploading PDF:", error);
+      console.error("Error response:", error.response?.data); // Debug log
       let errorMessage = "Failed to upload PDF";
       
       if (error.response) {
-        // Server responded with an error
         if (error.response.data && error.response.data.error) {
           errorMessage = error.response.data.error;
         } else if (error.response.status === 404) {
@@ -390,14 +390,12 @@ const RequestFormsList = ({
           errorMessage = "You don't have permission to upload PDFs";
         }
       } else if (error.request) {
-        // Request was made but no response received
         errorMessage = "Server is not responding. Please try again later";
       }
       
       toast.error(errorMessage);
     } finally {
       setUploadingPdf(null);
-      // Clear the file input
       event.target.value = '';
     }
   };
@@ -583,6 +581,7 @@ const RequestFormsList = ({
                       <div className="flex justify-center space-x-2">
                         {form.status === "pending" && (
                           <button
+                            key={`review-${form.id}`}
                             onClick={(e) => {
                               e.stopPropagation(); // Prevent row click event
                               handleActionClick("review", form.id);
@@ -602,13 +601,30 @@ const RequestFormsList = ({
                         {form.status === "on_review" && (
                           <>
                             <button
+                              key={`approve-${form.id}`}
                               onClick={(e) => {
                                 e.stopPropagation(); // Prevent row click event
+                                console.log('Form data:', form); // Debug log
+                                console.log('Geo hazard certificates:', form.geo_hazard_certificates); // Debug log
+                                const hasGeohazardCert = form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0;
+                                console.log('Has geohazard certificate:', hasGeohazardCert); // Debug log
+                                if (!hasGeohazardCert) {
+                                  toast.error('Please upload the Geohazard Certificate PDF before approving');
+                                  return;
+                                }
                                 handleActionClick("approve", form.id);
                               }}
-                              disabled={processingId === form.id}
-                              className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                              title="Approve"
+                              disabled={!form.geo_hazard_certificates || form.geo_hazard_certificates.length === 0 || processingId === form.id}
+                              className={`${
+                                form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0
+                                  ? 'text-green-600 hover:text-green-900'
+                                  : 'text-gray-400'
+                              } disabled:opacity-50 cursor-pointer`}
+                              title={
+                                form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0
+                                  ? "Approve"
+                                  : "Upload Geohazard Certificate PDF first"
+                              }
                             >
                               {processingId === form.id ? (
                                 <FaSpinner className="animate-spin" />
@@ -617,6 +633,7 @@ const RequestFormsList = ({
                               )}
                             </button>
                             <button
+                              key={`reject-${form.id}`}
                               onClick={(e) => {
                                 e.stopPropagation(); // Prevent row click event
                                 handleActionClick("reject", form.id);
@@ -678,7 +695,7 @@ const RequestFormsList = ({
                         )}
                         {form.review_documents?.map((doc) => (
                           <button
-                            key={doc.id}
+                            key={`download-${doc.id}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               handlePdfDownload(doc.id);
