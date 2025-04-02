@@ -18,10 +18,10 @@ import {
 import api from "../../api";
 import RequestFormsList from "../../components/RequestFormsList";
 
-// Navigation Bar Component (Copied from AdminHomePage)
+// Navigation Bar Component
 const NavBar = () => {
   const navigate = useNavigate();
-  const [adminName, setAdminName] = useState("");  // Changed to staffName below
+  const [staffFullName, setStaffFullName] = useState(""); // Changed to store full name
   const [notifications] = useState([
     { id: 1, text: "New certificate request", unread: true },
     { id: 2, text: "System update completed", unread: false },
@@ -38,7 +38,7 @@ const NavBar = () => {
   };
 
   const confirmLogout = () => {
-    localStorage.removeItem("adminAccessToken");  // Adjust if staff uses different keys
+    localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminUsername");
     localStorage.removeItem("isAdmin");
@@ -64,28 +64,35 @@ const NavBar = () => {
         closeProfile();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Original JWT decoding logic to fetch staff details
   useEffect(() => {
-    const token = localStorage.getItem("adminAccessToken");  // Adjust if staff uses different key
+    const token = localStorage.getItem("adminAccessToken");
     if (token) {
       try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
         const payload = JSON.parse(window.atob(base64));
         const userId = payload.user_id;
 
-        api.get(`/auth/users/${userId}/`).then(response => {
-          setAdminName(response.data.username || "Staff");
-        }).catch(error => {
-          console.error("Error fetching staff details:", error);
-          setAdminName("Staff");
-        });
+        api
+          .get(`/auth/users/${userId}/`)
+          .then((response) => {
+            // Use first_name and last_name instead of username
+            const { first_name, last_name } = response.data;
+            const fullName = `${first_name || ""} ${last_name || ""}`.trim() || "Staff";
+            setStaffFullName(fullName);
+          })
+          .catch((error) => {
+            console.error("Error fetching staff details:", error);
+            setStaffFullName("Staff"); // Fallback on error
+          });
       } catch (error) {
         console.error("Error parsing JWT token:", error);
-        setAdminName("Staff");
+        setStaffFullName("Staff");
       }
     }
   }, []);
@@ -159,13 +166,15 @@ const NavBar = () => {
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
               />
               <div className="text-left">
-                <p className="text-sm font-bold text-[#213555] truncate">{adminName}</p>
-                <p className="text-xs text-[#213555]">Staff</p>  {/* Changed to Staff */}
+                <p className="text-sm font-bold text-[#213555] truncate">
+                  {staffFullName}
+                </p>
+                <p className="text-xs text-[#213555]">Staff</p>
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
             </div>
             {showProfile && (
-              <div 
+              <div
                 className="absolute right-0 mt-2 w-[240px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
                 ref={profileRef}
               >
@@ -177,7 +186,9 @@ const NavBar = () => {
                       className="w-12 h-12 rounded-full"
                     />
                     <div>
-                      <p className="text-sm font-semibold text-[#213555]">{adminName}</p>
+                      <p className="text-sm font-semibold text-[#213555]">
+                        {staffFullName}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -220,7 +231,9 @@ const NavBar = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-md">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-[#213555]">Confirm Logout</h3>
+              <h3 className="text-lg font-semibold text-[#213555]">
+                Confirm Logout
+              </h3>
               <button
                 onClick={cancelLogout}
                 className="text-gray-500 hover:text-gray-700"
@@ -230,7 +243,8 @@ const NavBar = () => {
             </div>
             <div className="space-y-4">
               <p className="text-gray-600 text-center">
-                Are you sure you want to logout? You'll be redirected to the login page.
+                Are you sure you want to logout? You'll be redirected to the
+                login page.
               </p>
               <div className="flex justify-end space-x-3">
                 <button
@@ -254,7 +268,7 @@ const NavBar = () => {
   );
 };
 
-// StatCard Component (Copied from AdminHomePage)
+// StatCard Component (unchanged)
 const StatCard = ({ title, value, icon, change, color, textColor }) => (
   <div className={`${color} p-4 sm:p-6 rounded-lg shadow-lg`}>
     <div className="flex justify-between items-start mb-4">
@@ -295,7 +309,7 @@ const StaffHomePage = () => {
       setStatsLoading(true);
       const response = await api.get("/api/admin/stats/", {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("adminAccessToken")}`,  // Adjust if staff token key differs
+          Authorization: `Bearer ${localStorage.getItem("adminAccessToken")}`,
         },
       });
       console.log("Stats API Response:", response.data);
@@ -319,7 +333,7 @@ const StaffHomePage = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem("adminAccessToken");  // Adjust if staff uses different key
+        const token = localStorage.getItem("adminAccessToken");
         if (!token) {
           navigate("/");
           return;
@@ -331,10 +345,9 @@ const StaffHomePage = () => {
           },
         });
 
-        // Check if user is staff (role_id=2)
         if (response.data.role_id !== 2) {
           console.log("User is not staff");
-          navigate("/");  // Redirect non-staff
+          navigate("/");
           return;
         }
 
@@ -377,46 +390,46 @@ const StaffHomePage = () => {
           </div>
         </div>
 
-        {/* Stats Cards (Copied from AdminHomePage) */}
+        {/* Stats Cards */}
         <div className="flex flex-wrap justify-between gap-4 sm:gap-6 mb-8">
           <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
-          <StatCard
-            title="Total User Account"
-            value={
-              statsLoading
-                ? "Loading..."
-                : (stats.totalUsers || 0).toLocaleString()
-            }
-            icon={<FaUsers className="text-4xl sm:text-5xl" />}
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
+            <StatCard
+              title="Total User Account"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.totalUsers || 0).toLocaleString()
+              }
+              icon={<FaUsers className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
           </div>
           <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
-          <StatCard
-            title="Pending Requests"
-            value={
-              statsLoading
-                ? "Loading..."
-                : (stats.pendingCertificates || 0).toLocaleString()
-            }
-            icon={<FaClock className="text-4xl sm:text-5xl" />}
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
+            <StatCard
+              title="Pending Requests"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.pendingCertificates || 0).toLocaleString()
+              }
+              icon={<FaClock className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
           </div>
           <div className="flex-1 min-w-[200px] sm:min-w-[250px]">
-          <StatCard
-            title="Completed Requests"
-            value={
-              statsLoading
-                ? "Loading..."
-                : (stats.finishedCertificates || 0).toLocaleString()
-            }
-            icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
-            color="bg-[#F5EFE7]"
-            textColor="text-[#213555]"
-          />
+            <StatCard
+              title="Completed Requests"
+              value={
+                statsLoading
+                  ? "Loading..."
+                  : (stats.finishedCertificates || 0).toLocaleString()
+              }
+              icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
+              color="bg-[#F5EFE7]"
+              textColor="text-[#213555]"
+            />
           </div>
         </div>
 
