@@ -30,6 +30,8 @@ from .views import (
     reject_request,
     approve_request,
     review_request,
+    GeoHazardDocumentUploadView,
+    GeoHazardDocumentDownloadView,
 )
 
 router = DefaultRouter()
@@ -100,4 +102,6 @@ urlpatterns = [
     path('admin/request-forms/<int:request_id>/review/', review_request, name='review-request'),
     path('admin/request-forms/<int:request_id>/approve/', approve_request, name='approve-request'),
     path('admin/request-forms/<int:request_id>/reject/', reject_request, name='reject-request'),
+    path('request-forms/<int:request_form_id>/review-document/', GeoHazardDocumentUploadView.as_view(), name='review-document-upload'),
+    path('review-documents/<int:document_id>/download/', GeoHazardDocumentDownloadView.as_view(), name='review-document-download'),
 ]

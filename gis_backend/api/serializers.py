@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers, generics
-from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog
+from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.serializers import ModelSerializer, SerializerMethodField
@@ -332,9 +332,74 @@ class PolygonsSerializer(serializers.ModelSerializer):
         polygon = super().create(validated_data)
         print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
         return polygon
+
+class GeoHazardDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GeoHazardCertificates
+        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.document_type == 'geohazard_certificate':
+            data['document_type'] = 'geohazard_certificate'
+        return data
+
+class RequestFileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RequestFile
+        fields = ['id', 'file', 'uploaded_at', 'uploaded_by']
+
+class RequestFormSerializer(serializers.ModelSerializer):
+    files = RequestFileSerializer(many=True, read_only=True)
+    polygons = PolygonsSerializer(many=True, read_only=True)
+    geohazard_documents = GeoHazardDocumentSerializer(many=True, read_only=True)
+    approved_by_name = serializers.SerializerMethodField()
+    user_name = serializers.SerializerMethodField()
+    user_email = serializers.SerializerMethodField()
+    user_phone_number = serializers.SerializerMethodField()
+    date_submitted = serializers.SerializerMethodField()
+    reviewing_staff_name = serializers.SerializerMethodField()
+    reviewing_staff_username = serializers.SerializerMethodField()
+    reviewing_staff_id = serializers.SerializerMethodField()
     
-    
-# API endpoint for activity logs
+    class Meta:
+        model = RequestForm
+        fields = '__all__'
+        
+    def get_approved_by_name(self, obj):
+        if obj.approved_by:
+            if obj.approved_by.first_name and obj.approved_by.last_name:
+                return f"{obj.approved_by.first_name} {obj.approved_by.last_name}"
+            return obj.approved_by.username
+        return None
+        
+    def get_user_name(self, obj):
+        if obj.user:
+            return f"{obj.user.first_name} {obj.user.last_name}"
+        return "Unknown User"
+        
+    def get_user_email(self, obj):
+        return obj.user.email if obj.user else ""
+        
+    def get_user_phone_number(self, obj):
+        return obj.user.phone_number if hasattr(obj.user, 'phone_number') else ""
+        
+    def get_date_submitted(self, obj):
+        return obj.created_at.strftime("%Y-%m-%d %H:%M:%S") if obj.created_at else None
+        
+    def get_reviewing_staff_name(self, obj):
+        if obj.reviewed_by:
+            if obj.reviewed_by.first_name and obj.reviewed_by.last_name:
+                return f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}"
+            return obj.reviewed_by.username
+        return None
+        
+    def get_reviewing_staff_username(self, obj):
+        return obj.reviewed_by.username if obj.reviewed_by else None
+        
+    def get_reviewing_staff_id(self, obj):
+        return obj.reviewed_by.id if obj.reviewed_by else None
+
 class ActivityLogSerializer(ModelSerializer):
     staff_first_name = SerializerMethodField()
     staff_last_name = SerializerMethodField()
