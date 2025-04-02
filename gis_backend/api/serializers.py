@@ -336,13 +336,13 @@ class PolygonsSerializer(serializers.ModelSerializer):
 class GeoHazardDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = GeoHazardCertificates
-        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by']
+        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at']
 
     def to_representation(self, instance):
-        data = super().to_representation(instance)
-        if instance.document_type == 'geohazard_certificate':
-            data['document_type'] = 'geohazard_certificate'
-        return data
+        representation = super().to_representation(instance)
+        if instance.file:
+            representation['file'] = instance.file.url
+        return representation
 
 class RequestFileSerializer(serializers.ModelSerializer):
     class Meta:
@@ -352,7 +352,7 @@ class RequestFileSerializer(serializers.ModelSerializer):
 class RequestFormSerializer(serializers.ModelSerializer):
     files = RequestFileSerializer(many=True, read_only=True)
     polygons = PolygonsSerializer(many=True, read_only=True)
-    geohazard_documents = GeoHazardDocumentSerializer(many=True, read_only=True)
+    geo_hazard_certificates = GeoHazardDocumentSerializer(many=True, read_only=True)
     approved_by_name = serializers.SerializerMethodField()
     user_name = serializers.SerializerMethodField()
     user_email = serializers.SerializerMethodField()

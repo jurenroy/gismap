@@ -265,7 +265,7 @@ const RequestFormsList = ({
       case "on_review":
         return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
       case "approved":
-        return `Approved (By: ${form.approver?.name || "Unknown Staff"})`;
+        return `Approved (By: ${form.approved_by?.name || form.approved_by_name || "Unknown Staff"})`;
       case "rejected":
         return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`;
       default:
@@ -419,28 +419,17 @@ const RequestFormsList = ({
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `document-${documentId}.pdf`);
+      link.setAttribute('download', 'geohazard-certificate.pdf');
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+
+      // Refresh the request forms data to get updated opened_at status
+      fetchRequestForms();
       
-      toast.success('PDF downloaded successfully');
     } catch (error) {
-      console.error("Error downloading PDF:", error);
-      let errorMessage = "Failed to download PDF";
-      
-      if (error.response) {
-        if (error.response.status === 404) {
-          errorMessage = "PDF file not found";
-        } else if (error.response.status === 403) {
-          errorMessage = "You don't have permission to download this PDF";
-        }
-      } else if (error.request) {
-        errorMessage = "Server is not responding. Please try again later";
-      }
-      
-      toast.error(errorMessage);
+      console.error('Error downloading PDF:', error);
+      toast.error("Failed to download PDF. Please try again.");
     }
   };
 
@@ -641,7 +630,13 @@ const RequestFormsList = ({
                         )}
 
                         {form.status === "approved" && (
-                          <span className="text-gray-400">Approved</span>
+                          <span className="text-gray-400">
+                            {form.geo_hazard_certificates?.length > 0 
+                              ? (form.geo_hazard_certificates[0].opened_at 
+                                  ? `Opened @ ${form.geo_hazard_certificates[0].opened_at}` 
+                                  : "Not Yet Opened")
+                              : "Pending Certificate"}
+                          </span>
                         )}
 
                         {form.status === "rejected" && (
