@@ -4,6 +4,7 @@ import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../../constants";
 import api from "../../api";
 import { IoLogOut, IoChevronDown, IoChevronUp, IoMenu } from "react-icons/io5";
+import { FaTimes } from "react-icons/fa";
 import UserRequestFormsList from "../../components/UserRequestFormsList";
 import {
   provinces,
@@ -54,6 +55,7 @@ export default function UserDashboard() {
   const [shapeLength, setShapeLength] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Function to check polygon status
   const checkPolygonStatus = () => {
@@ -381,9 +383,17 @@ export default function UserDashboard() {
   }, [province]);
 
   const handleLogout = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem("userData");
     navigate("/");
+  };
+
+  const cancelLogout = () => {
+    setShowLogoutConfirm(false);
   };
 
   const toggleDropdown = () => {
@@ -864,6 +874,46 @@ export default function UserDashboard() {
         <h1 className="text-4xl font-bold mx-10 mt-5 text-[#213555]">
           Dashboard
         </h1>
+
+        {/* Logout Confirmation Modal */}
+        {showLogoutConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-semibold text-[#213555]">
+                  Confirm Logout
+                </h3>
+                <button
+                  onClick={cancelLogout}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <FaTimes className="text-lg" />
+                </button>
+              </div>
+              <div className="space-y-6">
+                <p className="text-gray-600 text-center">
+                  Are you sure you want to logout? You'll be redirected to the
+                  login page.
+                </p>
+                <div className="flex justify-end space-x-4">
+                  <button
+                    onClick={cancelLogout}
+                    className="px-6 py-2 text-gray-600 hover:text-gray-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={confirmLogout}
+                    className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                  >
+                    Logout
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="mt-5 mx-10">
           {userData ? (
             <UserRequestFormsList userId={userData.id} />
