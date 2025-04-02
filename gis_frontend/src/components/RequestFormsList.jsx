@@ -655,7 +655,7 @@ const RequestFormsList = ({
                           <span className="text-gray-400">
                             {form.geo_hazard_certificates?.length > 0 
                               ? (form.geo_hazard_certificates[0].opened_at 
-                                  ? `Last Opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
+                                  ? `Last opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
                                       year: 'numeric',
                                       month: 'long',
                                       day: '2-digit',
@@ -703,7 +703,7 @@ const RequestFormsList = ({
                             className="mx-1"
                             title={`Download ${doc.document_type === 'geohazard_certificate' ? 'Geohazard Certificate' : 'Rejection'} PDF`}
                           >
-                            <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} />
+                            {/* button unta para sa review file for staff side to see if sakto ba ang file na upload <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} /> */}
                           </button>
                         ))}
                       </div>
