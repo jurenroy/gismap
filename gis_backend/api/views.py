@@ -2347,7 +2347,7 @@ class GeoHazardDocumentUploadView(APIView):
 
 class GeoHazardDocumentDownloadView(APIView):
     permission_classes = [IsAuthenticated]
-
+    
     def get(self, request, document_id):
         try:
             document = GeoHazardCertificates.objects.get(id=document_id)
@@ -2361,7 +2361,7 @@ class GeoHazardDocumentDownloadView(APIView):
 
             content_type = 'application/pdf'
             response = FileResponse(open(file_path, 'rb'), content_type=content_type)
-            response["Content-Disposition"] = f'attachment; filename="{os.path.basename(file_path)}"'
+            response["Content-Disposition"] = f'attachment; filename="{os.path.basename(document.file.name)}"'
             return response
 
         except GeoHazardCertificates.DoesNotExist:

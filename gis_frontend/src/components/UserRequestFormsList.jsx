@@ -91,11 +91,20 @@ const UserRequestFormsList = ({ userId }) => {
         }
       );
 
+      // Get the original filename from the Content-Disposition header or use the file URL
+      let filename = latestDoc.file;
+      if (filename) {
+        // Extract just the filename from the full path
+        filename = filename.split('/').pop();
+      } else {
+        filename = `geohazard-certificate-${requestForm.id}.pdf`;
+      }
+
       // Create blob link to download
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `geohazard-certificate-${requestForm.id}.pdf`);
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       link.remove();
