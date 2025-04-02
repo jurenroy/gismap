@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { API_URL, ACCESS_TOKEN } from "../../constants";
+import { API_URL, ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import { IoLogOut, IoChevronDown, IoChevronUp, IoMenu } from "react-icons/io5";
 import { FaTimes } from "react-icons/fa";
@@ -387,8 +387,11 @@ export default function UserDashboard() {
   };
 
   const confirmLogout = () => {
+    // Clear all auth-related items
     localStorage.removeItem(ACCESS_TOKEN);
+    localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem("userData");
+    localStorage.removeItem("userPermissions");
     navigate("/");
   };
 
