@@ -1,5 +1,8 @@
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.contrib.auth import get_user_model
+from django.utils import timezone
+import pytz
+ph_tz = pytz.timezone('Asia/Manila')
 from rest_framework import renderers, generics, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
@@ -1303,8 +1306,21 @@ class UserRequestFormsView(APIView):
                 if request_files.exists():
                     pdf_file = request.build_absolute_uri(request_files.first().file.url)
                 
+                # Get geohazard documents if available
+                geohazard_docs = []
+                for doc in form.geo_hazard_certificates.all():
+                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
+                    geohazard_docs.append({
+                        'id': doc.id,
+                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
+                        'document_type': doc.document_type,
+                        'uploaded_at': doc.uploaded_at,
+                        'opened_at': opened_time,
+                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
+                    })
+                
                 # Format the created_at date and time
-                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
                 
                 # Add the form data to the response
                 response_data["request_forms"].append({
@@ -1330,7 +1346,8 @@ class UserRequestFormsView(APIView):
                     "municipal": form.municipal,
                     "province": form.province,
                     "sitio": form.sitio,
-                    "proponent": form.proponent
+                    "proponent": form.proponent,
+                    "geohazard_documents": geohazard_docs
                 })
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms")
@@ -1388,16 +1405,18 @@ class UserFormsByUserIdView(APIView):
                 # Get geohazard documents if available
                 geohazard_docs = []
                 for doc in form.geo_hazard_certificates.all():
+                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
                     geohazard_docs.append({
                         'id': doc.id,
                         'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
                         'document_type': doc.document_type,
                         'uploaded_at': doc.uploaded_at,
+                        'opened_at': opened_time,
                         'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
                     })
                 
                 # Format the created_at date and time
-                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
                 
                 # Add the form data to the response
                 response_data["request_forms"].append({
@@ -1419,11 +1438,6 @@ class UserFormsByUserIdView(APIView):
                     "reviewing_staff_name": reviewer_name,
                     "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
                     "pdf_file": pdf_file,
-                    "barangay": form.barangay,
-                    "municipal": form.municipal,
-                    "province": form.province,
-                    "sitio": form.sitio,
-                    "proponent": form.proponent,
                     "geohazard_documents": geohazard_docs
                 })
             
@@ -1507,8 +1521,21 @@ class AdminRequestFormsView(APIView):
                 if request_files.exists():
                     pdf_file = request.build_absolute_uri(request_files.first().file.url)
                 
+                # Get geohazard certificates if available
+                geohazard_certificates = []
+                for cert in form.geo_hazard_certificates.all():
+                    opened_time = cert.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if cert.opened_at else None
+                    geohazard_certificates.append({
+                        "id": cert.id,
+                        "file": request.build_absolute_uri(cert.file.url) if cert.file else None,
+                        "document_type": cert.document_type,
+                        "uploaded_at": cert.uploaded_at,
+                        "opened_at": opened_time,
+                        "uploaded_by": cert.uploaded_by.username if cert.uploaded_by else None
+                    })
+                
                 # Format the created_at date and time
-                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
                 
                 # Add the form data to the response
                 form_data = {
@@ -1533,7 +1560,13 @@ class AdminRequestFormsView(APIView):
                     "rejected_by_id": form.rejected_by.id if form.rejected_by else None,
                     "rejected_by_name": rejecter_name,
                     "rejected_by_username": form.rejected_by.username if form.rejected_by else None,
-                    "pdf_file": pdf_file
+                    "pdf_file": pdf_file,
+                    "geo_hazard_certificates": geohazard_certificates,
+                    "barangay": form.barangay,
+                    "municipal": form.municipal,
+                    "province": form.province,
+                    "sitio": form.sitio,
+                    "proponent": form.proponent
                 }
                 response_data.append(form_data)
 
@@ -1652,15 +1685,18 @@ class RequestFormPDFDownloadView(APIView):
             if form.status != 'approved':
                 return Response({"error": "Request form is not approved"}, status=400)
                 
-            # Get the PDF file
-            request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-            if not request_files.exists():
-                return Response({"error": "PDF file not found"}, status=404)
-                
-            pdf_file = request_files.first().file
+            # Get the geohazard certificate
+            certificate = GeoHazardCertificates.objects.filter(request_form=form, document_type='geohazard_certificate').first()
+            if not certificate:
+                return Response({"error": "Geohazard certificate not found"}, status=404)
+            
+            # Set opened_at timestamp if not already set
+            if not certificate.opened_at:
+                certificate.opened_at = timezone.now()
+                certificate.save()
             
             # Return the file as a response
-            response = FileResponse(pdf_file.open(), content_type='application/pdf')
+            response = FileResponse(certificate.file.open(), content_type='application/pdf')
             response["Content-Disposition"] = f'attachment; filename="{form.index_code}.pdf"'
             return response
             
@@ -2095,7 +2131,7 @@ class RequestFormView(APIView):
                     pdf_file = request.build_absolute_uri(request_files.first().file.url)
                 
                 # Format the created_at date and time
-                date_submitted = form.created_at.strftime("%Y-%m-%d %H:%M:%S") if form.created_at else None
+                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
                 
                 # Add the form data to the response
                 form_data.append({
@@ -2362,6 +2398,12 @@ class GeoHazardDocumentDownloadView(APIView):
             content_type = 'application/pdf'
             response = FileResponse(open(file_path, 'rb'), content_type=content_type)
             response["Content-Disposition"] = f'attachment; filename="{os.path.basename(document.file.name)}"'
+            
+            # Set opened_at timestamp if not already set
+            if not document.opened_at:
+                document.opened_at = timezone.now()
+                document.save()
+            
             return response
 
         except GeoHazardCertificates.DoesNotExist:

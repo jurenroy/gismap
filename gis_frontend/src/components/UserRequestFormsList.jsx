@@ -91,44 +91,21 @@ const UserRequestFormsList = ({ userId }) => {
         }
       );
 
-      // Get the original filename from the Content-Disposition header or use the file URL
-      let filename = latestDoc.file;
-      if (filename) {
-        // Extract just the filename from the full path
-        filename = filename.split('/').pop();
-      } else {
-        filename = `geohazard-certificate-${requestForm.id}.pdf`;
-      }
-
-      // Create blob link to download
+      // Create a URL for the blob and trigger download
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', filename);
+      link.setAttribute('download', `${requestForm.index_code}.pdf`);
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+
+      // Refresh the request forms data to get updated opened_at status
+      fetchRequestForms();
       
-      toast.success('PDF downloaded successfully');
     } catch (error) {
-      console.error("Error downloading PDF:", error);
-      let errorMessage = "Failed to download PDF";
-      
-      if (error.response) {
-        switch (error.response.status) {
-          case 404:
-            errorMessage = "PDF file not found";
-            break;
-          case 403:
-            errorMessage = "You don't have permission to download this PDF";
-            break;
-          default:
-            errorMessage = "Failed to download PDF. Please try again later.";
-        }
-      }
-      
-      toast.error(errorMessage);
+      console.error('Error downloading PDF:', error);
+      toast.error("Failed to download PDF. Please try again.");
     }
   };
 
@@ -144,7 +121,7 @@ const UserRequestFormsList = ({ userId }) => {
 
   const getStatusText = (status) => {
     const statusMap = {
-      pending: "Waiting for Review",
+      pending: "Pending",
       approved: "Approved",
       rejected: "Rejected",
       on_review: "Under Review",

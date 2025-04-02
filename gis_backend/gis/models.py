@@ -159,10 +159,11 @@ class RequestForm(models.Model):
     municipal = models.CharField(max_length=255)
     province = models.CharField(max_length=255)
     sitio = models.CharField(max_length=255, blank=True, null=True)  # Optional
-    proponent = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    proponent = models.CharField(max_length=255, blank=True, null=True)
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
-    approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
+    opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
+    approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
                                   null=True, blank=True, related_name="approved_requests")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -274,6 +275,7 @@ class GeoHazardCertificates(models.Model):
     file = models.FileField(upload_to=upload_to)
     document_type = models.CharField(max_length=50, choices=[('geohazard_certificate', 'Geohazard Certificate'), ('reject', 'Reject')])
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
 
     def __str__(self):
