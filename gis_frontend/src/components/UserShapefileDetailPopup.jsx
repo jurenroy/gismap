@@ -488,13 +488,30 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                     <div className="flex space-x-2">
                       <button
                         onClick={handleSaveEdit}
-                        className="flex items-center text-green-600 hover:text-green-800"
+                        disabled={loading}
+                        className={`flex items-center px-3 py-1.5 rounded ${
+                          loading
+                            ? 'bg-gray-400 cursor-not-allowed'
+                            : 'text-green-600 hover:text-green-800'
+                        }`}
                       >
-                        <FaSave className="mr-1" /> Save
+                        {loading ? (
+                          <>
+                            <div className="animate-spin h-4 w-4 mr-2 border-2 border-white border-t-transparent rounded-full"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <FaSave className="mr-1" /> Save
+                          </>
+                        )}
                       </button>
                       <button
                         onClick={handleCancelEdit}
-                        className="flex items-center text-red-600 hover:text-red-800"
+                        disabled={loading}
+                        className={`flex items-center px-3 py-1.5 rounded ${
+                          loading ? 'text-gray-400 cursor-not-allowed' : 'text-red-600 hover:text-red-800'
+                        }`}
                       >
                         <FaTimes className="mr-1" /> Cancel
                       </button>
@@ -590,6 +607,62 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+
+                  {/* Add file upload section in edit mode */}
+                  {isEditMode && (
+                    <div className="mt-4 pt-4 border-t border-gray-200">
+                      <div className="flex items-start">
+                        <span className="font-medium min-w-[180px] mt-2">Upload PDF:</span>
+                        <div className="flex-1">
+                          <input
+                            type="file"
+                            ref={fileInputRef}
+                            onChange={handleFileChange}
+                            accept=".pdf"
+                            className="hidden"
+                            id="pdf-upload"
+                            disabled={loading}
+                          />
+                          <label
+                            htmlFor="pdf-upload"
+                            className={`inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium ${
+                              loading
+                                ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                                : 'text-gray-700 bg-white hover:bg-gray-50 cursor-pointer'
+                            } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555]`}
+                          >
+                            <FaUpload className="mr-2" />
+                            Choose PDF File
+                          </label>
+                          {selectedFile && (
+                            <div className="mt-2">
+                              <div className="flex items-center text-sm text-gray-600">
+                                <FaFileAlt className="mr-2" />
+                                <span className="truncate">{selectedFile.name}</span>
+                                <button
+                                  onClick={() => {
+                                    setSelectedFile(null);
+                                    if (fileInputRef.current) {
+                                      fileInputRef.current.value = null;
+                                    }
+                                  }}
+                                  disabled={loading}
+                                  className={`ml-2 text-red-500 hover:text-red-700 ${
+                                    loading ? 'cursor-not-allowed opacity-50' : ''
+                                  }`}
+                                >
+                                  <FaTimes />
+                                </button>
+                              </div>
+                              <p className="mt-1 text-xs text-gray-500">
+                                File size: {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
