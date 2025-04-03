@@ -655,7 +655,7 @@ const RequestFormsList = ({
                           <span className="text-gray-400">
                             {form.geo_hazard_certificates?.length > 0 
                               ? (form.geo_hazard_certificates[0].opened_at 
-                                  ? `Last opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
+                                  ? `Opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
                                       year: 'numeric',
                                       month: 'long',
                                       day: '2-digit',
