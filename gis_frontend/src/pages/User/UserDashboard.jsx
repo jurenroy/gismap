@@ -10,6 +10,7 @@ import {
   provinces,
   getMunicipalitiesForProvince,
 } from "../../data/philippineLocations";
+import { FaUpload, FaFileAlt } from "react-icons/fa";
 
 export default function UserDashboard() {
   const navigate = useNavigate();
@@ -31,6 +32,8 @@ export default function UserDashboard() {
   const [availableMunicipalities, setAvailableMunicipalities] = useState([]);
   const [locationRemark, setLocationRemark] = useState("");
   const [fileUpload, setFileUpload] = useState([]);
+  const [fileError, setFileError] = useState("");
+  const MAX_TOTAL_SIZE = 50 * 1024 * 1024; // 50MB in bytes
   const [proponent, setProponent] = useState("");
   const [type, setType] = useState("");
   const [usingDrawnPolygon, setUsingDrawnPolygon] = useState(false);
@@ -785,6 +788,26 @@ export default function UserDashboard() {
     }
   };
 
+  const handleFileChange = (e) => {
+    const files = e.target.files;
+    let totalSize = 0;
+    
+    // Calculate total size of all files
+    for (let i = 0; i < files.length; i++) {
+      totalSize += files[i].size;
+    }
+
+    // Check if total size exceeds limit
+    if (totalSize > MAX_TOTAL_SIZE) {
+      setFileError("Total file size exceeds 50MB limit. Please reduce the size of your files.");
+      e.target.value = null; // Clear the file input
+      return;
+    }
+
+    setFileUpload(files);
+    setFileError(""); // Clear any previous errors
+  };
+
   const PolygonSubmissionStatus = () => {
     return (
       <div className="flex items-center mt-2 md:mt-0 md:ml-4">
@@ -1135,29 +1158,89 @@ export default function UserDashboard() {
                   disabled={!isDropdownOpen}
                 />
               </div>
-              <div className="flex flex-col md:flex-row items-start md:items-center w-full mx-2 text-[#213555] space-y-2 md:space-y-0">
-                <label
-                  htmlFor="fileUpload"
-                  className="whitespace-nowrap md:mr-4"
-                >
-                  Upload File Attachments:
-                </label>
-                <input
-                  type="file"
-                  id="fileUpload"
-                  name="fileUpload"
-                  className={`w-full border ${
-                    formSubmitted && !fileUpload.length
-                      ? "border-red-500"
-                      : "border-gray-300"
-                  } rounded-lg p-2 bg-gray-50 text-gray-700 outline-none cursor-pointer`}
-                  multiple
-                  required={!usingDrawnPolygon}
-                  onChange={(e) => setFileUpload(e.target.files)}
-                />
-                <p className="text-sm text-gray-500 mt-1 md:ml-4">
-                  Note: Please upload PDF or image files. Max size: 5GB.
-                </p>
+              <div className="mt-4">
+                <div className="flex items-start">
+                  <span className="font-medium min-w-[180px] mt-2">Upload Files:</span>
+                  <div className="flex-1">
+                    {/* Required attachments note */}
+                    <div className="mb-4 text-sm text-gray-700">
+                      <p className="font-semibold mb-2">Required Attachments:</p>
+                      <ul className="list-disc pl-5 space-y-1">
+                        <li>Request Letter</li>
+                        <li>Sketch Map - v-37</li>
+                        <li>
+                          Lot Title & Subdivision plan/site development plan
+                          <span className="italic">(Optional. Only for housing and subdivisions)</span>
+                        </li>
+                        <li className="text-gray-500">File Limit size: 50MB</li>
+                      </ul>
+                    </div>
+
+                    {fileError && (
+                      <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
+                        <p className="text-sm flex items-center">
+                          <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                          </svg>
+                          {fileError}
+                        </p>
+                      </div>
+                    )}
+
+                    <input
+                      type="file"
+                      multiple
+                      onChange={handleFileChange}
+                      className="hidden"
+                      id="file-upload"
+                      disabled={isSubmitting}
+                    />
+                    <label
+                      htmlFor="file-upload"
+                      className={`inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium ${
+                        isSubmitting
+                          ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                          : 'text-gray-700 bg-white hover:bg-gray-50 cursor-pointer'
+                      } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555]`}
+                    >
+                      <FaUpload className="mr-2" />
+                      Choose Files
+                    </label>
+                    
+                    {/* Display selected files */}
+                    {fileUpload.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {Array.from(fileUpload).map((file, index) => (
+                          <div key={index} className="flex items-center text-sm text-gray-600">
+                            <FaFileAlt className="mr-2" />
+                            <span className="truncate flex-1">{file.name}</span>
+                            <span className="text-xs text-gray-500 mx-2">
+                              {(file.size / 1024 / 1024).toFixed(2)} MB
+                            </span>
+                            <button
+                              onClick={() => {
+                                const newFiles = Array.from(fileUpload);
+                                newFiles.splice(index, 1);
+                                const dataTransfer = new DataTransfer();
+                                newFiles.forEach(file => dataTransfer.items.add(file));
+                                setFileUpload(dataTransfer.files);
+                              }}
+                              disabled={isSubmitting}
+                              className={`ml-2 text-red-500 hover:text-red-700 ${
+                                isSubmitting ? 'cursor-not-allowed opacity-50' : ''
+                              }`}
+                            >
+                              <FaTimes />
+                            </button>
+                          </div>
+                        ))}
+                        <p className="text-xs text-gray-500 mt-1">
+                          Total files: {fileUpload.length}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
