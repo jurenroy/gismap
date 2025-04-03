@@ -1,3 +1,29 @@
+from django.contrib.auth.models import User
+from rest_framework import viewsets, status
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.decorators import api_view, permission_classes
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import get_object_or_404
+from django.core.exceptions import ValidationError
+from django.contrib.gis.geos import GEOSGeometry
+from django.db.models import Q
+from django.utils import timezone
+from django.conf import settings
+import os
+import json
+import logging
+
+from gis.models import (
+    User,
+    RequestForm,
+    RequestFile,
+    Polygons,
+    ActivityLog,
+    GeoHazardCertificates
+)
+
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -1046,21 +1072,76 @@ class CreateRequestFormView(APIView):
 
 
 class UploadRequestFileView(APIView):
-    def post(self, request, request_form_id):
-        file = request.FILES.get('file')
-        if not file:
-            return JsonResponse({'message': 'No file provided'}, status=400)
-        
-        request_form = RequestForm.objects.get(id=request_form_id)
-        file_type = request.POST.get('file_type')
+    permission_classes = [IsAuthenticated]
 
-        request_file = RequestFile.objects.create(
-            request_form=request_form,
-            file=file,
-            file_type=file_type
-        )
-        
-        return JsonResponse({'message': 'File uploaded successfully!', 'file_name': request_file.file.name})
+    def post(self, request, request_form_id):
+        try:
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Check if the user owns this request form
+            if request.user != request_form.user and not request.user.is_staff:
+                return Response(
+                    {"message": "You don't have permission to upload files to this request form"},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Check if file was uploaded
+            if 'file' not in request.FILES:
+                return Response(
+                    {"message": "No file was uploaded"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            uploaded_file = request.FILES['file']
+            file_extension = uploaded_file.name.split('.')[-1].lower()
+
+            # Map common extensions to file types
+            extension_to_type = {
+                'pdf': 'pdf',
+                'shp': 'shp',
+                'kml': 'kml',
+                'gpx': 'gpx',
+                'jpg': 'jpeg',
+                'jpeg': 'jpeg',
+                'png': 'png'
+            }
+
+            file_type = extension_to_type.get(file_extension)
+            if not file_type:
+                return Response(
+                    {"message": f"Invalid file type. Allowed types are: PDF, SHP, KML, GPX, JPEG, PNG"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Create a new RequestFile instance
+            request_file = RequestFile.objects.create(
+                request_form=request_form,
+                file=uploaded_file,
+                file_name=uploaded_file.name,
+                file_type=file_type
+            )
+
+            return Response({
+                "message": "File uploaded successfully",
+                "file": {
+                    "id": request_file.id,
+                    "name": request_file.file_name,
+                    "type": request_file.file_type,
+                    "uploaded_at": request_file.uploaded_at,
+                    "download_url": f"/api/request-forms/files/{request_file.id}/download/"
+                }
+            }, status=status.HTTP_201_CREATED)
+
+        except RequestForm.DoesNotExist:
+            return Response(
+                {"message": "Request form not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {"message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class CreatePolygonView(APIView):
@@ -2410,3 +2491,82 @@ class GeoHazardDocumentDownloadView(APIView):
             return Response({'error': 'Document not found'}, status=404)
         except Exception as e:
             return Response({'error': str(e)}, status=500)
+
+
+class RequestFormUpdateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, request_form_id):
+        try:
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Check if the user owns this request form
+            if request.user != request_form.user and not request.user.is_staff:
+                return Response(
+                    {"message": "You don't have permission to update this request form"},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Update the request form fields
+            if 'proponent' in request.data:
+                request_form.proponent = request.data['proponent']
+            if 'barangay' in request.data:
+                request_form.barangay = request.data['barangay']
+            if 'sitio' in request.data:
+                request_form.sitio = request.data['sitio']
+
+            request_form.save()
+
+            return Response(
+                {"message": "Request form updated successfully"},
+                status=status.HTTP_200_OK
+            )
+
+        except RequestForm.DoesNotExist:
+            return Response(
+                {"message": "Request form not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {"message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def get(self, request, request_form_id):
+        try:
+            request_form = RequestForm.objects.get(id=request_form_id)
+            
+            # Check if user has permission to view this form
+            if request.user != request_form.user and not request.user.is_staff:
+                return Response(
+                    {"message": "You don't have permission to view this request form"},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            data = {
+                'id': request_form.id,
+                'proponent': request_form.proponent,
+                'barangay': request_form.barangay,
+                'sitio': request_form.sitio,
+                'status': request_form.status,
+                'created_at': request_form.created_at,
+                'user': {
+                    'id': request_form.user.id,
+                    'name': request_form.user.get_full_name(),
+                    'email': request_form.user.email
+                }
+            }
+
+            return Response(data, status=status.HTTP_200_OK)
+
+        except RequestForm.DoesNotExist:
+            return Response(
+                {"message": "Request form not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {"message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

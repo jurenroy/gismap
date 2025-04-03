@@ -327,7 +327,7 @@ class PolygonsSerializer(serializers.ModelSerializer):
                     validated_data['request_form'] = request_form
                 except RequestForm.DoesNotExist:
                     pass
-        
+
         # Create the polygon with or without request_form
         polygon = super().create(validated_data)
         print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")

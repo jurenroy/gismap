@@ -91,14 +91,35 @@ const UserRequestFormsList = ({ userId }) => {
         }
       );
 
+      // Get the filename from the Content-Disposition header if available
+      let filename;
+      if (latestDoc.file) {
+        // Extract just the filename from the URL/path
+        filename = latestDoc.file.split('/').pop().replace(/^http___[^_]+_/, '');
+      } else {
+        filename = `${requestForm.index_code}.pdf`;
+      }
+      
+      const contentDisposition = response.headers['content-disposition'];
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (filenameMatch && filenameMatch[1]) {
+          // Clean up the filename by removing quotes and get just the filename
+          filename = filenameMatch[1].replace(/['"]/g, '').split('/').pop();
+        }
+      }
+
       // Create a URL for the blob and trigger download
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${requestForm.index_code}.pdf`);
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       link.remove();
+
+      // Clean up the URL
+      window.URL.revokeObjectURL(url);
 
       // Refresh the request forms data to get updated opened_at status
       fetchRequestForms();

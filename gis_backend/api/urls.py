@@ -32,6 +32,7 @@ from .views import (
     review_request,
     GeoHazardDocumentUploadView,
     GeoHazardDocumentDownloadView,
+    RequestFormUpdateView,  # Added this line
 )
 
 router = DefaultRouter()
@@ -71,6 +72,7 @@ urlpatterns = [
     path('request-forms/create/', CreateRequestFormView.as_view(), name='create-request-form'),
     path('request-forms/', RequestFormView.as_view(), name='request-forms-list'),
     path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
+    path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),  # Added this line
 
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),

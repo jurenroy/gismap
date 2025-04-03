@@ -225,10 +225,10 @@ class Polygons(models.Model):
         ('LineString', 'LineString'),
         ('Point', 'Point'),
     ]
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, blank=True)
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, null=True, blank=True)
-    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)  
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)
     geometry = models.GeometryField(srid=4326)  # Stores actual geometry (polygon, line, or point)
     geometry_type = models.CharField(max_length=20, choices=GEOMETRY_TYPES, default='Polygon')
     shape_length = models.FloatField(null=True, blank=True)
@@ -241,6 +241,30 @@ class Polygons(models.Model):
         if self.request_form:
             return f"{self.geometry_type} for {self.request_form.index_code}"
         return f"Standalone {self.geometry_type}"
+
+    def save(self, *args, **kwargs):
+        """Override save to calculate shape area, length, and centroid if geometry exists"""
+        if self.geometry:
+            # Convert to a projected CRS for accurate measurements (using UTM Zone 51N - EPSG:32651)
+            geom_utm = self.geometry.transform(32651, clone=True)
+            
+            # Calculate area and length in square meters and meters
+            if self.geometry_type == 'Polygon':
+                self.shape_area = geom_utm.area
+                self.shape_length = geom_utm.length
+            elif self.geometry_type == 'LineString':
+                self.shape_area = None
+                self.shape_length = geom_utm.length
+            elif self.geometry_type == 'Point':
+                self.shape_area = None
+                self.shape_length = None
+
+            # Calculate centroid for latitude and longitude
+            centroid = self.geometry.centroid
+            self.latitude = centroid.y
+            self.longitude = centroid.x
+
+        super().save(*args, **kwargs)
     
     
 
