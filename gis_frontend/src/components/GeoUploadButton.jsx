@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { IoCloudUpload } from "react-icons/io5";
 import * as toGeoJSON from '@mapbox/togeojson';
 import { useMap } from 'react-leaflet';
+import JSZip from 'jszip';
+import shp from 'shpjs';
 
 const GeoUploadButton = () => {
   const map = useMap();
@@ -10,6 +12,35 @@ const GeoUploadButton = () => {
   const [isError, setIsError] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [uploadedLayer, setUploadedLayer] = useState(null);
+
+  /**
+   * Process a zip file containing shapefile data
+   * @param {File} zipFile - The uploaded zip file
+   * @returns {Promise<Object>} GeoJSON data
+   */
+  const processShapefile = async (zipFile) => {
+    try {
+      // Read the zip file as an ArrayBuffer
+      const zipBuffer = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(zipFile);
+      });
+
+      // Convert to GeoJSON using shp.js
+      const geojson = await shp(zipBuffer);
+      
+      if (!geojson || !geojson.features || geojson.features.length === 0) {
+        throw new Error('No valid features found in shapefile');
+      }
+
+      return geojson;
+    } catch (error) {
+      console.error('Error processing shapefile:', error);
+      throw new Error('Failed to process shapefile. Please ensure the zip contains valid shapefile data (.shp, .dbf, .shx files).');
+    }
+  };
 
   /**
    * Calculate the perimeter of a polygon layer
@@ -57,36 +88,41 @@ const GeoUploadButton = () => {
 
       let geoJsonData;
 
-      // Create a FileReader instance
-      const reader = new FileReader();
+      if (fileType === 'zip') {
+        // Process zip file containing shapefile
+        geoJsonData = await processShapefile(file);
+      } else {
+        // Create a FileReader instance
+        const reader = new FileReader();
 
-      geoJsonData = await new Promise((resolve, reject) => {
-        reader.onload = async (e) => {
-          try {
-            const fileContent = e.target.result;
+        geoJsonData = await new Promise((resolve, reject) => {
+          reader.onload = async (e) => {
+            try {
+              const fileContent = e.target.result;
 
-            if (fileType === 'geojson' || fileType === 'json') {
-              // Parse GeoJSON directly
-              resolve(JSON.parse(fileContent));
-            } else if (fileType === 'kml') {
-              // Convert KML to GeoJSON using toGeoJSON library
-              const parser = new window.DOMParser();
-              const kmlDoc = parser.parseFromString(fileContent, 'text/xml');
-              resolve(toGeoJSON.kml(kmlDoc));
-            } else {
-              reject(new Error('Unsupported file type. Please use KML or GeoJSON files.'));
+              if (fileType === 'geojson' || fileType === 'json') {
+                // Parse GeoJSON directly
+                resolve(JSON.parse(fileContent));
+              } else if (fileType === 'kml') {
+                // Convert KML to GeoJSON using toGeoJSON library
+                const parser = new window.DOMParser();
+                const kmlDoc = parser.parseFromString(fileContent, 'text/xml');
+                resolve(toGeoJSON.kml(kmlDoc));
+              } else {
+                reject(new Error('Unsupported file type. Please use ZIP (containing shapefile), KML, or GeoJSON files.'));
+              }
+            } catch (error) {
+              reject(error);
             }
-          } catch (error) {
-            reject(error);
+          };
+
+          reader.onerror = () => reject(new Error('Error reading file'));
+
+          if (fileType === 'geojson' || fileType === 'json' || fileType === 'kml') {
+            reader.readAsText(file);
           }
-        };
-
-        reader.onerror = () => reject(new Error('Error reading file'));
-
-        if (fileType === 'geojson' || fileType === 'json' || fileType === 'kml') {
-          reader.readAsText(file);
-        }
-      });
+        });
+      }
 
       // Create a GeoJSON layer
       const geoJsonLayer = L.geoJSON(geoJsonData, {
@@ -218,7 +254,7 @@ const GeoUploadButton = () => {
     <div className="absolute bottom-20 left-5 z-[1000]">
       <input
         type="file"
-        accept=".kml,.geojson,.json"
+        accept=".zip,.kml,.geojson,.json"
         onChange={handleGeoFileUpload}
         className="hidden"
         id="geo-upload"
@@ -255,7 +291,25 @@ const GeoUploadButton = () => {
         {/* Tooltip */}
         <div className="absolute bottom-full left-3/4 transform -translate-x-1/2 mb-2 mx-6 hidden group-hover:block bg-black text-white text-xs px-2 py-1 rounded-md whitespace-nowrap">
           <p>
-            Upload KML or GeoJSON files to add polygons to the map.
+            <strong>Tip:</strong> For shapefiles, select <strong>all</strong>{" "}
+            companion files:
+          </p>
+          <ul className="list-disc pl-4">
+            <li>
+              <strong>.shp</strong> - Main shapefile (required)
+            </li>
+            <li>
+              <strong>.shx</strong> - Shape index file (required)
+            </li>
+            <li>
+              <strong>.dbf</strong> - Attribute database (required)
+            </li>
+            <li>
+              <strong>.prj</strong> - Projection file (recommended)
+            </li>
+          </ul>
+          <p className="mt-1">
+            Or upload them as a single .zip file.
           </p>
         </div>
       </div>
