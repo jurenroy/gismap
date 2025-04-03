@@ -1,208 +1,193 @@
-// GeoUploadButton Component
-// Provides a button for uploading geospatial files (SHP, KML, GPX, GeoJSON).
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { IoCloudUpload } from "react-icons/io5";
+import * as toGeoJSON from '@mapbox/togeojson';
+import { useMap } from 'react-leaflet';
 
 const GeoUploadButton = () => {
+  const map = useMap();
   const [statusMessage, setStatusMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [uploadedLayer, setUploadedLayer] = useState(null);
+
+  /**
+   * Calculate the perimeter of a polygon layer
+   * @param {L.Polygon} layer - The polygon layer
+   * @returns {number} The perimeter in meters
+   */
+  const calculatePerimeter = (layer) => {
+    try {
+      const latlngs = layer.getLatLngs()[0];
+      let perimeter = 0;
+      
+      for (let i = 0; i < latlngs.length; i++) {
+        const point1 = latlngs[i];
+        const point2 = latlngs[(i + 1) % latlngs.length]; // Wrap around to first point
+        perimeter += point1.distanceTo(point2);
+      }
+      
+      return perimeter;
+    } catch (error) {
+      console.error("Error calculating perimeter:", error);
+      return 0;
+    }
+  };
 
   // Handle the geospatial file upload event
   const handleGeoFileUpload = async (event) => {
-    const files = Array.from(event.target.files);
-    if (!files.length) return;
-
-    // Reset states
-    setIsError(false);
-    setIsLoading(true);
-    setIsSuccess(false);
-
-    // Get the main file (first file)
-    const mainFile = files[0];
-    const fileExtension = mainFile.name.split(".").pop().toLowerCase();
+    const file = event.target.files[0];
+    if (!file) return;
 
     try {
-      // Show appropriate message based on file type
-      let fileTypeMessage = "";
-      switch (fileExtension) {
-        case "shp":
-          fileTypeMessage = "Shapefile";
-          break;
-        case "kml":
-        case "kmz":
-          fileTypeMessage = "KML file";
-          break;
-        case "gpx":
-          fileTypeMessage = "GPX file";
-          break;
-        case "geojson":
-        case "json":
-          fileTypeMessage = "GeoJSON file";
-          break;
-        case "zip":
-          fileTypeMessage = "ZIP archive";
-          break;
-        default:
-          fileTypeMessage = "geospatial file";
-      }
+      setIsLoading(true);
+      setIsError(false);
 
-      setStatusMessage(`Uploading ${fileTypeMessage} (${mainFile.name})...`);
-
-      // Create a FormData object to send the files
-      const formData = new FormData();
-
-      // For shapefiles, check if we have all required files
-      if (fileExtension === "shp") {
-        // Check if we have the required companion files (.shx, .dbf, .prj)
-        const requiredExtensions = ["shx", "dbf", "prj"];
-        const uploadedExtensions = files.map((f) =>
-          f.name.split(".").pop().toLowerCase()
-        );
-        const missingExtensions = requiredExtensions.filter(
-          (ext) => !uploadedExtensions.includes(ext)
-        );
-
-        if (missingExtensions.length > 0) {
-          console.warn(
-            `Missing companion files for shapefile: ${missingExtensions.join(
-              ", "
-            )}`
-          );
-          setStatusMessage(
-            `Warning: Missing recommended files (${missingExtensions.join(
-              ", "
-            )}). Upload may still work but might have issues.`
-          );
-          // Continue with upload anyway, as the backend will try to handle it
-        }
-
-        // Add the main file
-        formData.append("geofile", mainFile);
-
-        // Add all other files as additional_files
-        files.slice(1).forEach((file) => {
-          formData.append("additional_files", file);
-        });
+      // Clear any existing layers
+      if (window.drawnItemsLayerGroup) {
+        window.drawnItemsLayerGroup.clearLayers();
       } else {
-        // For non-shapefile formats, just upload the main file
-        formData.append("geofile", mainFile);
+        // Initialize if not exists
+        window.drawnItemsLayerGroup = L.featureGroup().addTo(map);
       }
 
-      // Send the file(s) to the backend
-      const response = await fetch(
-        `${
-          import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-        }/api/upload-geo/`,
-        {
-          method: "POST",
-          body: formData,
-          headers: {
-            // Don't set Content-Type header as it's automatically set with the correct boundary for FormData
-            // Include authentication token if available
-            ...(localStorage.getItem("access_token") && {
-              Authorization: `JWT ${localStorage.getItem("access_token")}`,
-            }),
-          },
-        }
-      );
+      // Process the file based on its type
+      const fileType = file.name.split('.').pop().toLowerCase();
+      localStorage.setItem("uploaded_file_type", fileType);
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error("Upload error response:", errorData);
+      let geoJsonData;
 
-        // Set error flag
-        setIsError(true);
+      // Create a FileReader instance
+      const reader = new FileReader();
 
-        // Provide a helpful error message based on the error
-        if (errorData.detail) {
-          if (errorData.detail.includes("shapefile")) {
-            throw new Error(`Failed to process shapefile: ${errorData.detail}`);
-          } else if (
-            errorData.detail.includes("CRS") ||
-            errorData.detail.includes("crs")
-          ) {
-            throw new Error(
-              `Coordinate system error: ${errorData.detail}. The file may be missing projection information.`
-            );
-          } else if (errorData.detail.includes("No features found")) {
-            throw new Error(
-              `The uploaded file contains no valid geographic features.`
-            );
-          } else if (errorData.detail.includes("companion files")) {
-            throw new Error(`Missing files: ${errorData.detail}`);
-          } else if (
-            errorData.detail.includes("os") ||
-            errorData.detail.includes("variable")
-          ) {
-            // Server-side error
-            throw new Error(
-              `Server error: Please contact the administrator. Technical details: ${errorData.detail}`
-            );
-          } else if (errorData.detail.includes("valid geometry")) {
-            throw new Error(
-              `Invalid geometry: The file doesn't contain valid geometry data. Please check if your shapefile is correctly formatted.`
-            );
-          } else {
-            throw new Error(
-              `Failed to process ${fileTypeMessage}: ${errorData.detail}`
-            );
+      geoJsonData = await new Promise((resolve, reject) => {
+        reader.onload = async (e) => {
+          try {
+            const fileContent = e.target.result;
+
+            if (fileType === 'geojson' || fileType === 'json') {
+              // Parse GeoJSON directly
+              resolve(JSON.parse(fileContent));
+            } else if (fileType === 'kml') {
+              // Convert KML to GeoJSON using toGeoJSON library
+              const parser = new window.DOMParser();
+              const kmlDoc = parser.parseFromString(fileContent, 'text/xml');
+              resolve(toGeoJSON.kml(kmlDoc));
+            } else {
+              reject(new Error('Unsupported file type. Please use KML or GeoJSON files.'));
+            }
+          } catch (error) {
+            reject(error);
           }
-        } else {
-          throw new Error(
-            `Failed to upload file: ${response.statusText} - ${JSON.stringify(
-              errorData
-            )}`
-          );
+        };
+
+        reader.onerror = () => reject(new Error('Error reading file'));
+
+        if (fileType === 'geojson' || fileType === 'json' || fileType === 'kml') {
+          reader.readAsText(file);
         }
-      }
+      });
 
-      // Parse the response
-      const data = await response.json();
-      console.log("Upload response:", data);
+      // Create a GeoJSON layer
+      const geoJsonLayer = L.geoJSON(geoJsonData, {
+        style: {
+          color: '#E52020',
+          fillColor: '#FB4141',
+          fillOpacity: 0.5,
+          weight: 3
+        },
+        onEachFeature: (feature, layer) => {
+          if (layer instanceof L.Polygon) {
+            const latlngs = layer.getLatLngs()[0];
+            const area = L.GeometryUtil.geodesicArea(latlngs);
+            const perimeter = calculatePerimeter(layer);
+            
+            // Store metrics in feature properties
+            feature.properties.shape_area = area.toFixed(7);
+            feature.properties.shape_leng = perimeter.toFixed(8);
+            
+            // Get center coordinates
+            const center = layer.getBounds().getCenter();
+            feature.properties.latitude = center.lat;
+            feature.properties.longitude = center.lng;
 
-      // Check if this is a shapefile saved for admin review
-      if (data.message && data.message.includes("admin review")) {
-        // Show success message with note about admin review
-        setStatusMessage(
-          <div
-            className={`mt-2 ml-2 p-2 rounded-lg text-sm bg-green-100 text-green-800`}
-          >
-            File uploaded successfully! The shapefile has been saved for admin
-            review (ID: ${data.upload_id}).
-          </div>
-        );
-        setIsLoading(false);
-        setIsSuccess(true);
-      } else {
-        console.log("Geospatial file uploaded successfully:", data);
+            // Store in localStorage for submission
+            localStorage.setItem("shape_area", area.toFixed(7));
+            localStorage.setItem("shape_length", perimeter.toFixed(8));
+            localStorage.setItem("latitude", center.lat.toFixed(6));
+            localStorage.setItem("longitude", center.lng.toFixed(6));
+            localStorage.setItem("geometry_type", "Polygon");
+            localStorage.setItem("polygonCompleted", "true");
+            localStorage.setItem("geo_file_uploaded", "true");
 
-        // Set localStorage flag for PolygonSubmitButton to detect
-        localStorage.setItem("geo_file_uploaded", "true");
+            // Store the actual coordinates for the polygon
+            const coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
+            // Ensure the polygon is closed (first and last points are the same)
+            if (coordinates.length > 0 && 
+                (coordinates[0][0] !== coordinates[coordinates.length - 1][0] || 
+                 coordinates[0][1] !== coordinates[coordinates.length - 1][1])) {
+              coordinates.push([coordinates[0][0], coordinates[0][1]]);
+            }
+            localStorage.setItem("coordinates", JSON.stringify(coordinates));
 
-        // Dispatch a custom event to notify DrawingTools to load the uploaded data
-        const uploadEvent = new CustomEvent("geoFileUploaded", {
-          detail: data,
-        });
-        document.dispatchEvent(uploadEvent);
+            // Store polygon data for submission
+            const drawnPolygons = [{
+              type: "Feature",
+              geometry: {
+                type: "Polygon",
+                coordinates: [coordinates]
+              },
+              properties: {
+                shape_area: area.toFixed(7),
+                shape_length: perimeter.toFixed(8),
+                latitude: center.lat.toFixed(6),
+                longitude: center.lng.toFixed(6)
+              }
+            }];
+            localStorage.setItem("drawn_polygons", JSON.stringify(drawnPolygons));
 
-        setStatusMessage(
-          <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
-            {fileTypeMessage} uploaded successfully!
-          </div>
-        );
-        setIsLoading(false);
-        setIsSuccess(true);
-      }
+            // Store the layer in React state
+            setUploadedLayer(layer);
 
-      // Clear message after 5 seconds
+            // Create popup content
+            const popupContent = `<div class="popup-content m-2">
+              <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter.toFixed(8)} m</span></p>
+              <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area.toFixed(7)} m²</span></p>
+              <p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
+              <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>
+            </div>`;
+            layer.bindPopup(popupContent);
+          }
+        }
+      });
+
+      // Add to map and fit bounds
+      window.drawnItemsLayerGroup.addLayer(geoJsonLayer);
+      const bounds = geoJsonLayer.getBounds();
+      map.fitBounds(bounds);
+
+      // Count the number of polygons
+      let polygonCount = 0;
+      geoJsonLayer.eachLayer(() => {
+        polygonCount++;
+      });
+
+      setStatusMessage(
+        <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
+          {`${polygonCount} polygon(s) drawn`}
+        </div>
+      );
+      setIsLoading(false);
+      setIsSuccess(true);
+
+      // Clear success message after 2 seconds
       setTimeout(() => {
         setStatusMessage("");
-      }, 5000);
+        setIsSuccess(false);
+      }, 2000);
+
     } catch (error) {
-      console.error("Error uploading file:", error);
+      console.error("Error processing file:", error);
       setIsError(true);
       setStatusMessage(
         <div className="p-4 rounded-lg text-sm bg-red-100 text-red-800 w-[30%] overflow-wrap break-word word-wrap">
@@ -210,27 +195,33 @@ const GeoUploadButton = () => {
         </div>
       );
 
-      // Keep error message visible longer (10 seconds)
+      // Clear error message after 2 seconds
       setTimeout(() => {
         setStatusMessage("");
         setIsError(false);
-      }, 10000);
+      }, 2000);
     } finally {
       setIsLoading(false);
       // Reset the file input
-      event.target.value = "";
+      event.target.value = '';
     }
   };
+
+  // Add the layer to window.drawnItemsLayerGroup when it changes
+  useEffect(() => {
+    if (uploadedLayer && window.drawnItemsLayerGroup) {
+      window.drawnItemsLayerGroup.addLayer(uploadedLayer);
+    }
+  }, [uploadedLayer]);
 
   return (
     <div className="absolute bottom-20 left-5 z-[1000]">
       <input
         type="file"
-        accept=".shp,.shx,.dbf,.prj,.zip,.kml,.kmz,.gpx,.geojson,.json"
+        accept=".kml,.geojson,.json"
         onChange={handleGeoFileUpload}
         className="hidden"
         id="geo-upload"
-        multiple
       />
       <div className="relative group">
         {/* Success/Error Message */}
@@ -264,25 +255,7 @@ const GeoUploadButton = () => {
         {/* Tooltip */}
         <div className="absolute bottom-full left-3/4 transform -translate-x-1/2 mb-2 mx-6 hidden group-hover:block bg-black text-white text-xs px-2 py-1 rounded-md whitespace-nowrap">
           <p>
-            <strong>Tip:</strong> For shapefiles, select <strong>all</strong>{" "}
-            companion files:
-          </p>
-          <ul className="list-disc pl-4">
-            <li>
-              <strong>.shp</strong> - Main shapefile (required)
-            </li>
-            <li>
-              <strong>.shx</strong> - Shape index file (required)
-            </li>
-            <li>
-              <strong>.dbf</strong> - Attribute database (required)
-            </li>
-            <li>
-              <strong>.prj</strong> - Projection file (recommended)
-            </li>
-          </ul>
-          <p className="mt-1">
-            Or upload them as a single .zip, .kmz, or .gpx file.
+            Upload KML or GeoJSON files to add polygons to the map.
           </p>
         </div>
       </div>
