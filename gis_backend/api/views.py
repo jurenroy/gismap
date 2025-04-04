@@ -2502,7 +2502,7 @@ class AdminStatsView(APIView):
 
 # Only the superadmin can see this section on there own homepage
 class ActivityLogListView(generics.ListAPIView):
-    queryset = ActivityLog.objects.all().order_by('-timestamp')
+    queryset = ActivityLog.objects.select_related('staff', 'request_form', 'request_form__user').order_by('-timestamp')
     serializer_class = ActivityLogSerializer
     def get(self, request, *args, **kwargs):
         if request.user.role_id != 1:

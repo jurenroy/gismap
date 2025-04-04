@@ -288,12 +288,18 @@ class ActivityLog(models.Model):
     )
     staff = models.ForeignKey(User, on_delete=models.CASCADE, related_name='activity_logs')
     action = models.CharField(max_length=50, choices=ACTION_CHOICES)
-    request_id = models.IntegerField()
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name='activity_logs', null=True)
     timestamp = models.DateTimeField(auto_now_add=True)
     details = models.TextField(blank=True, null=True)
-    
+
     def __str__(self):
-        return f"{self.staff.username} - {self.action} - {self.request_id}"
+        return f"{self.staff.get_full_name()} {self.get_action_display()} at {self.timestamp}"
+
+    @property
+    def formatted_action(self):
+        if self.request_form:
+            return self.action.replace(str(self.request_form.id), self.request_form.index_code)
+        return self.action
 
 class GeoHazardCertificates(models.Model):
     request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="geo_hazard_certificates")

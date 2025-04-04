@@ -31,7 +31,7 @@ def log_request_form_action(sender, instance, created, update_fields, **kwargs):
             ActivityLog.objects.create(
                 staff=staff,
                 action=action,
-                request_id=instance.id,
+                request_form=instance,
                 details=details
             )
             logger.info(f"Signal: Created ActivityLog for request {instance.id} - {action}")

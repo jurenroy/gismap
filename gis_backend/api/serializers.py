@@ -412,7 +412,7 @@ class ActivityLogSerializer(ModelSerializer):
 
     class Meta:
         model = ActivityLog
-        fields = ['id', 'staff_first_name', 'staff_last_name', 'action', 'request_id', 'timestamp', 'details']
+        fields = ['id', 'staff_first_name', 'staff_last_name', 'action', 'request_form', 'timestamp', 'details']
 
     def get_staff_first_name(self, obj):
         return obj.staff.first_name if obj.staff else ""
@@ -422,20 +422,34 @@ class ActivityLogSerializer(ModelSerializer):
 
     def get_details(self, obj):
         try:
-            request_form = RequestForm.objects.get(id=obj.request_id)
-            requester = request_form.user  # Assuming RequestForm has a user FK
+            # Get staff name
             staff_name = f"{obj.staff.first_name} {obj.staff.last_name}" if obj.staff else "Unknown Staff"
-            requester_name = f"{requester.first_name} {requester.last_name}" if requester else "Unknown User"
+            
+            # Get request form details
+            if obj.request_form:
+                index_code = obj.request_form.index_code
+                requester = obj.request_form.user
+                if requester:
+                    requester_name = f"{requester.first_name} {requester.last_name}"
+                else:
+                    requester_name = "Unknown User"
+            else:
+                index_code = "Unknown"
+                requester_name = "Unknown User"
+            
+            # Map action to past tense
             action_map = {
                 'REVIEW': 'reviewed',
                 'APPROVE': 'approved',
                 'REJECT': 'rejected'
             }
             action = action_map.get(obj.action, obj.action.lower())
-            return f"{staff_name} {action} request {obj.request_id} for {requester_name}"
-        except RequestForm.DoesNotExist:
-            logger.warning(f"RequestForm {obj.request_id} not found for ActivityLog {obj.id}")
-            return obj.details  # Fallback to original details
+            
+            # Format the details string
+            return f"{staff_name} {action} {index_code} for {requester_name}"
+        except Exception as e:
+            logger.warning(f"Error formatting details for ActivityLog {obj.id}: {str(e)}")
+            return obj.details or "Action details not available"
 
 class ActivityLogListView(generics.ListAPIView):
     queryset = ActivityLog.objects.all().order_by('-timestamp')

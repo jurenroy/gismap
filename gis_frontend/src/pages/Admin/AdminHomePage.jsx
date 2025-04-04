@@ -1147,51 +1147,6 @@ const AdminHomePage = () => {
             </div>
           </div>
         </div>
-
-        {/* Activity Log Modal
-        {selectedLog && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
-              <div className="p-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-xl font-bold text-[#213555]">
-                    Activity Details for {selectedLog.staff_name}
-                  </h3>
-                  <button
-                    onClick={() => setSelectedLog(null)}
-                    className="text-gray-400 hover:text-gray-500"
-                  >
-                    <FaTimes className="h-6 w-6" />
-                  </button>
-                </div>
-                <div className="space-y-4">
-                  <p>
-                    <strong>Date:</strong>{" "}
-                    {new Date(selectedLog.timestamp).toLocaleString("en-US", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                      timeZone: "Asia/Singapore"
-                    })}{' '}
-                    ||{' '}
-                    {new Date(selectedLog.timestamp).toLocaleTimeString("en-US", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: true,
-                      timeZone: "Asia/Singapore"
-                    })}
-                  </p>
-                  <p>
-                    <strong>Action:</strong> {selectedLog.action}
-                  </p>
-                  <p>
-                    <strong>Details:</strong> {selectedLog.details}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )} */}
       </div>
 
       <AdminDetailsModal
