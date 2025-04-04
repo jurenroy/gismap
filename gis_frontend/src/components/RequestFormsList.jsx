@@ -42,13 +42,13 @@ const RequestFormsList = ({
     showTextInput: false,
     textInputLabel: "",
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [uploadingPdf, setUploadingPdf] = useState(null);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [pdfModalConfig, setPdfModalConfig] = useState({
     title: "",
     message: "",
-    type: "success"
+    type: "success",
   });
   const [rejectionMessage, setRejectionMessage] = useState("");
 
@@ -67,15 +67,18 @@ const RequestFormsList = ({
 
   useEffect(() => {
     // First filter by status
-    const statusFiltered = requestForms.filter(form => 
-      form.status === filter.toLowerCase().replace(" ", "_") || filter === 'All'
+    const statusFiltered = requestForms.filter(
+      (form) =>
+        form.status === filter.toLowerCase().replace(" ", "_") ||
+        filter === "All"
     );
 
     // Then filter by search query
-    const searchFiltered = statusFiltered.filter(form =>
-      form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    const searchFiltered = statusFiltered.filter(
+      (form) =>
+        form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     setFilteredForms(searchFiltered);
@@ -99,31 +102,40 @@ const RequestFormsList = ({
         },
       });
 
-      console.log('Fetch response:', response.data); // Debug log
+      console.log("Fetch response:", response.data); // Debug log
 
       // Map the response data to include review_documents
       const mappedForms = response.data.request_forms.map((form) => ({
         ...form,
-        reviewer: form.status === "on_review" ? {
-          id: form.reviewing_staff_id,
-          name: form.reviewing_staff_name || "Unknown Staff",
-          username: form.reviewing_staff_username,
-        } : null,
-        approver: form.status === "approved" ? {
-          id: form.approved_by_id,
-          name: form.approved_by_name || "Unknown Staff",
-          username: form.approved_by_username,
-        } : null,
-        rejected_by: form.status === "rejected" ? {
-          id: form.rejected_by_id,
-          name: form.rejected_by_name || "Unknown Staff",
-          username: form.rejected_by_username,
-        } : null,
+        reviewer:
+          form.status === "on_review"
+            ? {
+                id: form.reviewing_staff_id,
+                name: form.reviewing_staff_name || "Unknown Staff",
+                username: form.reviewing_staff_username,
+              }
+            : null,
+        approver:
+          form.status === "approved"
+            ? {
+                id: form.approved_by_id,
+                name: form.approved_by_name || "Unknown Staff",
+                username: form.approved_by_username,
+              }
+            : null,
+        rejected_by:
+          form.status === "rejected"
+            ? {
+                id: form.rejected_by_id,
+                name: form.rejected_by_name || "Unknown Staff",
+                username: form.rejected_by_username,
+              }
+            : null,
         review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
       }));
 
       setRequestForms(mappedForms);
-      console.log('Mapped forms:', mappedForms); // Debug log
+      console.log("Mapped forms:", mappedForms); // Debug log
     } catch (error) {
       console.error("Error fetching request forms:", error);
       toast.error("Failed to fetch request forms");
@@ -144,7 +156,9 @@ const RequestFormsList = ({
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
@@ -171,7 +185,9 @@ const RequestFormsList = ({
   const handleApprove = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/approve/`,
         {},
@@ -200,10 +216,12 @@ const RequestFormsList = ({
       toast.error("Please provide a rejection message");
       return;
     }
-    
+
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       if (!token) {
         toast.error("Authentication token not found");
         return;
@@ -220,7 +238,12 @@ const RequestFormsList = ({
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "rejected", rejected_by: rejecter, rejection_message: message }
+              ? {
+                  ...form,
+                  status: "rejected",
+                  rejected_by: rejecter,
+                  rejection_message: message,
+                }
               : form
           )
         );
@@ -233,7 +256,9 @@ const RequestFormsList = ({
       if (error.response?.status === 401) {
         toast.error("Your session has expired. Please log in again.");
       } else {
-        toast.error(error.response?.data?.error || "Failed to reject request form");
+        toast.error(
+          error.response?.data?.error || "Failed to reject request form"
+        );
       }
     } finally {
       setProcessingId(null);
@@ -258,9 +283,44 @@ const RequestFormsList = ({
     }
   };
 
-  const handleViewDetails = (form) => {
-    setSelectedForm(form);
-    setIsPopupOpen(true);
+  const handleViewDetails = async (form) => {
+    try {
+      // Mark form as read
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      await axios.post(
+        `${API_URL}/api/unread-forms/${form.id}/`,  // Use the correct endpoint with form_id in URL
+        {},  // Empty body since form_id is in URL
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+  
+      // Update local state
+      setRequestForms((prevForms) =>
+        prevForms.map((f) =>
+          f.id === form.id
+            ? {
+                ...f,
+                read_by: [
+                  ...(f.read_by || []),
+                  localStorage.getItem("adminUserId"),
+                ],
+              }
+            : f
+        )
+      );
+  
+      // Show form details
+      setSelectedForm(form);
+      setIsPopupOpen(true);
+    } catch (error) {
+      console.error("Error marking form as read:", error);
+      // Still show the form even if marking as read fails
+      setSelectedForm(form);
+      setIsPopupOpen(true);
+    }
   };
 
   const closePopup = () => {
@@ -274,7 +334,9 @@ const RequestFormsList = ({
       case "on_review":
         return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
       case "approved":
-        return `Approved (By: ${form.approved_by?.name || form.approved_by_name || "Unknown Staff"})`;
+        return `Approved (By: ${
+          form.approved_by?.name || form.approved_by_name || "Unknown Staff"
+        })`;
       case "rejected":
         return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`;
       default:
@@ -361,7 +423,7 @@ const RequestFormsList = ({
   const handlePdfUpload = async (event, formId) => {
     event.stopPropagation();
     const file = event.target.files[0];
-    
+
     if (!file) {
       toast.error("Please select a PDF file to upload");
       return;
@@ -375,10 +437,12 @@ const RequestFormsList = ({
     setUploadingPdf(formId);
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("document_type", 'geohazard_certificate');
+    formData.append("document_type", "geohazard_certificate");
 
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/request-forms/${formId}/review-document/`,
         formData,
@@ -390,28 +454,31 @@ const RequestFormsList = ({
         }
       );
 
-      console.log('Upload response:', response.data); // Debug log
+      console.log("Upload response:", response.data); // Debug log
 
       if (response.status === 201) {
         toast.success(`Geohazard Certificate PDF uploaded successfully`);
-        
+
         // Fetch all forms to ensure we have the latest data
         await fetchRequestForms();
 
         // Double check if the document was properly attached
-        const updatedForm = requestForms.find(f => f.id === formId);
-        console.log('Updated form after fetch:', updatedForm);
+        const updatedForm = requestForms.find((f) => f.id === formId);
+        console.log("Updated form after fetch:", updatedForm);
         if (updatedForm?.review_documents?.length > 0) {
-          console.log('Review documents after update:', updatedForm.review_documents);
+          console.log(
+            "Review documents after update:",
+            updatedForm.review_documents
+          );
         } else {
-          console.log('No review documents found after update');
+          console.log("No review documents found after update");
         }
       }
     } catch (error) {
       console.error("Error uploading PDF:", error);
       console.error("Error response:", error.response?.data); // Debug log
       let errorMessage = "Failed to upload PDF";
-      
+
       if (error.response) {
         if (error.response.data && error.response.data.error) {
           errorMessage = error.response.data.error;
@@ -423,41 +490,42 @@ const RequestFormsList = ({
       } else if (error.request) {
         errorMessage = "Server is not responding. Please try again later";
       }
-      
+
       toast.error(errorMessage);
     } finally {
       setUploadingPdf(null);
-      event.target.value = '';
+      event.target.value = "";
     }
   };
 
   const handlePdfDownload = async (documentId) => {
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await axios.get(
         `${API_URL}/review-documents/${documentId}/download/`,
         {
           headers: {
             Authorization: `JWT ${token}`,
           },
-          responseType: 'blob',
+          responseType: "blob",
         }
       );
 
       // Create blob link to download
       const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
-      link.setAttribute('download', 'geohazard-certificate.pdf');
+      link.setAttribute("download", "geohazard-certificate.pdf");
       document.body.appendChild(link);
       link.click();
       link.remove();
 
       // Refresh the request forms data to get updated opened_at status
       fetchRequestForms();
-      
     } catch (error) {
-      console.error('Error downloading PDF:', error);
+      console.error("Error downloading PDF:", error);
       toast.error("Failed to download PDF. Please try again.");
     }
   };
@@ -554,55 +622,108 @@ const RequestFormsList = ({
                   <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    
-                  </th>
+                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredForms.map((form) => (
                   <tr
                     key={form.id}
-                    className="hover:bg-gray-50 cursor-pointer"
+                    className={`hover:bg-gray-50 cursor-pointer transition-colors duration-150 ${
+                      !form.read_by?.includes(
+                        localStorage.getItem("adminUserId")
+                      )
+                        ? "bg-blue-50 font-medium"
+                        : "bg-white"
+                    }`}
                     onClick={() => handleViewDetails(form)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div
-                        className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                          form.status
-                        )}`}
-                      >
-                        {getStatusDisplay(form)}
+                      <div className="flex items-center justify-center space-x-2">
+                        <span
+                          className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                            form.status
+                          )}`}
+                        >
+                          {getStatusDisplay(form)}
+                        </span>
+                        {!form.read_by?.includes(
+                          localStorage.getItem("adminUserId")
+                        ) && (
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">
+                            New
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm font-medium text-gray-900">
+                      <div
+                        className={`text-sm ${
+                          !form.read_by?.includes(
+                            localStorage.getItem("adminUserId")
+                          )
+                            ? "text-blue-700"
+                            : "text-gray-900"
+                        }`}
+                      >
                         {form.index_code}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
+                      <div
+                        className={`text-sm ${
+                          !form.read_by?.includes(
+                            localStorage.getItem("adminUserId")
+                          )
+                            ? "text-blue-700"
+                            : "text-gray-900"
+                        }`}
+                      >
                         {form.user_name || "Unknown User"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
+                      <div
+                        className={`text-sm ${
+                          !form.read_by?.includes(
+                            localStorage.getItem("adminUserId")
+                          )
+                            ? "text-blue-700"
+                            : "text-gray-900"
+                        }`}
+                      >
                         {form.user_email || "Not specified"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
+                      <div
+                        className={`text-sm ${
+                          !form.read_by?.includes(
+                            localStorage.getItem("adminUserId")
+                          )
+                            ? "text-blue-700"
+                            : "text-gray-900"
+                        }`}
+                      >
                         {form.transaction_type || "Not specified"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
+                      <div
+                        className={`text-sm ${
+                          !form.read_by?.includes(
+                            localStorage.getItem("adminUserId")
+                          )
+                            ? "text-blue-700"
+                            : "text-gray-900"
+                        }`}
+                      >
                         {new Date(form.created_at).toLocaleString("en-US", {
-                          year: 'numeric',
-                          month: 'long',
-                          day: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit'
+                          year: "numeric",
+                          month: "long",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
                       </div>
                     </td>
@@ -633,24 +754,40 @@ const RequestFormsList = ({
                               key={`approve-${form.id}`}
                               onClick={(e) => {
                                 e.stopPropagation(); // Prevent row click event
-                                console.log('Form data:', form); // Debug log
-                                console.log('Geo hazard certificates:', form.geo_hazard_certificates); // Debug log
-                                const hasGeohazardCert = form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0;
-                                console.log('Has geohazard certificate:', hasGeohazardCert); // Debug log
+                                console.log("Form data:", form); // Debug log
+                                console.log(
+                                  "Geo hazard certificates:",
+                                  form.geo_hazard_certificates
+                                ); // Debug log
+                                const hasGeohazardCert =
+                                  form.geo_hazard_certificates &&
+                                  form.geo_hazard_certificates.length > 0;
+                                console.log(
+                                  "Has geohazard certificate:",
+                                  hasGeohazardCert
+                                ); // Debug log
                                 if (!hasGeohazardCert) {
-                                  toast.error('Please upload the Geohazard Certificate PDF before approving');
+                                  toast.error(
+                                    "Please upload the Geohazard Certificate PDF before approving"
+                                  );
                                   return;
                                 }
                                 handleActionClick("approve", form.id);
                               }}
-                              disabled={!form.geo_hazard_certificates || form.geo_hazard_certificates.length === 0 || processingId === form.id}
+                              disabled={
+                                !form.geo_hazard_certificates ||
+                                form.geo_hazard_certificates.length === 0 ||
+                                processingId === form.id
+                              }
                               className={`${
-                                form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0
-                                  ? 'text-green-600 hover:text-green-900'
-                                  : 'text-gray-400'
+                                form.geo_hazard_certificates &&
+                                form.geo_hazard_certificates.length > 0
+                                  ? "text-green-600 hover:text-green-900"
+                                  : "text-gray-400"
                               } disabled:opacity-50 cursor-pointer`}
                               title={
-                                form.geo_hazard_certificates && form.geo_hazard_certificates.length > 0
+                                form.geo_hazard_certificates &&
+                                form.geo_hazard_certificates.length > 0
                                   ? "Approve"
                                   : "Upload Geohazard Certificate PDF first"
                               }
@@ -682,32 +819,36 @@ const RequestFormsList = ({
 
                         {form.status === "approved" && (
                           <span className="text-gray-400">
-                            {form.geo_hazard_certificates?.length > 0 
-                              ? (form.geo_hazard_certificates[0].opened_at 
-                                  ? `Opened: ${new Date(form.geo_hazard_certificates[0].opened_at).toLocaleString("en-US", {
-                                      year: 'numeric',
-                                      month: 'long',
-                                      day: '2-digit',
-                                      hour: '2-digit',
-                                      minute: '2-digit'
-                                    })}` 
-                                  : "Not Yet Opened")
+                            {form.geo_hazard_certificates?.length > 0
+                              ? form.geo_hazard_certificates[0].opened_at
+                                ? `Opened: ${new Date(
+                                    form.geo_hazard_certificates[0].opened_at
+                                  ).toLocaleString("en-US", {
+                                    year: "numeric",
+                                    month: "long",
+                                    day: "2-digit",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}`
+                                : "Not Yet Opened"
                               : "Pending Certificate"}
                           </span>
                         )}
 
                         {form.status === "rejected" && (
                           <div className="mt-2">
-                            <p className="text-sm text-red-500 font-semibold">Rejected</p>
+                            <p className="text-sm text-red-500 font-semibold">
+                              Rejected
+                            </p>
                           </div>
                         )}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="flex justify-center space-x-2">
-                        {form.status === 'on_review' && (
-                          <label 
-                            className="cursor-pointer mx-1" 
+                        {form.status === "on_review" && (
+                          <label
+                            className="cursor-pointer mx-1"
                             title="Upload Review PDF"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -720,7 +861,9 @@ const RequestFormsList = ({
                             {uploadingPdf === form.id ? (
                               <FaSpinner className="animate-spin text-blue-500" />
                             ) : (
-                              <p className="text-blue-500 hover:text-blue-700">Upload PDF</p>
+                              <p className="text-blue-500 hover:text-blue-700">
+                                Upload PDF
+                              </p>
                             )}
                           </label>
                         )}
@@ -732,7 +875,11 @@ const RequestFormsList = ({
                               handlePdfDownload(doc.id);
                             }}
                             className="mx-1"
-                            title={`Download ${doc.document_type === 'geohazard_certificate' ? 'Geohazard Certificate' : 'Rejection'} PDF`}
+                            title={`Download ${
+                              doc.document_type === "geohazard_certificate"
+                                ? "Geohazard Certificate"
+                                : "Rejection"
+                            } PDF`}
                           >
                             {/* button unta para sa review file for staff side to see if sakto ba ang file na upload <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} /> */}
                           </button>

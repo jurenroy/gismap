@@ -83,7 +83,8 @@ const NavBar = () => {
           .then((response) => {
             // Use first_name and last_name instead of username
             const { first_name, last_name } = response.data;
-            const fullName = `${first_name || ""} ${last_name || ""}`.trim() || "Staff";
+            const fullName =
+              `${first_name || ""} ${last_name || ""}`.trim() || "Staff";
             setStaffFullName(fullName);
           })
           .catch((error) => {
@@ -193,21 +194,15 @@ const NavBar = () => {
                   </div>
                 </div>
                 <div className="px-4 py-2 space-y-1">
-                  <button
-                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
-                  >
+                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
                     <FaUserCircle className="text-gray-500" />
                     <span>Profile</span>
                   </button>
-                  <button
-                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
-                  >
+                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
                     <FaCog className="text-gray-500" />
                     <span>Settings</span>
                   </button>
-                  <button
-                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
-                  >
+                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
                     <FaQuestionCircle className="text-gray-500" />
                     <span>Help Center</span>
                   </button>
@@ -301,6 +296,13 @@ const StaffHomePage = () => {
     pendingCertificates: 0,
     finishedCertificates: 0,
   });
+  const [unreadCounts, setUnreadCounts] = useState({
+    Pending: 0,
+    "On Review": 0,
+    Rejected: 0,
+    Approved: 0,
+    All: 0,
+  });
   const [statsLoading, setStatsLoading] = useState(false);
 
   // Fetch system statistics
@@ -327,6 +329,29 @@ const StaffHomePage = () => {
       });
     } finally {
       setStatsLoading(false);
+    }
+  };
+
+  // Fetch unread counts
+  const fetchUnreadCounts = async () => {
+    try {
+      const response = await api.get("/api/unread-forms/", {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("adminAccessToken")}`,
+        },
+      });
+      console.log("Unread counts response:", response.data);
+      setUnreadCounts(response.data);
+    } catch (error) {
+      console.error("Error fetching unread counts:", error);
+      // Reset counts on error
+      setUnreadCounts({
+        Pending: 0,
+        "On Review": 0,
+        Rejected: 0,
+        Approved: 0,
+        All: 0,
+      });
     }
   };
 
@@ -363,6 +388,7 @@ const StaffHomePage = () => {
 
     checkAuth();
     fetchStats();
+    fetchUnreadCounts();
   }, [navigate]);
 
   if (isLoading) {
@@ -440,13 +466,22 @@ const StaffHomePage = () => {
               <button
                 key={filter}
                 onClick={() => setActiveFilter(filter)}
-                className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 ${
+                className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 relative ${
                   activeFilter === filter
                     ? "bg-[#213555] text-white"
                     : "bg-white text-[#213555] hover:bg-gray-100"
                 }`}
               >
                 {filter}
+                {unreadCounts[filter] > 0 && (
+                  <span
+                    className={`absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center ${
+                      activeFilter === filter ? "border border-white" : ""
+                    }`}
+                  >
+                    {unreadCounts[filter]}
+                  </span>
+                )}
               </button>
             )
           )}

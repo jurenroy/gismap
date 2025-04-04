@@ -25,7 +25,8 @@ from api.views import (
     StaffDashboardView,
     StaffRegistrationView,
     StaffApprovalView,
-    ApprovedStaffView
+    ApprovedStaffView,
+    UnreadFormsView
 )
 from rest_framework.routers import DefaultRouter
 from rest_framework import permissions
@@ -75,6 +76,10 @@ urlpatterns = [
     path('staff/approve/<int:user_id>/', StaffApprovalView.as_view(), name='staff-approve'),
     path('staff/approved/', ApprovedStaffView.as_view(), name='staff-approved'),
     path('staff/approved/<int:user_id>/', ApprovedStaffView.as_view(), name='staff-toggle-status'),
+
+    # Unread forms routes
+    path('api/unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
+    path('api/unread-forms/<uuid:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
 
     # API Documentation
     path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),

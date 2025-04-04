@@ -2128,6 +2128,54 @@ class StaffDashboardView(generics.RetrieveAPIView):
                 status=500
             )
 
+class UnreadFormsView(APIView):
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [JWTAuthentication]
+
+    def get(self, request):
+        try:
+            user = request.user
+            logger.info(f"Getting unread forms count for user: {user.username}")
+
+            if not request.user.is_authenticated:
+                return Response({
+                    'error': 'Authentication required'
+                }, status=401)
+
+            unread_forms = RequestForm.objects.exclude(read_by=user)
+            counts = {
+                'Pending': unread_forms.filter(status='pending').count(),
+                'On Review': unread_forms.filter(status='on_review').count(),
+                'Rejected': unread_forms.filter(status='rejected').count(),
+                'Approved': unread_forms.filter(status='approved').count(),
+                'All': unread_forms.count()
+            }
+            
+            logger.info(f"Unread forms count: {counts}")
+            return Response(counts)
+        except Exception as e:
+            logger.error(f"Error getting unread forms count: {str(e)}")
+            return Response({'error': str(e)}, status=500)
+
+    def post(self, request, form_id):
+        try:
+            logger.info(f"Marking form {form_id} as read for user: {request.user.username}")
+            
+            if not request.user.is_authenticated:
+                return Response({
+                    'error': 'Authentication required'
+                }, status=401)
+
+            form = RequestForm.objects.get(id=form_id)
+            form.mark_as_read(request.user)
+            logger.info(f"Successfully marked form {form_id} as read")
+            return Response({'status': 'success'})
+        except RequestForm.DoesNotExist:
+            logger.error(f"Form not found: {form_id}")
+            return Response({'error': 'Form not found'}, status=404)
+        except Exception as e:
+            logger.error(f"Error marking form as read: {str(e)}")
+            return Response({'error': str(e)}, status=500)
 
 class UserPermissionsView(APIView):
     permission_classes = [IsAuthenticated]

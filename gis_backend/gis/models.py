@@ -173,12 +173,23 @@ class RequestForm(models.Model):
     rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="rejected_requests")
     rejection_message = models.TextField(null=True, blank=True)
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
         if not self.index_code:
             self.index_code = generate_index_code(self.transaction_type)
         super().save(*args, **kwargs)
+
+    def mark_as_read(self, user):
+        if user not in self.read_by.all():
+            self.read_by.add(user)
+            if not self.read_at:
+                self.read_at = now()
+                self.is_read = True
+                self.save(update_fields=['read_at', 'is_read'])
 
     def __str__(self):
         return f"{self.transaction_type} - {self.index_code}"
