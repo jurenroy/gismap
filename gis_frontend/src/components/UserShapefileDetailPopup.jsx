@@ -599,6 +599,16 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         : "N/A"}
                     </span>
                   </div>
+                  {polygonData?.features && 
+                   polygonData.features.length > 0 && 
+                   polygonData.features[0].properties.status === "rejected" && (
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px] text-red-500">Rejection Reason:</span>
+                      <span className="text-red-500">
+                        {polygonData.features[0].properties.rejection_message || "No reason provided"}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center">
                     <span className="font-medium min-w-[180px]">Date Submitted:</span>
                     <span>
