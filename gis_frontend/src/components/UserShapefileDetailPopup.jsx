@@ -23,6 +23,7 @@ const UserShapefileDetailPopupHeader = ({
   handleSaveEdit,
   handleCancelEdit,
   loading,
+  status,
 }) => {
   return (
     <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-50">
@@ -63,12 +64,14 @@ const UserShapefileDetailPopupHeader = ({
             </button>
           </div>
         ) : (
-          <button
-            onClick={handleEditClick}
-            className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-green-600 hover:text-green-800"
-          >
-            <FaEdit className="mr-1" /> Edit Details
-          </button>
+          status === 'pending' && (
+            <button
+              onClick={handleEditClick}
+              className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-green-600 hover:text-green-800"
+            >
+              <FaEdit className="mr-1" /> Edit Details
+            </button>
+          )
         )}
         <button
           onClick={handleClose}
@@ -94,6 +97,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editedData, setEditedData] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [status, setStatus] = useState(null);
   const fileInputRef = useRef(null);
 
   // Refs for map and component lifecycle
@@ -152,6 +156,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   useEffect(() => {
     if (isOpen && requestFormId) {
       fetchPolygonData();
+      fetchRequestFormStatus();
       fetchFiles();
     } else {
       // Reset state when popup is closed
@@ -159,6 +164,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       setFiles([]);
       setLoading(false);
       setError(null);
+      setStatus(null);
     }
   }, [isOpen, requestFormId]);
 
@@ -179,6 +185,19 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       setError("Failed to fetch polygon data");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchRequestFormStatus = async () => {
+    try {
+      const response = await api.get(`/api/request-forms/${requestFormId}/`, {
+        headers: {
+          Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+        },
+      });
+      setStatus(response.data.status);
+    } catch (error) {
+      console.error("Error fetching request form status:", error);
     }
   };
 
@@ -512,6 +531,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
               handleSaveEdit={handleSaveEdit}
               handleCancelEdit={handleCancelEdit}
               loading={loading}
+              status={status}
             />
             <div className="p-4">
               {loading ? (
