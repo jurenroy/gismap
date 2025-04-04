@@ -364,7 +364,12 @@ class RequestFormSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = RequestForm
-        fields = '__all__'
+        fields = ['id', 'transaction_id', 'user', 'transaction_type', 'index_code', 'barangay', 'municipal', 
+                  'province', 'sitio', 'proponent', 'status', 'created_at', 'opened_at', 'approved_at', 
+                  'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
+                  'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
+                  'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
+                  'reviewing_staff_id']
         
     def get_approved_by_name(self, obj):
         if obj.approved_by:

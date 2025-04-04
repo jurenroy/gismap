@@ -1719,6 +1719,11 @@ class AdminRequestFormsView(APIView):
                 })
             
             elif action == 'reject':
+                rejection_message = request.data.get("rejection_message")
+                if not rejection_message:
+                    return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
+                form.rejection_message = rejection_message
+
                 form.status = 'rejected'
                 form.rejected_by = staff
                 form.save()
@@ -2401,7 +2406,12 @@ class RequestFormActionView(APIView):
             logger.warning(f"Request {request_id} not {action_data['valid_status']}, status: {request_form.status}")
             return Response({"error": action_data["error_message"]}, status=status.HTTP_400_BAD_REQUEST)
 
-        logger.info(f"Form {request_id} {action}ed by {full_name}")
+        if action == "reject":
+            rejection_message = request.data.get("rejection_message")
+            if not rejection_message:
+                return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
+            request_form.rejection_message = rejection_message
+
         request_form.status = action_data["new_status"]
         setattr(request_form, action_data["staff_field"], request.user)
         request_form.save()

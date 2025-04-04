@@ -39,6 +39,8 @@ const RequestFormsList = ({
     title: "",
     message: "",
     action: null,
+    showTextInput: false,
+    textInputLabel: "",
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [uploadingPdf, setUploadingPdf] = useState(null);
@@ -48,6 +50,7 @@ const RequestFormsList = ({
     message: "",
     type: "success"
   });
+  const [rejectionMessage, setRejectionMessage] = useState("");
 
   useEffect(() => {
     const token =
@@ -192,28 +195,46 @@ const RequestFormsList = ({
     }
   };
 
-  const handleReject = async (requestId) => {
+  const handleReject = async (requestId, message) => {
+    if (!message?.trim()) {
+      toast.error("Please provide a rejection message");
+      return;
+    }
+    
     setProcessingId(requestId);
     try {
       const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      if (!token) {
+        toast.error("Authentication token not found");
+        return;
+      }
+
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
-        {},
+        { rejection_message: message },
         { headers: { Authorization: `JWT ${token}` } }
       );
+
       if (response.status === 200) {
         const rejecter = response.data.rejecter;
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "rejected", rejected_by: rejecter }
+              ? { ...form, status: "rejected", rejected_by: rejecter, rejection_message: message }
               : form
           )
         );
         handleActionSuccess("Request form rejected successfully");
+        handleCloseModal(); // Close the modal after successful rejection
+        await fetchRequestForms(); // Refresh the list to get updated data
       }
     } catch (error) {
       console.error("Error rejecting request form:", error);
+      if (error.response?.status === 401) {
+        toast.error("Your session has expired. Please log in again.");
+      } else {
+        toast.error(error.response?.data?.error || "Failed to reject request form");
+      }
     } finally {
       setProcessingId(null);
     }
@@ -292,35 +313,45 @@ const RequestFormsList = ({
       case "review":
         setModalConfig({
           title: "Confirm Review",
-          message: "Are you sure you want to mark this request for review?",
+          message: "Are you sure you want to review this request?",
           action: () => handleReview(formId),
+          showTextInput: false,
         });
+        setShowConfirmModal(true);
         break;
       case "approve":
         setModalConfig({
           title: "Confirm Approval",
           message: "Are you sure you want to approve this request?",
           action: () => handleApprove(formId),
+          showTextInput: false,
         });
+        setShowConfirmModal(true);
         break;
       case "reject":
         setModalConfig({
           title: "Confirm Rejection",
-          message: "Are you sure you want to reject this request?",
-          action: () => handleReject(formId),
+          message: "Please provide a reason for rejection:",
+          action: (message) => handleReject(formId, message),
+          showTextInput: true,
+          textInputLabel: "Rejection Message",
         });
+        setShowConfirmModal(true);
         break;
       default:
-        return;
+        break;
     }
-    setShowConfirmModal(true);
   };
 
-  const confirmAction = async () => {
-    if (modalConfig.action) {
-      await modalConfig.action();
-    }
+  const handleCloseModal = () => {
     setShowConfirmModal(false);
+    setModalConfig({
+      title: "",
+      message: "",
+      action: null,
+      showTextInput: false,
+      textInputLabel: "",
+    });
   };
 
   const handleSearchChange = (e) => {
@@ -453,6 +484,23 @@ const RequestFormsList = ({
         </div>
       </div>
 
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={handleCloseModal}
+        onConfirm={(inputValue) => {
+          if (modalConfig.action) {
+            modalConfig.action(inputValue);
+          }
+          handleCloseModal();
+        }}
+        title={modalConfig.title}
+        message={modalConfig.message}
+        showTextInput={modalConfig.showTextInput}
+        textInputLabel={modalConfig.textInputLabel}
+      />
+
+      {/* Success Modal */}
       {showSuccessModal && (
         <div className="fixed inset-0 flex items-center justify-center z-[60]">
           <div className="fixed inset-0 bg-black opacity-30"></div>
@@ -466,25 +514,6 @@ const RequestFormsList = ({
           </div>
         </div>
       )}
-
-      <ConfirmationModal
-        isOpen={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
-        onConfirm={confirmAction}
-        title={modalConfig.title}
-        message={modalConfig.message}
-      />
-
-      <ConfirmationModal
-        show={showPdfModal}
-        onClose={() => setShowPdfModal(false)}
-        title={pdfModalConfig.title}
-        message={pdfModalConfig.message}
-        confirmText="OK"
-        onConfirm={() => setShowPdfModal(false)}
-        showCancelButton={false}
-        type={pdfModalConfig.type}
-      />
 
       {loading ? (
         <div className="flex justify-center items-center h-64">
@@ -668,7 +697,9 @@ const RequestFormsList = ({
                         )}
 
                         {form.status === "rejected" && (
-                          <span className="text-gray-400">Rejected</span>
+                          <div className="mt-2">
+                            <p className="text-sm text-red-500 font-semibold">Rejected</p>
+                          </div>
                         )}
                       </div>
                     </td>
