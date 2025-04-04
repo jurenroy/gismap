@@ -766,6 +766,7 @@ class ExportPolygonView(APIView):
                             
                             if geom_field:
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
                             else:
                                 logger.info(f"No geometry field found for polygon {polygon.id}")
                                 continue
@@ -845,9 +846,90 @@ class ExportPolygonView(APIView):
                 logger.info(f"Error in shapefile creation: {str(e)}")
                 return Response({"error": f"Failed to create shapefile: {str(e)}"}, status=500)
         
-        # Other formats (KML, GPX, GeoJSON)
+        if export_format == 'kml':
+            # Create KML driver and data source
+            driver = ogr.GetDriverByName("KML")  
+            output_filename = f"polygons_{request_form_id}.{export_format}"
+            output_path = os.path.join(output_dir, output_filename)
+            
+            # Remove existing file if it exists
+            if os.path.exists(output_path):
+                os.remove(output_path)
+            
+            ds = driver.CreateDataSource(output_path)
+            if ds is None:
+                return Response({"error": "Failed to create KML data source"}, status=500)
+
+            # Create layer with basic styling
+            layer = ds.CreateLayer("polygons", srs=None, geom_type=ogr.wkbPolygon)
+            if layer is None:
+                return Response({"error": "Failed to create KML layer"}, status=500)
+
+            # Add fields
+            name_field = ogr.FieldDefn("Name", ogr.OFTString)
+            desc_field = ogr.FieldDefn("Description", ogr.OFTString)
+            layer.CreateField(name_field)
+            layer.CreateField(desc_field)
+
+            # Add features
+            for i, polygon in enumerate(polygons):
+                try:
+                    # Create feature
+                    feature = ogr.Feature(layer.GetLayerDefn())
+                    feature.SetField("Name", f"Polygon {i + 1}")
+                    feature.SetField("Description", f"Exported polygon {i + 1}")
+
+                    # Get geometry
+                    if hasattr(polygon, 'geometry'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
+                        logger.info(f"Using geometry field")
+                    elif hasattr(polygon, 'geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
+                        logger.info(f"Using geom field")
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
+                        logger.info(f"Using the_geom field")
+                    else:
+                        logger.error(f"No geometry field found for polygon {i + 1}")
+                        continue
+
+                    # Ensure valid geometry
+                    if geom is None or geom.IsEmpty():
+                        logger.error(f"Invalid geometry for polygon {i + 1}")
+                        continue
+
+                    geom.CloseRings()
+                    if not geom.IsValid():
+                        geom = geom.Buffer(0)
+
+                    # Set geometry and create feature
+                    feature.SetGeometry(geom)
+                    if layer.CreateFeature(feature) != 0:
+                        logger.error(f"Failed to create feature for polygon {i + 1}")
+                    else:
+                        logger.info(f"Successfully created feature for polygon {i + 1}")
+
+                except Exception as e:
+                    logger.error(f"Error processing polygon {i + 1}: {str(e)}")
+                    continue
+                finally:
+                    feature = None
+
+            # Close the data source to flush to disk
+            ds = None
+
+            # Validate the KML file exists and has content
+            if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+                return Response({"error": "Failed to generate KML file"}, status=500)
+
+            # Return the KML file
+            with open(output_path, "rb") as f:
+                response = HttpResponse(f.read(), content_type="application/vnd.google-earth.kml+xml")
+                response["Content-Disposition"] = f'attachment; filename="{output_filename}"'
+                return response
+        
+        # Other formats (GPX, GeoJSON)
         driver_mapping = {
-            "kml": "KML",
             "gpx": "GPX",
             "geojson": "GeoJSON",
         }
@@ -870,10 +952,21 @@ class ExportPolygonView(APIView):
         if ds is None:
             return Response({"error": f"Failed to create {export_format} data source"}, status=500)
         
-        # Create layer
+        # Create layer with proper styling
         srs = osr.SpatialReference()
         srs.ImportFromEPSG(4326)  # WGS84
-        layer = ds.CreateLayer("polygons", srs, ogr.wkbPolygon)
+        
+        if export_format == 'gpx':
+            layer_opts = [
+                'GPX_USE_EXTENSIONS=YES',  # Enable GPX extensions
+                'GPX_TRACK=YES',  # Create GPX tracks
+                'GPX_ROUTE=YES',  # Create GPX routes
+                'GPX_TRACK_EXTENSIONS=YES'  # Enable track extensions
+            ]
+            logger.info(f"Creating GPX layer with options: {layer_opts}")
+            layer = ds.CreateLayer("polygons", srs, ogr.wkbLineString, options=layer_opts)
+        else:
+            layer = ds.CreateLayer("polygons", srs, ogr.wkbPolygon)
         
         # Add fields
         layer.CreateField(ogr.FieldDefn("id", ogr.OFTInteger))
@@ -884,6 +977,10 @@ class ExportPolygonView(APIView):
             feature = ogr.Feature(layer.GetLayerDefn())
             feature.SetField("id", i + 1)
             feature.SetField("name", f"Polygon {i + 1}")
+            
+            if export_format == 'gpx':
+                feature.SetField("Name", f"Polygon {i + 1}")  # GPX uses "Name" field
+                feature.SetField("Description", f"Exported polygon {i + 1}")  # GPX uses "Description" field
             
             # Create geometry from WKT
             try:
@@ -903,21 +1000,49 @@ class ExportPolygonView(APIView):
                     
                     if geom_field:
                         geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                        logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
                     else:
                         logger.info(f"No geometry field found for polygon {polygon.id}")
                         continue
+                                
+                # For KML, ensure the geometry is properly oriented and valid
+                if export_format == 'kml':
+                    if geom.GetGeometryType() == ogr.wkbPolygon:
+                        geom.CloseRings()
+                        if not geom.IsValid():
+                            logger.info(f"Fixing invalid geometry for polygon {polygon.id}")
+                            geom = geom.Buffer(0)
+                        
+                        # Force counter-clockwise orientation for outer ring
+                        if not geom.IsEmpty():
+                            ring = geom.GetGeometryRef(0)
+                            if not ring.IsEmpty() and ring.IsClockwise():
+                                logger.info(f"Reversing clockwise ring for polygon {polygon.id}")
+                                ring.Reverse()
+
+                logger.info(f"Setting geometry for feature {i + 1}")
+                feature.SetGeometry(geom)
+                layer.CreateFeature(feature)
+                logger.info(f"Created feature {i + 1} successfully")
+
             except Exception as e:
-                logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
+                logger.error(f"Error processing polygon {polygon.id}: {str(e)}")
                 continue
-            
-            feature.SetGeometry(geom)
-            
-            # Add feature to layer
-            layer.CreateFeature(feature)
-            feature = None
         
         # Close dataset to flush to disk
         ds = None
+        
+        # Read and log the KML content
+        try:
+            with open(output_path, 'r') as f:
+                kml_content = f.read()
+                logger.info(f"Generated KML content (first 500 chars): {kml_content[:500]}")
+        except Exception as e:
+            logger.error(f"Error reading KML content: {str(e)}")
+            
+        # Validate the KML file exists and has content
+        if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+            return Response({"error": "Failed to generate KML file"}, status=500)
         
         logger.info(f"{export_format.upper()} file created at: {output_path}")
         
@@ -1221,6 +1346,7 @@ class CreatePolygonView(APIView):
                             
                             if geom_field:
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
                             else:
                                 logger.info(f"No geometry field found for polygon {polygon.id}")
                                 continue
@@ -1602,7 +1728,6 @@ class AdminRequestFormsView(APIView):
                         reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
                     else:
                         reviewer_name = form.reviewed_by.username
-                    logger.info(f"Reviewer name for form {form.id}: {reviewer_name}")
                 
                 # Get the rejecter's name if available
                 rejecter_name = None
