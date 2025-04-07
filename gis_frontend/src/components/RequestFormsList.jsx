@@ -51,6 +51,7 @@ const RequestFormsList = ({
     type: "success",
   });
   const [rejectionMessage, setRejectionMessage] = useState("");
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   useEffect(() => {
     const token =
@@ -61,6 +62,10 @@ const RequestFormsList = ({
       setLoading(false);
       return;
     }
+
+    // Get current user ID from token
+    const decodedToken = JSON.parse(atob(token.split('.')[1]));
+    setCurrentUserId(decodedToken.user_id);
 
     fetchRequestForms();
   }, []);
@@ -289,12 +294,14 @@ const RequestFormsList = ({
     try {
       // Mark form as read
       const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const userId = currentUserId;
+      
       await axios.post(
-        `${API_URL}/unread-forms/${form.id}/`,  
-        {},  
+        `${API_URL}/unread-forms/${form.id}/`,
+        {},
         {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `JWT ${token}`,
           },
         }
       );
@@ -305,10 +312,8 @@ const RequestFormsList = ({
           f.id === form.id
             ? {
                 ...f,
-                read_by: [
-                  ...(f.read_by || []),
-                  localStorage.getItem("staffUserId") || localStorage.getItem("adminUserId"),  
-                ],
+                is_read: true,
+                read_by: [...(f.read_by || []), parseInt(userId)],
               }
             : f
         )
@@ -632,11 +637,7 @@ const RequestFormsList = ({
                   <tr
                     key={form.id}
                     className={`hover:bg-gray-50 cursor-pointer transition-colors duration-150 ${
-                      !form.read_by?.includes(
-                        localStorage.getItem("adminUserId")
-                      )
-                        ? "bg-blue-50 font-medium"
-                        : "bg-white"
+                      !form.is_read ? "bg-blue-50 font-medium" : "bg-white"
                     }`}
                     onClick={() => handleViewDetails(form)}
                   >
@@ -649,9 +650,7 @@ const RequestFormsList = ({
                         >
                           {getStatusDisplay(form)}
                         </span>
-                        {!form.read_by?.includes(
-                          localStorage.getItem("adminUserId")
-                        ) && (
+                        {!form.is_read && (
                           <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">
                             New
                           </span>
@@ -661,9 +660,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.read_by?.includes(
-                            localStorage.getItem("adminUserId")
-                          )
+                          !form.is_read
                             ? "text-blue-700"
                             : "text-gray-900"
                         }`}
@@ -674,9 +671,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.read_by?.includes(
-                            localStorage.getItem("adminUserId")
-                          )
+                          !form.is_read
                             ? "text-blue-700"
                             : "text-gray-900"
                         }`}
@@ -687,9 +682,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.read_by?.includes(
-                            localStorage.getItem("adminUserId")
-                          )
+                          !form.is_read
                             ? "text-blue-700"
                             : "text-gray-900"
                         }`}
@@ -700,9 +693,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.read_by?.includes(
-                            localStorage.getItem("adminUserId")
-                          )
+                          !form.is_read
                             ? "text-blue-700"
                             : "text-gray-900"
                         }`}
@@ -713,9 +704,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.read_by?.includes(
-                            localStorage.getItem("adminUserId")
-                          )
+                          !form.is_read
                             ? "text-blue-700"
                             : "text-gray-900"
                         }`}
