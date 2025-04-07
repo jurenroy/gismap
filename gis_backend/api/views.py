@@ -1790,7 +1790,9 @@ class AdminRequestFormsView(APIView):
                     "municipal": form.municipal,
                     "province": form.province,
                     "sitio": form.sitio,
-                    "proponent": form.proponent
+                    "proponent": form.proponent,
+                    "read_by": [user.id for user in form.read_by.all()],  # Add read_by information
+                    "is_read": request.user in form.read_by.all()  # Add is_read status for current user
                 }
                 response_data.append(form_data)
 

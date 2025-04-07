@@ -32,7 +32,8 @@ from .views import (
     review_request,
     GeoHazardDocumentUploadView,
     GeoHazardDocumentDownloadView,
-    RequestFormUpdateView,  # Added this line
+    RequestFormUpdateView,
+    UnreadFormsView,
 )
 
 router = DefaultRouter()
@@ -72,7 +73,7 @@ urlpatterns = [
     path('request-forms/create/', CreateRequestFormView.as_view(), name='create-request-form'),
     path('request-forms/', RequestFormView.as_view(), name='request-forms-list'),
     path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
-    path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),  # Added this line
+    path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),
 
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),
@@ -106,4 +107,8 @@ urlpatterns = [
     path('admin/request-forms/<int:request_id>/reject/', reject_request, name='reject-request'),
     path('request-forms/<int:request_form_id>/review-document/', GeoHazardDocumentUploadView.as_view(), name='review-document-upload'),
     path('review-documents/<int:document_id>/download/', GeoHazardDocumentDownloadView.as_view(), name='review-document-download'),
+
+    # Unread forms endpoints
+    path('unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
+    path('unread-forms/<int:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
 ]

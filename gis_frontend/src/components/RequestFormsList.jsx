@@ -104,7 +104,7 @@ const RequestFormsList = ({
 
       console.log("Fetch response:", response.data); // Debug log
 
-      // Map the response data to include review_documents
+      // Map the response data to include review_documents and read status
       const mappedForms = response.data.request_forms.map((form) => ({
         ...form,
         reviewer:
@@ -132,6 +132,8 @@ const RequestFormsList = ({
               }
             : null,
         review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
+        is_read: form.is_read || false, // Use is_read from backend
+        read_by: form.read_by || [], // Use read_by from backend
       }));
 
       setRequestForms(mappedForms);
@@ -288,15 +290,15 @@ const RequestFormsList = ({
       // Mark form as read
       const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       await axios.post(
-        `${API_URL}/api/unread-forms/${form.id}/`,  // Use the correct endpoint with form_id in URL
-        {},  // Empty body since form_id is in URL
+        `${API_URL}/unread-forms/${form.id}/`,  
+        {},  
         {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }
       );
-  
+
       // Update local state
       setRequestForms((prevForms) =>
         prevForms.map((f) =>
@@ -305,13 +307,13 @@ const RequestFormsList = ({
                 ...f,
                 read_by: [
                   ...(f.read_by || []),
-                  localStorage.getItem("adminUserId"),
+                  localStorage.getItem("staffUserId") || localStorage.getItem("adminUserId"),  
                 ],
               }
             : f
         )
       );
-  
+
       // Show form details
       setSelectedForm(form);
       setIsPopupOpen(true);

@@ -335,9 +335,10 @@ const StaffHomePage = () => {
   // Fetch unread counts
   const fetchUnreadCounts = async () => {
     try {
-      const response = await api.get("/api/unread-forms/", {
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const response = await api.get(`${API_URL}/unread-forms/`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("adminAccessToken")}`,
+          Authorization: `JWT ${token}`,
         },
       });
       console.log("Unread counts response:", response.data);
