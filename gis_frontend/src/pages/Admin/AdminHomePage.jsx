@@ -73,9 +73,9 @@ const NavBar = () => {
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
@@ -84,18 +84,21 @@ const NavBar = () => {
     if (token) {
       try {
         // Extract the user_id from the JWT token
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
         const payload = JSON.parse(window.atob(base64));
         const userId = payload.user_id;
 
         // Fetch user details from the API
-        api.get(`/auth/users/${userId}/`).then(response => {
-          setAdminName(response.data.username || "Admin");
-        }).catch(error => {
-          console.error("Error fetching admin details:", error);
-          setAdminName("Admin");
-        });
+        api
+          .get(`/auth/users/${userId}/`)
+          .then((response) => {
+            setAdminName(response.data.username || "Admin");
+          })
+          .catch((error) => {
+            console.error("Error fetching admin details:", error);
+            setAdminName("Admin");
+          });
       } catch (error) {
         console.error("Error parsing JWT token:", error);
         setAdminName("Admin");
@@ -172,13 +175,15 @@ const NavBar = () => {
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
               />
               <div className="text-left">
-                <p className="text-sm font-bold text-[#213555] truncate">{adminName}</p>
+                <p className="text-sm font-bold text-[#213555] truncate">
+                  {adminName}
+                </p>
                 <p className="text-xs text-[#213555]">Administrator</p>
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
             </div>
             {showProfile && (
-              <div 
+              <div
                 className="absolute right-0 mt-2 w-[240px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
                 ref={profileRef}
               >
@@ -190,12 +195,14 @@ const NavBar = () => {
                       className="w-12 h-12 rounded-full"
                     />
                     <div>
-                      <p className="text-sm font-semibold text-[#213555]">{adminName}</p>
+                      <p className="text-sm font-semibold text-[#213555]">
+                        {adminName}
+                      </p>
                     </div>
                   </div>
                 </div>
-                
-                <div className="px-4 py-2 space-y-1">
+
+                {/* <div className="px-4 py-2 space-y-1">
                   <button
                     className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
                   >
@@ -216,7 +223,7 @@ const NavBar = () => {
                   </button>
                 </div>
 
-                <hr className="my-2 border-t border-gray-100" />
+                <hr className="my-2 border-t border-gray-100" /> */}
 
                 <div className="px-4 py-2">
                   <button
@@ -237,7 +244,9 @@ const NavBar = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-md">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-[#213555]">Confirm Logout</h3>
+              <h3 className="text-lg font-semibold text-[#213555]">
+                Confirm Logout
+              </h3>
               <button
                 onClick={cancelLogout}
                 className="text-gray-500 hover:text-gray-700"
@@ -247,7 +256,8 @@ const NavBar = () => {
             </div>
             <div className="space-y-4">
               <p className="text-gray-600 text-center">
-                Are you sure you want to logout? You'll be redirected to the login page.
+                Are you sure you want to logout? You'll be redirected to the
+                login page.
               </p>
               <div className="flex justify-end space-x-3">
                 <button
@@ -289,13 +299,13 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === "Escape") {
         onClose();
       }
     };
 
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
   }, [onClose]);
 
   if (!isOpen) return null;
@@ -528,10 +538,18 @@ const AdminHomePage = () => {
       };
 
       const matchesSearch = activityLogsSearchQuery
-        ? ((log.staff_first_name || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
-           (log.staff_last_name || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
-           (log.action || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()) ||
-           (log.timestamp || '').toLowerCase().includes(activityLogsSearchQuery.toLowerCase()))
+        ? (log.staff_first_name || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.staff_last_name || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.action || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.timestamp || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase())
         : true;
 
       return matchesFilter() && matchesSearch;
@@ -563,8 +581,9 @@ const AdminHomePage = () => {
     try {
       setStatsLoading(true);
       const token = localStorage.getItem("adminAccessToken");
-      console.log(`Fetching stats with token: ${token}`);  // Replaced logger.info
-      const response = await api.get("/api/admin/stats/", {  // Changed to /api/admin/stats/
+      console.log(`Fetching stats with token: ${token}`); // Replaced logger.info
+      const response = await api.get("/api/admin/stats/", {
+        // Changed to /api/admin/stats/
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -644,13 +663,13 @@ const AdminHomePage = () => {
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === 'Escape' && showSuccessModal) {
+      if (event.key === "Escape" && showSuccessModal) {
         setShowSuccessModal(false);
       }
     };
 
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
   }, [showSuccessModal]);
 
   if (isLoading) {
@@ -1122,15 +1141,18 @@ const AdminHomePage = () => {
                               year: "numeric",
                               month: "long",
                               day: "numeric",
-                              timeZone: "Asia/Singapore"
-                            })}{' '}
-                            ||{' '}
-                            {new Date(log.timestamp).toLocaleTimeString("en-US", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: true,
-                              timeZone: "Asia/Singapore"
-                            })}
+                              timeZone: "Asia/Singapore",
+                            })}{" "}
+                            ||{" "}
+                            {new Date(log.timestamp).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                                timeZone: "Asia/Singapore",
+                              }
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center">
                             {log.action}

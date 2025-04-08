@@ -194,7 +194,7 @@ const NavBar = () => {
                     </div>
                   </div>
                 </div>
-                <div className="px-4 py-2 space-y-1">
+                {/* <div className="px-4 py-2 space-y-1">
                   <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
                     <FaUserCircle className="text-gray-500" />
                     <span>Profile</span>
@@ -208,7 +208,7 @@ const NavBar = () => {
                     <span>Help Center</span>
                   </button>
                 </div>
-                <hr className="my-2 border-t border-gray-100" />
+                <hr className="my-2 border-t border-gray-100" /> */}
                 <div className="px-4 py-2">
                   <button
                     onClick={handleLogout}
@@ -336,7 +336,9 @@ const StaffHomePage = () => {
   // Fetch unread counts
   const fetchUnreadCounts = async () => {
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await api.get(`${API_URL}/unread-forms/`, {
         headers: {
           Authorization: `JWT ${token}`,
