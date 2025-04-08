@@ -26,6 +26,7 @@ const RequestFormsList = ({
   activityLogs,
   setActivityLogs,
   addActivityLog,
+  onStatusChange, // Add onStatusChange prop
 }) => {
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
@@ -176,11 +177,16 @@ const RequestFormsList = ({
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "on_review", reviewer }
+              ? { ...form, status: "on_review", reviewer, is_read: false }
               : form
           )
         );
         handleActionSuccess("Request form marked for review successfully");
+        
+        // Call onStatusChange to update unread counts
+        if (onStatusChange) {
+          await onStatusChange();
+        }
       }
     } catch (error) {
       console.error("Error reviewing request form:", error);
@@ -205,11 +211,16 @@ const RequestFormsList = ({
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "approved", approver }
+              ? { ...form, status: "approved", approver, is_read: false }
               : form
           )
         );
         handleActionSuccess("Request form approved successfully");
+        
+        // Call onStatusChange to update unread counts
+        if (onStatusChange) {
+          await onStatusChange();
+        }
       }
     } catch (error) {
       console.error("Error approving request form:", error);
@@ -250,13 +261,18 @@ const RequestFormsList = ({
                   status: "rejected",
                   rejected_by: rejecter,
                   rejection_message: message,
+                  is_read: false,
                 }
               : form
           )
         );
         handleActionSuccess("Request form rejected successfully");
-        handleCloseModal(); // Close the modal after successful rejection
-        await fetchRequestForms(); // Refresh the list to get updated data
+        handleCloseModal();
+        
+        // Call onStatusChange to update unread counts
+        if (onStatusChange) {
+          await onStatusChange();
+        }
       }
     } catch (error) {
       console.error("Error rejecting request form:", error);
@@ -318,6 +334,9 @@ const RequestFormsList = ({
             : f
         )
       );
+
+      // Fetch updated unread counts after marking as read
+      fetchRequestForms();
 
       // Show form details
       setSelectedForm(form);

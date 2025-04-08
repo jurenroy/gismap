@@ -1834,10 +1834,7 @@ class AdminRequestFormsView(APIView):
                     "approver": {
                         'id': staff.id,
                         'name': staff_name,
-                        'username': staff.username,
-                        'staff_id': staff.id,
-                        'staff_name': staff_name,
-                        'staff_username': staff.username
+                        'username': staff.username
                     }
                 })
             
@@ -1856,10 +1853,7 @@ class AdminRequestFormsView(APIView):
                     "reviewer": {
                         'id': staff.id,
                         'name': staff_name,
-                        'username': staff.username,
-                        'staff_id': staff.id,
-                        'staff_name': staff_name,
-                        'staff_username': staff.username
+                        'username': staff.username
                     }
                 })
             
@@ -1887,10 +1881,7 @@ class AdminRequestFormsView(APIView):
                     "rejecter": {
                         'id': staff.id,
                         'name': staff_name,
-                        'username': staff.username,
-                        'staff_id': staff.id,
-                        'staff_name': staff_name,
-                        'staff_username': staff.username
+                        'username': staff.username
                     }
                 })
             
@@ -2608,6 +2599,11 @@ class RequestFormActionView(APIView):
 
         request_form.status = action_data["new_status"]
         setattr(request_form, action_data["staff_field"], request.user)
+        
+        # Reset read status when changing status to on_review, approved, or rejected
+        if action in ["review", "approve", "reject"]:
+            request_form.read_by.clear()  # Clear all read_by entries to make it unread for everyone
+        
         request_form.save()
         logger.info(f"Verified {action}er saved: {full_name}")
 

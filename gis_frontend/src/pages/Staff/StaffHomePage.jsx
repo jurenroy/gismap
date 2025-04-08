@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
+import { API_URL } from "../../constants";
 import {
   FaUsers,
   FaBox,
@@ -390,6 +391,12 @@ const StaffHomePage = () => {
     checkAuth();
     fetchStats();
     fetchUnreadCounts();
+
+    // Set up an interval to refresh unread counts
+    const unreadCountsInterval = setInterval(fetchUnreadCounts, 30000); // Refresh every 30 seconds
+
+    // Clean up interval on component unmount
+    return () => clearInterval(unreadCountsInterval);
   }, [navigate]);
 
   if (isLoading) {
@@ -466,7 +473,10 @@ const StaffHomePage = () => {
             (filter) => (
               <button
                 key={filter}
-                onClick={() => setActiveFilter(filter)}
+                onClick={async () => {
+                  setActiveFilter(filter);
+                  await fetchUnreadCounts(); // Refresh unread counts when changing filters
+                }}
                 className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 relative ${
                   activeFilter === filter
                     ? "bg-[#213555] text-white"
@@ -496,6 +506,7 @@ const StaffHomePage = () => {
             setShowSuccessModal={setShowSuccessModal}
             successMessage={successMessage}
             setSuccessMessage={setSuccessMessage}
+            onStatusChange={fetchUnreadCounts} // Pass callback to update unread counts
           />
         </div>
       </div>
