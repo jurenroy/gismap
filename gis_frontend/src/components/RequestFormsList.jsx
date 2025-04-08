@@ -67,7 +67,7 @@ const RequestFormsList = ({
     }
 
     // Get current user ID from token
-    const decodedToken = JSON.parse(atob(token.split('.')[1]));
+    const decodedToken = JSON.parse(atob(token.split(".")[1]));
     setCurrentUserId(decodedToken.user_id);
 
     fetchRequestForms();
@@ -179,10 +179,11 @@ const RequestFormsList = ({
       case "approve":
         setModalConfig({
           title: "Upload Geohazard Certificate",
-          message: "Please select the Geohazard Certificate PDF files to approve this request.",
-          action: async (_, files) => {  
+          message:
+            "Please select the Geohazard Certificate PDF files to approve this request.",
+          action: async (_, files) => {
             console.log("Action callback called with files:", files);
-            
+
             if (!files || files.length === 0) {
               toast.error("Please select at least one PDF file");
               return;
@@ -190,8 +191,10 @@ const RequestFormsList = ({
 
             try {
               setProcessingId(formId);
-              const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
-              
+              const token =
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken");
+
               // Upload all selected PDFs
               const formData = new FormData();
               for (const file of files) {
@@ -199,7 +202,7 @@ const RequestFormsList = ({
                 formData.append("files[]", file);
               }
               formData.append("document_type", "geohazard_certificate");
-              
+
               const response = await axios.post(
                 `${API_URL}/request-forms/${formId}/review-document/`,
                 formData,
@@ -211,17 +214,22 @@ const RequestFormsList = ({
                 }
               );
               console.log("PDF upload response:", response.data);
-              
+
               // Then approve the request
               await handleApprove(formId);
-              toast.success(`Successfully uploaded ${files.length} file(s) and approved request`);
+              toast.success(
+                `Successfully uploaded ${files.length} file(s) and approved request`
+              );
               setShowConfirmModal(false); // Close the modal after success
-              
+
               // Refresh the request forms to show new certificates
               fetchRequestForms();
             } catch (error) {
               console.error("Error uploading PDF:", error);
-              const errorMessage = error.response?.data?.error || error.response?.data?.detail || "Failed to upload PDF. Please try again.";
+              const errorMessage =
+                error.response?.data?.error ||
+                error.response?.data?.detail ||
+                "Failed to upload PDF. Please try again.";
               toast.error(errorMessage);
             } finally {
               setProcessingId(null);
@@ -229,7 +237,7 @@ const RequestFormsList = ({
           },
           showTextInput: false,
           showFileUpload: true,
-          confirmButtonLabel: "Upload & Approve"
+          confirmButtonLabel: "Upload & Approve",
         });
         setShowConfirmModal(true);
         break;
@@ -264,7 +272,9 @@ const RequestFormsList = ({
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
@@ -272,7 +282,7 @@ const RequestFormsList = ({
       );
       if (response.status === 200) {
         const reviewer = response.data.reviewer;
-        
+
         // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
@@ -281,12 +291,15 @@ const RequestFormsList = ({
               : form
           )
         );
-        
+
         // Then refresh the request forms to get updated read status
-        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
-          headers: { Authorization: `JWT ${token}` },
-        });
-        
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
         // Map the response data and preserve status_just_changed
         const mappedForms = updatedForms.data.request_forms.map((form) => ({
           ...form,
@@ -319,11 +332,11 @@ const RequestFormsList = ({
           read_by: form.read_by || [],
           status_just_changed: form.id === requestId ? true : false,
         }));
-        
+
         setRequestForms(mappedForms);
-        
+
         handleActionSuccess("Request form marked for review successfully");
-        
+
         // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
@@ -364,12 +377,15 @@ const RequestFormsList = ({
               : form
           )
         );
-        
+
         // Then refresh the request forms to get updated read status
-        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
-          headers: { Authorization: `JWT ${token}` },
-        });
-        
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
         // Map the response data and preserve status_just_changed
         const mappedForms = updatedForms.data.request_forms.map((form) => ({
           ...form,
@@ -402,11 +418,11 @@ const RequestFormsList = ({
           read_by: form.read_by || [],
           status_just_changed: form.id === requestId ? true : false,
         }));
-        
+
         setRequestForms(mappedForms);
-        
+
         handleActionSuccess("Request form approved successfully");
-        
+
         // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
@@ -455,12 +471,15 @@ const RequestFormsList = ({
               : form
           )
         );
-        
+
         // Then refresh the request forms to get updated read status
-        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
-          headers: { Authorization: `JWT ${token}` },
-        });
-        
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
         // Map the response data and preserve status_just_changed
         const mappedForms = updatedForms.data.request_forms.map((form) => ({
           ...form,
@@ -493,12 +512,12 @@ const RequestFormsList = ({
           read_by: form.read_by || [],
           status_just_changed: form.id === requestId ? true : false,
         }));
-        
+
         setRequestForms(mappedForms);
-        
+
         handleActionSuccess("Request form rejected successfully");
         handleCloseModal();
-        
+
         // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
@@ -514,7 +533,9 @@ const RequestFormsList = ({
         toast.error("Your session has expired. Please log in again.");
       } else {
         toast.error(
-          error.response?.data?.error || error.response?.data?.detail || "Failed to reject request form"
+          error.response?.data?.error ||
+            error.response?.data?.detail ||
+            "Failed to reject request form"
         );
       }
     } finally {
@@ -571,7 +592,10 @@ const RequestFormsList = ({
       fetchRequestForms();
     } catch (error) {
       console.error("Error downloading PDF:", error);
-      toast.error(error.response?.data?.detail || "Failed to download PDF. Please try again.");
+      toast.error(
+        error.response?.data?.detail ||
+          "Failed to download PDF. Please try again."
+      );
     }
   };
 
@@ -582,9 +606,11 @@ const RequestFormsList = ({
 
       // Only mark as read if it's not already read AND it hasn't just changed status
       if (!form.is_read && !form.status_just_changed) {
-        const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+        const token =
+          localStorage.getItem("staffAccessToken") ||
+          localStorage.getItem("adminAccessToken");
         const userId = currentUserId;
-        
+
         await axios.post(
           `${API_URL}/unread-forms/${form.id}/`,
           {},
@@ -667,7 +693,12 @@ const RequestFormsList = ({
   };
 
   const handleActionClick = async (formId, action) => {
-    console.log("handleActionClick called with formId:", formId, "and action:", action);
+    console.log(
+      "handleActionClick called with formId:",
+      formId,
+      "and action:",
+      action
+    );
     handleAction(action, formId);
   };
 
@@ -797,9 +828,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.is_read
-                            ? "text-blue-700"
-                            : "text-gray-900"
+                          !form.is_read ? "text-black-700" : "text-gray-900"
                         }`}
                       >
                         {form.index_code}
@@ -808,9 +837,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.is_read
-                            ? "text-blue-700"
-                            : "text-gray-900"
+                          !form.is_read ? "text-black-700" : "text-gray-900"
                         }`}
                       >
                         {form.user_name || "Unknown User"}
@@ -819,9 +846,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.is_read
-                            ? "text-blue-700"
-                            : "text-gray-900"
+                          !form.is_read ? "text-black-700" : "text-gray-900"
                         }`}
                       >
                         {form.user_email || "Not specified"}
@@ -830,9 +855,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.is_read
-                            ? "text-blue-700"
-                            : "text-gray-900"
+                          !form.is_read ? "text-black-700" : "text-gray-900"
                         }`}
                       >
                         {form.transaction_type || "Not specified"}
@@ -841,9 +864,7 @@ const RequestFormsList = ({
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div
                         className={`text-sm ${
-                          !form.is_read
-                            ? "text-blue-700"
-                            : "text-gray-900"
+                          !form.is_read ? "text-black-700" : "text-gray-900"
                         }`}
                       >
                         {new Date(form.created_at).toLocaleString("en-US", {
@@ -955,9 +976,7 @@ const RequestFormsList = ({
                                 ? "Geohazard Certificate"
                                 : "Rejection"
                             } PDF`}
-                          >
-                            <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} />
-                          </button>
+                          ></button>
                         ))}
                       </div>
                     </td>
