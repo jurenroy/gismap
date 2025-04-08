@@ -176,11 +176,22 @@ class RequestForm(models.Model):
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
+    last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
         if not self.index_code:
             self.index_code = generate_index_code(self.transaction_type)
+            
+        # Track status changes
+        if self.pk:  # Only for existing objects
+            old_instance = RequestForm.objects.get(pk=self.pk)
+            if old_instance.status != self.status:
+                self.last_status = old_instance.status
+                self.is_read = False  # Mark as unread on status change
+                self.read_at = None
+                self.read_by.clear()  # Clear read_by when status changes
+                
         super().save(*args, **kwargs)
 
     def mark_as_read(self, user):

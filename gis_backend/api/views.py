@@ -2598,14 +2598,11 @@ class RequestFormActionView(APIView):
                 return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
             request_form.rejection_message = rejection_message
 
+        # Update status and staff
         request_form.status = action_data["new_status"]
         setattr(request_form, action_data["staff_field"], request.user)
+        request_form.save()  # This will trigger the model's save method which handles read status
         
-        # Reset read status when changing status to on_review, approved, or rejected
-        if action in ["review", "approve", "reject"]:
-            request_form.read_by.clear()  # Clear all read_by entries to make it unread for everyone
-        
-        request_form.save()
         logger.info(f"Verified {action}er saved: {full_name}")
 
         response_data = {

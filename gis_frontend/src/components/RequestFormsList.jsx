@@ -142,6 +142,7 @@ const RequestFormsList = ({
         review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
         is_read: form.is_read || false, // Use is_read from backend
         read_by: form.read_by || [], // Use read_by from backend
+        status_just_changed: false, // Add status_just_changed flag
       }));
 
       setRequestForms(mappedForms);
@@ -271,18 +272,65 @@ const RequestFormsList = ({
       );
       if (response.status === 200) {
         const reviewer = response.data.reviewer;
+        
+        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "on_review", reviewer, is_read: false }
+              ? { ...form, status_just_changed: true }
               : form
           )
         );
+        
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
+          headers: { Authorization: `JWT ${token}` },
+        });
+        
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
+        
+        setRequestForms(mappedForms);
+        
         handleActionSuccess("Request form marked for review successfully");
         
-        // Call onStatusChange to update unread counts
+        // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
         }
 
         // Close the modal after successful review
@@ -308,23 +356,69 @@ const RequestFormsList = ({
         { headers: { Authorization: `JWT ${token}` } }
       );
       if (response.status === 200) {
-        const approver = response.data.approver;
+        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? { ...form, status: "approved", approver, is_read: false }
+              ? { ...form, status_just_changed: true }
               : form
           )
         );
+        
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
+          headers: { Authorization: `JWT ${token}` },
+        });
+        
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
+        
+        setRequestForms(mappedForms);
+        
         handleActionSuccess("Request form approved successfully");
         
-        // Call onStatusChange to update unread counts
+        // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
         }
       }
     } catch (error) {
       console.error("Error approving request form:", error);
+      toast.error("Failed to approve request form");
     } finally {
       setProcessingId(null);
     }
@@ -353,26 +447,65 @@ const RequestFormsList = ({
       );
 
       if (response.status === 200) {
-        const rejecter = response.data.rejecter;
+        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "rejected",
-                  rejected_by: rejecter,
-                  rejection_message: message,
-                  is_read: false,
-                }
+              ? { ...form, status_just_changed: true }
               : form
           )
         );
+        
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(`${API_URL}/admin/request-forms/`, {
+          headers: { Authorization: `JWT ${token}` },
+        });
+        
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
+        
+        setRequestForms(mappedForms);
+        
         handleActionSuccess("Request form rejected successfully");
         handleCloseModal();
         
-        // Call onStatusChange to update unread counts
+        // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
         }
       }
     } catch (error) {
@@ -444,44 +577,45 @@ const RequestFormsList = ({
 
   const handleViewDetails = async (form) => {
     try {
-      // Mark form as read
-      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
-      const userId = currentUserId;
-      
-      await axios.post(
-        `${API_URL}/unread-forms/${form.id}/`,
-        {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
-      );
-
-      // Update local state
-      setRequestForms((prevForms) =>
-        prevForms.map((f) =>
-          f.id === form.id
-            ? {
-                ...f,
-                is_read: true,
-                read_by: [...(f.read_by || []), parseInt(userId)],
-              }
-            : f
-        )
-      );
-
-      // Fetch updated unread counts after marking as read
-      fetchRequestForms();
-
-      // Show form details
       setSelectedForm(form);
       setIsPopupOpen(true);
+
+      // Only mark as read if it's not already read AND it hasn't just changed status
+      if (!form.is_read && !form.status_just_changed) {
+        const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+        const userId = currentUserId;
+        
+        await axios.post(
+          `${API_URL}/unread-forms/${form.id}/`,
+          {},
+          {
+            headers: {
+              Authorization: `JWT ${token}`,
+            },
+          }
+        );
+
+        // Update local state
+        setRequestForms((prevForms) =>
+          prevForms.map((f) =>
+            f.id === form.id
+              ? {
+                  ...f,
+                  is_read: true,
+                  read_by: [...(f.read_by || []), parseInt(userId)],
+                }
+              : f
+          )
+        );
+
+        // Call onStatusChange to update unread counts
+        if (onStatusChange) {
+          await onStatusChange();
+        }
+      }
     } catch (error) {
       console.error("Error marking form as read:", error);
-      // Still show the form even if marking as read fails
-      setSelectedForm(form);
-      setIsPopupOpen(true);
+      toast.error("Failed to mark form as read");
     }
   };
 

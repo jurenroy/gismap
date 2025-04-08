@@ -357,6 +357,17 @@ const StaffHomePage = () => {
     }
   };
 
+  // Poll for unread counts every 5 seconds
+  useEffect(() => {
+    fetchUnreadCounts(); // Initial fetch
+
+    const interval = setInterval(() => {
+      fetchUnreadCounts();
+    }, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(interval); // Cleanup on unmount
+  }, []); // Empty dependency array means this runs once on mount
+
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -390,7 +401,6 @@ const StaffHomePage = () => {
 
     checkAuth();
     fetchStats();
-    fetchUnreadCounts();
 
     // Set up an interval to refresh unread counts
     const unreadCountsInterval = setInterval(fetchUnreadCounts, 30000); // Refresh every 30 seconds
