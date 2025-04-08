@@ -347,7 +347,7 @@ class GeoHazardDocumentSerializer(serializers.ModelSerializer):
 class RequestFileSerializer(serializers.ModelSerializer):
     class Meta:
         model = RequestFile
-        fields = ['id', 'file', 'uploaded_at', 'uploaded_by']
+        fields = ['id', 'file', 'uploaded_at']
 
 class RequestFormSerializer(serializers.ModelSerializer):
     files = RequestFileSerializer(many=True, read_only=True)

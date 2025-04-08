@@ -55,7 +55,8 @@ from .serializers import (
     PolygonsSerializer,
     StaffUserCreateSerializer,
     ActivityLogSerializer,
-    RequestFormSerializer  # Add this line
+    RequestFormSerializer,  # Add this line
+    GeoHazardDocumentSerializer,  # Add this line
 )
 from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog, GeoHazardCertificates
 import datetime
@@ -2633,12 +2634,16 @@ class GeoHazardDocumentUploadView(APIView):
 
     def post(self, request, request_form_id):
         try:
+            logger.info(f"Uploading geohazard document for request form {request_form_id}")
+            logger.info(f"Files in request: {request.FILES}")
+            logger.info(f"Data in request: {request.data}")
+            
             request_form = RequestForm.objects.get(id=request_form_id)
-            file = request.FILES.get('file')
+            files = request.FILES.getlist('files[]')  # Get list of files
             document_type = request.data.get('document_type')
 
-            if not file:
-                return Response({'error': 'No file provided'}, status=status.HTTP_400_BAD_REQUEST)
+            if not files:
+                return Response({'error': 'No files provided'}, status=status.HTTP_400_BAD_REQUEST)
 
             if not document_type:
                 return Response({'error': 'No document type provided'}, status=status.HTTP_400_BAD_REQUEST)
@@ -2646,19 +2651,39 @@ class GeoHazardDocumentUploadView(APIView):
             if document_type not in ['geohazard_certificate', 'reject']:
                 return Response({'error': 'Invalid document type'}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Create the GeoHazardCertificates instance
-            document = GeoHazardCertificates.objects.create(
-                request_form=request_form,
-                file=file,
-                document_type=document_type,
-                uploaded_by=request.user
-            )
+            # Create GeoHazardCertificates instances for each file
+            documents = []
+            for file in files:
+                document = GeoHazardCertificates.objects.create(
+                    request_form=request_form,
+                    file=file,
+                    document_type=document_type,
+                    uploaded_by=request.user
+                )
+                documents.append(document)
 
-            return Response({'message': 'Document uploaded successfully'}, status=status.HTTP_201_CREATED)
+            # Approve the request form
+            request_form.status = 'approved'
+            request_form.approved_by = request.user
+            request_form.approved_at = timezone.now()
+            request_form.save()
+
+            logger.info(f"Successfully uploaded {len(documents)} documents")
+            # First serialize the request form without including the documents
+            request_form_data = RequestFormSerializer(request_form).data
+            # Then serialize the documents separately
+            documents_data = GeoHazardDocumentSerializer(documents, many=True).data
+            
+            return Response({
+                'message': f'{len(documents)} document(s) uploaded successfully',
+                'documents': documents_data,
+                'request_form': request_form_data
+            }, status=status.HTTP_201_CREATED)
 
         except RequestForm.DoesNotExist:
             return Response({'error': 'Request form not found'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
+            logger.error(f"Error uploading documents: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 

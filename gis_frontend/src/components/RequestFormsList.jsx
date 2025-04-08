@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import {
@@ -12,10 +12,12 @@ import {
   FaCheckCircle,
   FaSearch,
   FaFilePdf,
+  FaTimesCircle,
+  FaUpload,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
-import ConfirmationModal from "./ConfirmationModal";
 import { toast, Toaster } from "react-hot-toast";
+import ConfirmationModal from "./ConfirmationModal";
 
 const RequestFormsList = ({
   filter = "Pending",
@@ -42,9 +44,9 @@ const RequestFormsList = ({
     action: null,
     showTextInput: false,
     textInputLabel: "",
+    showFileUpload: false,
   });
   const [searchQuery, setSearchQuery] = useState("");
-  const [uploadingPdf, setUploadingPdf] = useState(null);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [pdfModalConfig, setPdfModalConfig] = useState({
     title: "",
@@ -280,7 +282,7 @@ const RequestFormsList = ({
         toast.error("Your session has expired. Please log in again.");
       } else {
         toast.error(
-          error.response?.data?.error || "Failed to reject request form"
+          error.response?.data?.error || error.response?.data?.detail || "Failed to reject request form"
         );
       }
     } finally {
@@ -303,6 +305,41 @@ const RequestFormsList = ({
       );
     } catch (error) {
       console.error("Error downloading request form:", error);
+    }
+  };
+
+  const handlePdfDownload = async (documentId) => {
+    try {
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+      const response = await axios.get(
+        `${API_URL}/api/geohazard-certificates/${documentId}/download/`,
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+          responseType: "blob",
+        }
+      );
+
+      // Create blob link to download
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "geohazard-certificate.pdf");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      // Clean up the URL
+      window.URL.revokeObjectURL(url);
+
+      // Refresh the request forms data to get updated opened_at status
+      fetchRequestForms();
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      toast.error(error.response?.data?.detail || "Failed to download PDF. Please try again.");
     }
   };
 
@@ -396,7 +433,8 @@ const RequestFormsList = ({
     }
   };
 
-  const handleActionClick = (action, formId) => {
+  const handleActionClick = async (formId, action) => {
+    console.log("handleActionClick called with formId:", formId, "and action:", action);
     switch (action) {
       case "review":
         setModalConfig({
@@ -409,10 +447,58 @@ const RequestFormsList = ({
         break;
       case "approve":
         setModalConfig({
-          title: "Confirm Approval",
-          message: "Are you sure you want to approve this request?",
-          action: () => handleApprove(formId),
+          title: "Upload Geohazard Certificate",
+          message: "Please select the Geohazard Certificate PDF files to approve this request.",
+          action: async (_, files) => {  
+            console.log("Action callback called with files:", files);
+            
+            if (!files || files.length === 0) {
+              toast.error("Please select at least one PDF file");
+              return;
+            }
+
+            try {
+              setProcessingId(formId);
+              const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+              
+              // Upload all selected PDFs
+              const formData = new FormData();
+              for (const file of files) {
+                console.log("Uploading file:", file.name);
+                formData.append("files[]", file);
+              }
+              formData.append("document_type", "geohazard_certificate");
+              
+              const response = await axios.post(
+                `${API_URL}/request-forms/${formId}/review-document/`,
+                formData,
+                {
+                  headers: {
+                    Authorization: `JWT ${token}`,
+                    "Content-Type": "multipart/form-data",
+                  },
+                }
+              );
+              console.log("PDF upload response:", response.data);
+              
+              // Then approve the request
+              await handleApprove(formId);
+              toast.success(`Successfully uploaded ${files.length} file(s) and approved request`);
+              setShowConfirmModal(false); // Close the modal after success
+              
+              // Refresh the request forms to show new certificates
+              fetchRequestForms();
+            } catch (error) {
+              console.error("Error uploading PDF:", error);
+              const errorMessage = error.response?.data?.error || error.response?.data?.detail || "Failed to upload PDF. Please try again.";
+              toast.error(errorMessage);
+            } finally {
+              setProcessingId(null);
+            }
+          },
           showTextInput: false,
+          showFileUpload: true,
+          confirmButtonLabel: "Upload & Approve"
         });
         setShowConfirmModal(true);
         break;
@@ -439,121 +525,13 @@ const RequestFormsList = ({
       action: null,
       showTextInput: false,
       textInputLabel: "",
+      showFileUpload: false,
+      confirmButtonLabel: "Confirm",
     });
   };
 
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
-  };
-
-  const handlePdfUpload = async (event, formId) => {
-    event.stopPropagation();
-    const file = event.target.files[0];
-
-    if (!file) {
-      toast.error("Please select a PDF file to upload");
-      return;
-    }
-
-    if (file.type !== "application/pdf") {
-      toast.error("Only PDF files are allowed");
-      return;
-    }
-
-    setUploadingPdf(formId);
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("document_type", "geohazard_certificate");
-
-    try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      const response = await axios.post(
-        `${API_URL}/request-forms/${formId}/review-document/`,
-        formData,
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      console.log("Upload response:", response.data); // Debug log
-
-      if (response.status === 201) {
-        toast.success(`Geohazard Certificate PDF uploaded successfully`);
-
-        // Fetch all forms to ensure we have the latest data
-        await fetchRequestForms();
-
-        // Double check if the document was properly attached
-        const updatedForm = requestForms.find((f) => f.id === formId);
-        console.log("Updated form after fetch:", updatedForm);
-        if (updatedForm?.review_documents?.length > 0) {
-          console.log(
-            "Review documents after update:",
-            updatedForm.review_documents
-          );
-        } else {
-          console.log("No review documents found after update");
-        }
-      }
-    } catch (error) {
-      console.error("Error uploading PDF:", error);
-      console.error("Error response:", error.response?.data); // Debug log
-      let errorMessage = "Failed to upload PDF";
-
-      if (error.response) {
-        if (error.response.data && error.response.data.error) {
-          errorMessage = error.response.data.error;
-        } else if (error.response.status === 404) {
-          errorMessage = "Request form not found";
-        } else if (error.response.status === 403) {
-          errorMessage = "You don't have permission to upload PDFs";
-        }
-      } else if (error.request) {
-        errorMessage = "Server is not responding. Please try again later";
-      }
-
-      toast.error(errorMessage);
-    } finally {
-      setUploadingPdf(null);
-      event.target.value = "";
-    }
-  };
-
-  const handlePdfDownload = async (documentId) => {
-    try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      const response = await axios.get(
-        `${API_URL}/review-documents/${documentId}/download/`,
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-          responseType: "blob",
-        }
-      );
-
-      // Create blob link to download
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "geohazard-certificate.pdf");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      // Refresh the request forms data to get updated opened_at status
-      fetchRequestForms();
-    } catch (error) {
-      console.error("Error downloading PDF:", error);
-      toast.error("Failed to download PDF. Please try again.");
-    }
   };
 
   return (
@@ -581,17 +559,16 @@ const RequestFormsList = ({
       {/* Confirmation Modal */}
       <ConfirmationModal
         isOpen={showConfirmModal}
-        onClose={handleCloseModal}
-        onConfirm={(inputValue) => {
-          if (modalConfig.action) {
-            modalConfig.action(inputValue);
-          }
-          handleCloseModal();
+        onClose={() => {
+          setShowConfirmModal(false);
         }}
+        onConfirm={modalConfig.action}
         title={modalConfig.title}
         message={modalConfig.message}
         showTextInput={modalConfig.showTextInput}
         textInputLabel={modalConfig.textInputLabel}
+        showFileUpload={modalConfig.showFileUpload}
+        confirmButtonLabel={modalConfig.confirmButtonLabel}
       />
 
       {/* Success Modal */}
@@ -744,7 +721,7 @@ const RequestFormsList = ({
                             key={`review-${form.id}`}
                             onClick={(e) => {
                               e.stopPropagation(); // Prevent row click event
-                              handleActionClick("review", form.id);
+                              handleActionClick(form.id, "review");
                             }}
                             disabled={processingId === form.id}
                             className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
@@ -764,43 +741,11 @@ const RequestFormsList = ({
                               key={`approve-${form.id}`}
                               onClick={(e) => {
                                 e.stopPropagation(); // Prevent row click event
-                                console.log("Form data:", form); // Debug log
-                                console.log(
-                                  "Geo hazard certificates:",
-                                  form.geo_hazard_certificates
-                                ); // Debug log
-                                const hasGeohazardCert =
-                                  form.geo_hazard_certificates &&
-                                  form.geo_hazard_certificates.length > 0;
-                                console.log(
-                                  "Has geohazard certificate:",
-                                  hasGeohazardCert
-                                ); // Debug log
-                                if (!hasGeohazardCert) {
-                                  toast.error(
-                                    "Please upload the Geohazard Certificate PDF before approving"
-                                  );
-                                  return;
-                                }
-                                handleActionClick("approve", form.id);
+                                handleActionClick(form.id, "approve");
                               }}
-                              disabled={
-                                !form.geo_hazard_certificates ||
-                                form.geo_hazard_certificates.length === 0 ||
-                                processingId === form.id
-                              }
-                              className={`${
-                                form.geo_hazard_certificates &&
-                                form.geo_hazard_certificates.length > 0
-                                  ? "text-green-600 hover:text-green-900"
-                                  : "text-gray-400"
-                              } disabled:opacity-50 cursor-pointer`}
-                              title={
-                                form.geo_hazard_certificates &&
-                                form.geo_hazard_certificates.length > 0
-                                  ? "Approve"
-                                  : "Upload Geohazard Certificate PDF first"
-                              }
+                              disabled={processingId === form.id}
+                              className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
+                              title="Approve"
                             >
                               {processingId === form.id ? (
                                 <FaSpinner className="animate-spin" />
@@ -812,7 +757,7 @@ const RequestFormsList = ({
                               key={`reject-${form.id}`}
                               onClick={(e) => {
                                 e.stopPropagation(); // Prevent row click event
-                                handleActionClick("reject", form.id);
+                                handleActionClick(form.id, "reject");
                               }}
                               disabled={processingId === form.id}
                               className="text-red-600 hover:text-red-900 disabled:opacity-50"
@@ -856,27 +801,6 @@ const RequestFormsList = ({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="flex justify-center space-x-2">
-                        {form.status === "on_review" && (
-                          <label
-                            className="cursor-pointer mx-1"
-                            title="Upload Review PDF"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="file"
-                              accept=".pdf"
-                              className="hidden"
-                              onChange={(e) => handlePdfUpload(e, form.id)}
-                            />
-                            {uploadingPdf === form.id ? (
-                              <FaSpinner className="animate-spin text-blue-500" />
-                            ) : (
-                              <p className="text-blue-500 hover:text-blue-700">
-                                Upload PDF
-                              </p>
-                            )}
-                          </label>
-                        )}
                         {form.review_documents?.map((doc) => (
                           <button
                             key={`download-${doc.id}`}
@@ -891,7 +815,7 @@ const RequestFormsList = ({
                                 : "Rejection"
                             } PDF`}
                           >
-                            {/* button unta para sa review file for staff side to see if sakto ba ang file na upload <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} /> */}
+                            <FaDownload className={`${doc.document_type === 'geohazard_certificate' ? 'text-blue-500' : 'text-red-500'} hover:opacity-80`} />
                           </button>
                         ))}
                       </div>
