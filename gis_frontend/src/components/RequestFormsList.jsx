@@ -163,12 +163,107 @@ const RequestFormsList = ({
     }, 2000);
   };
 
+  const handleAction = (action, formId) => {
+    switch (action) {
+      case "review":
+        setModalConfig({
+          title: "Confirm Review",
+          message: "Are you sure you want to review this request?",
+          action: () => handleReview(formId),
+          showTextInput: false,
+          textInputLabel: "",
+        });
+        setShowConfirmModal(true);
+        break;
+      case "approve":
+        setModalConfig({
+          title: "Upload Geohazard Certificate",
+          message: "Please select the Geohazard Certificate PDF files to approve this request.",
+          action: async (_, files) => {  
+            console.log("Action callback called with files:", files);
+            
+            if (!files || files.length === 0) {
+              toast.error("Please select at least one PDF file");
+              return;
+            }
+
+            try {
+              setProcessingId(formId);
+              const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+              
+              // Upload all selected PDFs
+              const formData = new FormData();
+              for (const file of files) {
+                console.log("Uploading file:", file.name);
+                formData.append("files[]", file);
+              }
+              formData.append("document_type", "geohazard_certificate");
+              
+              const response = await axios.post(
+                `${API_URL}/request-forms/${formId}/review-document/`,
+                formData,
+                {
+                  headers: {
+                    Authorization: `JWT ${token}`,
+                    "Content-Type": "multipart/form-data",
+                  },
+                }
+              );
+              console.log("PDF upload response:", response.data);
+              
+              // Then approve the request
+              await handleApprove(formId);
+              toast.success(`Successfully uploaded ${files.length} file(s) and approved request`);
+              setShowConfirmModal(false); // Close the modal after success
+              
+              // Refresh the request forms to show new certificates
+              fetchRequestForms();
+            } catch (error) {
+              console.error("Error uploading PDF:", error);
+              const errorMessage = error.response?.data?.error || error.response?.data?.detail || "Failed to upload PDF. Please try again.";
+              toast.error(errorMessage);
+            } finally {
+              setProcessingId(null);
+            }
+          },
+          showTextInput: false,
+          showFileUpload: true,
+          confirmButtonLabel: "Upload & Approve"
+        });
+        setShowConfirmModal(true);
+        break;
+      case "reject":
+        setModalConfig({
+          title: "Confirm Rejection",
+          message: "Please provide a reason for rejection:",
+          action: (message) => handleReject(formId, message),
+          showTextInput: true,
+          textInputLabel: "Rejection Message",
+        });
+        setShowConfirmModal(true);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleCloseModal = () => {
+    setShowConfirmModal(false);
+    setModalConfig({
+      title: "",
+      message: "",
+      action: null,
+      showTextInput: false,
+      textInputLabel: "",
+      showFileUpload: false,
+      confirmButtonLabel: "Confirm",
+    });
+  };
+
   const handleReview = async (requestId) => {
     setProcessingId(requestId);
     try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
+      const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
         {},
@@ -189,9 +284,13 @@ const RequestFormsList = ({
         if (onStatusChange) {
           await onStatusChange();
         }
+
+        // Close the modal after successful review
+        setShowConfirmModal(false);
       }
     } catch (error) {
       console.error("Error reviewing request form:", error);
+      toast.error("Failed to review request form. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -435,99 +534,7 @@ const RequestFormsList = ({
 
   const handleActionClick = async (formId, action) => {
     console.log("handleActionClick called with formId:", formId, "and action:", action);
-    switch (action) {
-      case "review":
-        setModalConfig({
-          title: "Confirm Review",
-          message: "Are you sure you want to review this request?",
-          action: () => handleReview(formId),
-          showTextInput: false,
-        });
-        setShowConfirmModal(true);
-        break;
-      case "approve":
-        setModalConfig({
-          title: "Upload Geohazard Certificate",
-          message: "Please select the Geohazard Certificate PDF files to approve this request.",
-          action: async (_, files) => {  
-            console.log("Action callback called with files:", files);
-            
-            if (!files || files.length === 0) {
-              toast.error("Please select at least one PDF file");
-              return;
-            }
-
-            try {
-              setProcessingId(formId);
-              const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
-              
-              // Upload all selected PDFs
-              const formData = new FormData();
-              for (const file of files) {
-                console.log("Uploading file:", file.name);
-                formData.append("files[]", file);
-              }
-              formData.append("document_type", "geohazard_certificate");
-              
-              const response = await axios.post(
-                `${API_URL}/request-forms/${formId}/review-document/`,
-                formData,
-                {
-                  headers: {
-                    Authorization: `JWT ${token}`,
-                    "Content-Type": "multipart/form-data",
-                  },
-                }
-              );
-              console.log("PDF upload response:", response.data);
-              
-              // Then approve the request
-              await handleApprove(formId);
-              toast.success(`Successfully uploaded ${files.length} file(s) and approved request`);
-              setShowConfirmModal(false); // Close the modal after success
-              
-              // Refresh the request forms to show new certificates
-              fetchRequestForms();
-            } catch (error) {
-              console.error("Error uploading PDF:", error);
-              const errorMessage = error.response?.data?.error || error.response?.data?.detail || "Failed to upload PDF. Please try again.";
-              toast.error(errorMessage);
-            } finally {
-              setProcessingId(null);
-            }
-          },
-          showTextInput: false,
-          showFileUpload: true,
-          confirmButtonLabel: "Upload & Approve"
-        });
-        setShowConfirmModal(true);
-        break;
-      case "reject":
-        setModalConfig({
-          title: "Confirm Rejection",
-          message: "Please provide a reason for rejection:",
-          action: (message) => handleReject(formId, message),
-          showTextInput: true,
-          textInputLabel: "Rejection Message",
-        });
-        setShowConfirmModal(true);
-        break;
-      default:
-        break;
-    }
-  };
-
-  const handleCloseModal = () => {
-    setShowConfirmModal(false);
-    setModalConfig({
-      title: "",
-      message: "",
-      action: null,
-      showTextInput: false,
-      textInputLabel: "",
-      showFileUpload: false,
-      confirmButtonLabel: "Confirm",
-    });
+    handleAction(action, formId);
   };
 
   const handleSearchChange = (e) => {
