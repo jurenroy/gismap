@@ -764,7 +764,7 @@ const RequestFormsList = ({
   }, []);
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="relative mx-auto px-4 py-8">
       <Toaster position="top-right" />
       <div className="flex flex-col">
         <div className="flex justify-between items-center mb-4">
@@ -788,12 +788,20 @@ const RequestFormsList = ({
           </div>
         </div>
         {activeDropdown !== null && (
-          <div className="fixed z-50" style={{ top: dropdownPosition.current.y, left: dropdownPosition.current.x }}>
+          <div
+            className="fixed z-50"
+            style={{
+              top: dropdownPosition.current.y,
+              left: dropdownPosition.current.x,
+            }}
+          >
             <div className="dropdown-menu bg-white rounded-md shadow-lg py-1 w-48">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  const form = filteredForms.find(f => f.id === activeDropdown);
+                  const form = filteredForms.find(
+                    (f) => f.id === activeDropdown
+                  );
                   if (form) {
                     handleReadUnread(form.id, form.is_read);
                   }
@@ -801,7 +809,7 @@ const RequestFormsList = ({
                 }}
                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
               >
-                {filteredForms.find(f => f.id === activeDropdown)?.is_read ? (
+                {filteredForms.find((f) => f.id === activeDropdown)?.is_read ? (
                   <>
                     <FaEnvelope className="mr-2" />
                     Mark as Unread
@@ -885,6 +893,8 @@ const RequestFormsList = ({
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -899,7 +909,7 @@ const RequestFormsList = ({
                       }}
                       className={`border-b hover:bg-gray-50 ${
                         form.is_read ? "" : "bg-blue-50"
-                      } ${selectedForm?.id === form.id ? 'bg-blue-100' : ''}`}
+                      } ${selectedForm?.id === form.id ? "bg-blue-100" : ""}`}
                     >
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center space-x-2">
