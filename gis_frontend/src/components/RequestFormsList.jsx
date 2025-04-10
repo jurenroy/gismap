@@ -892,7 +892,7 @@ const RequestFormsList = ({
                       key={form.id}
                       onClick={() => handleViewDetails(form)}
                       className={`border-b hover:bg-gray-50 ${
-                        form.is_read ? "" : "bg-blue-50"
+                        form.is_read ? "" : "font-semibold bg-blue-100"
                       } ${selectedForm?.id === form.id ? "bg-blue-100" : ""}`}
                     >
                       <td className="px-6 py-4 whitespace-nowrap text-center">

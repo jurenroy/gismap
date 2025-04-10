@@ -124,7 +124,7 @@ const NavBar = () => {
               : "hidden"
           } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
         >
-          <div className="relative p-2 md:p-0">
+          {/* <div className="relative p-2 md:p-0">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               className="p-2 w-10 h-10 hover:bg-gray-100 rounded-full relative"
@@ -156,7 +156,7 @@ const NavBar = () => {
                 ))}
               </div>
             )}
-          </div>
+          </div> */}
           <div className="relative p-2 md:p-0">
             <div
               onClick={handleProfileClick}
