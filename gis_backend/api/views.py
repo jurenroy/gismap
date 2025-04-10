@@ -2153,7 +2153,7 @@ class UnreadFormsView(APIView):
 
     def post(self, request, form_id):
         try:
-            logger.info(f"Marking form {form_id} as read for user: {request.user.username}")
+            logger.info(f"Toggling read status for form {form_id} by user: {request.user.username}")
             
             if not request.user.is_authenticated:
                 return Response({
@@ -2161,15 +2161,32 @@ class UnreadFormsView(APIView):
                 }, status=401)
 
             form = RequestForm.objects.get(id=form_id)
-            form.mark_as_read(request.user)
-            logger.info(f"Successfully marked form {form_id} as read")
-            return Response({'status': 'success'})
+            
+            # Check if the form is already read by the user
+            if request.user in form.read_by.all():
+                # Mark as unread
+                form.read_by.remove(request.user)
+                is_read = False
+                message = "Marked as unread"
+            else:
+                # Mark as read
+                form.read_by.add(request.user)
+                is_read = True
+                message = "Marked as read"
+            
+            logger.info(f"Successfully toggled read status for form {form_id}")
+            return Response({
+                'status': 'success',
+                'message': message,
+                'is_read': is_read
+            })
         except RequestForm.DoesNotExist:
             logger.error(f"Form not found: {form_id}")
             return Response({'error': 'Form not found'}, status=404)
         except Exception as e:
-            logger.error(f"Error marking form as read: {str(e)}")
+            logger.error(f"Error toggling read status: {str(e)}")
             return Response({'error': str(e)}, status=500)
+
 
 class UserPermissionsView(APIView):
     permission_classes = [IsAuthenticated]
@@ -2791,4 +2808,39 @@ class RequestFormUpdateView(APIView):
             return Response(
                 {"message": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def delete(self, request, request_form_id):
+        try:
+            request_form = RequestForm.objects.get(id=request_form_id)
+
+            # Check if the user owns this request form
+            if request_form.user != request.user:
+                return Response(
+                    {"message": "You do not have permission to delete this request form"},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Check if the status is pending
+            if request_form.status != 'pending':
+                return Response(
+                    {"message": "Only pending requests can be deleted"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Delete associated files
+            RequestFile.objects.filter(request_form=request_form).delete()
+            
+            # Delete associated polygons
+            Polygons.objects.filter(request_form=request_form).delete()
+            
+            # Delete the request form
+            request_form.delete()
+
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        except RequestForm.DoesNotExist:
+            return Response(
+                {"message": "Request form not found"},
+                status=status.HTTP_404_NOT_FOUND
             )

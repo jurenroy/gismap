@@ -9,6 +9,7 @@ import {
   FaSave,
   FaTimes,
   FaUpload,
+  FaTrash,
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
@@ -19,6 +20,7 @@ import { toast } from "react-hot-toast";
 const UserShapefileDetailPopupHeader = ({
   handleClose,
   handleEditClick,
+  handleDeleteClick,
   isEditMode,
   handleSaveEdit,
   handleCancelEdit,
@@ -65,12 +67,20 @@ const UserShapefileDetailPopupHeader = ({
           </div>
         ) : (
           status === 'pending' && (
-            <button
-              onClick={handleEditClick}
-              className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-green-600 hover:text-green-800"
-            >
-              <FaEdit className="mr-1" /> Edit Details
-            </button>
+            <div className="flex space-x-2">
+              <button
+                onClick={handleEditClick}
+                className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-green-600 hover:text-green-800"
+              >
+                <FaEdit className="mr-1" /> Edit Details
+              </button>
+              <button
+                onClick={handleDeleteClick}
+                className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-red-600 hover:text-red-800"
+              >
+                <FaTrash className="mr-1" /> Delete
+              </button>
+            </div>
           )
         )}
         <button
@@ -98,6 +108,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   const [editedData, setEditedData] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [status, setStatus] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const fileInputRef = useRef(null);
 
   // Refs for map and component lifecycle
@@ -513,6 +524,35 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
     }));
   };
 
+  const handleDeleteClick = async () => {
+    if (!window.confirm('Are you sure you want to delete this request? This action cannot be undone.')) {
+      return;
+    }
+
+    setDeleteLoading(true);
+    try {
+      const response = await api.delete(`/api/request-forms/${requestFormId}/`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+        },
+      });
+
+      if (response.status === 204) {
+        toast.success('Request deleted successfully');
+        onClose();
+        // Optionally trigger a refresh of the parent component
+        if (window.location.pathname === '/user/homepage') {
+          window.location.reload();
+        }
+      }
+    } catch (error) {
+      console.error('Error deleting request:', error);
+      toast.error(error.response?.data?.message || 'Failed to delete request');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -527,6 +567,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
             <UserShapefileDetailPopupHeader
               handleClose={handleClose}
               handleEditClick={handleEditClick}
+              handleDeleteClick={handleDeleteClick}
               isEditMode={isEditMode}
               handleSaveEdit={handleSaveEdit}
               handleCancelEdit={handleCancelEdit}
@@ -759,8 +800,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                             </h4>
                             <div className="space-y-2">
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[100px]">
-                                  Area:
+                                <span className="font-medium min-w-[120px]">
+                                  Shape Area:
                                 </span>
                                 <span>
                                   {feature.properties.shape_area
@@ -771,8 +812,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[100px]">
-                                  Length:
+                                <span className="font-medium min-w-[120px]">
+                                  Shape Length:
                                 </span>
                                 <span>
                                   {feature.properties.shape_length
@@ -783,8 +824,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[100px]">
-                                  Lat:
+                                <span className="font-medium min-w-[120px]">
+                                  Latitude:
                                 </span>
                                 <span>
                                   {feature.properties.latitude
@@ -795,8 +836,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[100px]">
-                                  Long:
+                                <span className="font-medium min-w-[120px]">
+                                  Longitude:
                                 </span>
                                 <span>
                                   {feature.properties.longitude

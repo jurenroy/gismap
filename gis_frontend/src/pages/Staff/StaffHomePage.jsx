@@ -344,7 +344,6 @@ const StaffHomePage = () => {
           Authorization: `JWT ${token}`,
         },
       });
-      console.log("Unread counts response:", response.data);
       setUnreadCounts(response.data);
     } catch (error) {
       console.error("Error fetching unread counts:", error);
