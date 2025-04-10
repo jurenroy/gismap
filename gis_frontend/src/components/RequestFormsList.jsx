@@ -600,53 +600,42 @@ const RequestFormsList = ({
   };
 
   const handleViewDetails = async (form) => {
-    try {
-      setSelectedForm(form);
-      setIsPopupOpen(true);
+    setSelectedForm(form);
+    setIsPopupOpen(true);
 
-      // Only mark as read if it's not already read AND it hasn't just changed status
-      if (!form.is_read && !form.status_just_changed) {
-        const token =
-          localStorage.getItem("staffAccessToken") ||
-          localStorage.getItem("adminAccessToken");
-        const userId = currentUserId;
-
-        await axios.post(
+    // If the form is not read, mark it as read
+    if (!form.is_read) {
+      try {
+        const response = await axios.post(
           `${API_URL}/unread-forms/${form.id}/`,
           {},
           {
             headers: {
-              Authorization: `JWT ${token}`,
+              Authorization: `Bearer ${
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken")
+              }`,
             },
           }
         );
 
-        // Update local state
-        setRequestForms((prevForms) =>
-          prevForms.map((f) =>
-            f.id === form.id
-              ? {
-                  ...f,
-                  is_read: true,
-                  read_by: [...(f.read_by || []), parseInt(userId)],
-                }
-              : f
-          )
-        );
-
-        // Call onStatusChange to update unread counts
-        if (onStatusChange) {
-          await onStatusChange();
+        if (response.status === 200) {
+          // Update the form's read status in the local state
+          setRequestForms((prevForms) =>
+            prevForms.map((f) =>
+              f.id === form.id ? { ...f, is_read: true } : f
+            )
+          );
         }
+      } catch (error) {
+        console.error("Error marking form as read:", error);
       }
-    } catch (error) {
-      console.error("Error marking form as read:", error);
-      toast.error("Failed to mark form as read");
     }
   };
 
   const closePopup = () => {
     setIsPopupOpen(false);
+    setSelectedForm(null);
   };
 
   const getStatusDisplay = (form) => {
@@ -901,12 +890,7 @@ const RequestFormsList = ({
                   {filteredForms.map((form) => (
                     <tr
                       key={form.id}
-                      onClick={(e) => {
-                        if (!e.target.closest(".action-buttons")) {
-                          handleViewDetails(form);
-                          setSelectedForm(form);
-                        }
-                      }}
+                      onClick={() => handleViewDetails(form)}
                       className={`border-b hover:bg-gray-50 ${
                         form.is_read ? "" : "bg-blue-50"
                       } ${selectedForm?.id === form.id ? "bg-blue-100" : ""}`}

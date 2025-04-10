@@ -2129,7 +2129,6 @@ class UnreadFormsView(APIView):
     def get(self, request):
         try:
             user = request.user
-            logger.info(f"Getting unread forms count for user: {user.username}")
 
             if not request.user.is_authenticated:
                 return Response({
@@ -2145,7 +2144,6 @@ class UnreadFormsView(APIView):
                 'All': unread_forms.count()
             }
             
-            logger.info(f"Unread forms count: {counts}")
             return Response(counts)
         except Exception as e:
             logger.error(f"Error getting unread forms count: {str(e)}")
