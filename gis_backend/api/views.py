@@ -1130,6 +1130,7 @@ class CreateRequestFormView(APIView):
             province = data.get("province", "")
             sitio = data.get("sitio", "")
             proponent = data.get("proponent", "")
+            other_remarks = data.get("other_remarks", "")  # Add other_remarks field
             
             # Validate required fields
             if not transaction_type:
@@ -1151,7 +1152,8 @@ class CreateRequestFormView(APIView):
                 municipal=municipal,
                 province=province,
                 sitio=sitio,
-                proponent=proponent
+                proponent=proponent,
+                other_remarks=other_remarks  # Add other_remarks field
             )
             
             # Process and save any uploaded files

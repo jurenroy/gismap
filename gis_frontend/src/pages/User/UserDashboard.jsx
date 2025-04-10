@@ -31,6 +31,7 @@ export default function UserDashboard() {
   const [municipality, setMunicipality] = useState("");
   const [availableMunicipalities, setAvailableMunicipalities] = useState([]);
   const [locationRemark, setLocationRemark] = useState("");
+  const [otherRemarks, setOtherRemarks] = useState("");  // Add state for other remarks
   const [fileUpload, setFileUpload] = useState([]);
   const [fileError, setFileError] = useState("");
   const MAX_TOTAL_SIZE = 50 * 1024 * 1024; // 50MB in bytes
@@ -443,23 +444,13 @@ export default function UserDashboard() {
     setMunicipality("");
     setProvince("");
     setProponent("");
+    setOtherRemarks("");  // Reset other remarks
     setFileUpload([]);
-    setPolygonReady("false");
-    setPolygonGeometry("");
-    setShapeArea("");
-    setShapeLength("");
-    setLatitude("");
-    setLongitude("");
-    setDrawnPolygons([]);
-    setPolygonStatus({
-      isComplete: false,
-      polygonCount: 0,
-      hasGeoFile: false,
-      polygons: 0,
-      lines: 0,
-      points: 0,
-    });
-
+    setFileError("");
+    setPolygonReady(false);
+    setPolygonSubmitted(false);
+    setFormSubmitted(false);
+    setError("");
     // Clear polygon data from localStorage
     localStorage.removeItem("polygon_ready");
     localStorage.removeItem("polygon_geometry");
@@ -585,6 +576,7 @@ export default function UserDashboard() {
       formData.append("barangay", barangay);
       formData.append("sitio", sitio);
       formData.append("proponent", proponent);
+      formData.append("other_remarks", otherRemarks);  // Add other remarks to form data
 
       // Add files if any
       if (fileUpload.length > 0) {
@@ -1138,22 +1130,22 @@ export default function UserDashboard() {
             <div className="flex flex-col space-y-4">
               <div
                 className={`flex items-center w-full border mt-4 ${
-                  formSubmitted && !locationRemark
+                  formSubmitted && !otherRemarks
                     ? "border-red-500"
                     : "border-gray-300"
                 } rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-blue-500 transition`}
               >
                 <textarea
-                  id="locationRemark"
-                  name="locationRemark"
+                  id="otherRemarks"
+                  name="otherRemarks"
                   rows="4"
                   className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                    formSubmitted && !locationRemark
+                    formSubmitted && !otherRemarks
                       ? "placeholder-red-400"
                       : "placeholder-gray-400"
                   }`}
-                  value={locationRemark}
-                  onChange={(e) => setLocationRemark(e.target.value)}
+                  value={otherRemarks}
+                  onChange={(e) => setOtherRemarks(e.target.value)}
                   placeholder="Other Remarks"
                   disabled={!isDropdownOpen}
                 />
