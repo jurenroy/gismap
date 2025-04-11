@@ -34,6 +34,9 @@ from .views import (
     GeoHazardDocumentDownloadView,
     RequestFormUpdateView,
     UnreadFormsView,
+    test_email,
+    TestNotificationView,
+    send_test_notification,
 )
 
 router = DefaultRouter()
@@ -50,6 +53,10 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
+    
+    # Test endpoints
+    path('test-email/', test_email, name='test-email'),
+    path('test-notification/', test_email, name='test-notification'),
     
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),

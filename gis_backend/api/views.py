@@ -2,8 +2,9 @@ from django.contrib.auth.models import User
 from rest_framework import viewsets, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
+from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.parsers import JSONParser
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError
@@ -14,6 +15,9 @@ from django.conf import settings
 import os
 import json
 import logging
+import smtplib
+from django.core.mail import send_mail
+from .email_utils import send_request_status_email
 
 from gis.models import (
     User,
@@ -30,7 +34,7 @@ from django.utils import timezone
 import pytz
 ph_tz = pytz.timezone('Asia/Manila')
 from rest_framework import renderers, generics, status
-from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser, BasePermission
@@ -74,6 +78,7 @@ import mimetypes
 import time
 from rest_framework import viewsets
 import jwt
+from .email_utils import send_request_status_email
 
 logger = logging.getLogger(__name__)
 
@@ -852,7 +857,7 @@ class ExportPolygonView(APIView):
             driver = ogr.GetDriverByName("KML")  
             output_filename = f"polygons_{request_form_id}.{export_format}"
             output_path = os.path.join(output_dir, output_filename)
-            
+
             # Remove existing file if it exists
             if os.path.exists(output_path):
                 os.remove(output_path)
@@ -1568,11 +1573,6 @@ class UserRequestFormsView(APIView):
                     "reviewing_staff_name": reviewer_name,
                     "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
                     "pdf_file": pdf_file,
-                    "barangay": form.barangay,
-                    "municipal": form.municipal,
-                    "province": form.province,
-                    "sitio": form.sitio,
-                    "proponent": form.proponent,
                     "geohazard_documents": geohazard_docs
                 })
             
@@ -1825,6 +1825,16 @@ class AdminRequestFormsView(APIView):
                 staff_name = staff.get_full_name() or staff.username
                 logger.info(f"Form {form_id} approved by {staff_name}")
 
+                # Send approval email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='approved'
+                )
+                logger.info(f"Approval email sent: {email_sent}")
+
                 # Fetch the updated form to ensure we have the latest data
                 updated_form = RequestForm.objects.get(id=form_id)
                 if updated_form.approved_by:
@@ -1838,7 +1848,8 @@ class AdminRequestFormsView(APIView):
                         'id': staff.id,
                         'name': staff_name,
                         'username': staff.username
-                    }
+                    },
+                    "email_sent": email_sent
                 })
             
             elif action == 'review':
@@ -1871,6 +1882,17 @@ class AdminRequestFormsView(APIView):
                 form.save()
                 staff_name = staff.get_full_name() or staff.username
                 logger.info(f"Form {form_id} rejected by {staff_name}")
+
+                # Send rejection email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='rejected',
+                    remarks=rejection_message
+                )
+                logger.info(f"Rejection email sent: {email_sent}")
 
                 # Fetch the updated form to ensure we have the latest data
                 updated_form = RequestForm.objects.get(id=form_id)
@@ -2572,75 +2594,104 @@ class ActivityLogListView(generics.ListAPIView):
 
 class RequestFormActionView(APIView):
     def check_staff_permission(self, request):
-        if not request.user.is_authenticated or request.user.role_id != 2:
-            logger.warning(f"Unauthorized access by {request.user.username}")
-            return False
-        return True
+        if not request.user.is_authenticated or not request.user.is_staff:
+            raise PermissionDenied("Only staff members can perform this action.")
 
     def get_request_form(self, request_id):
         try:
-            return RequestForm.objects.get(id=request_id)
+            return RequestForm.objects.select_related('user').get(id=request_id)
         except RequestForm.DoesNotExist:
-            logger.error(f"Request {request_id} not found")
-            return None
+            raise NotFound("Request form not found.")
 
     def post(self, request, request_id, action):
-        logger.info(f"Starting {action} action for request {request_id} - signal v2")  # Updated marker
-        if not self.check_staff_permission(request):
-            return Response({"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            self.check_staff_permission(request)
+            request_form = self.get_request_form(request_id)
+            remarks = request.data.get('remarks', '')
+            
+            logger.info(f"Processing {action} action for request form {request_id}")
+            logger.info(f"User email: {request_form.user.email}")
+            logger.info(f"User details: {request_form.user.username} (ID: {request_form.user.id})")
 
-        request_form = self.get_request_form(request_id)
-        if not request_form:
-            return Response({"error": "Request not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        actions = {
-            "review": {"valid_status": "pending", "new_status": "on_review", "staff_field": "reviewing_staff", "response_key": "reviewer", "error_message": "Request is not pending"},
-            "approve": {"valid_status": "on_review", "new_status": "approved", "staff_field": "approved_by", "response_key": "approver", "error_message": "Request is not under review"},
-            "reject": {"valid_status": "on_review", "new_status": "rejected", "staff_field": "rejected_by", "response_key": "rejecter", "error_message": "Request is not under review"}
-        }
-
-        if action not in actions:
-            return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
-
-        action_data = actions[action]
-        full_name = request.user.get_full_name() or request.user.username
-
-        if request_form.status != action_data["valid_status"]:
-            logger.warning(f"Request {request_id} not {action_data['valid_status']}, status: {request_form.status}")
-            return Response({"error": action_data["error_message"]}, status=status.HTTP_400_BAD_REQUEST)
-
-        if action == "reject":
-            rejection_message = request.data.get("rejection_message")
-            if not rejection_message:
-                return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
-            request_form.rejection_message = rejection_message
-
-        # Update status and staff
-        request_form.status = action_data["new_status"]
-        setattr(request_form, action_data["staff_field"], request.user)
-        request_form.save()  # This will trigger the model's save method which handles read status
-        
-        logger.info(f"Verified {action}er saved: {full_name}")
-
-        response_data = {
-            "message": f"Request {action}ed",
-            action_data["response_key"]: {
-                "staff_id": request.user.id,
-                "staff_name": full_name,
-                "staff_username": request.user.username
-            }
-        }
-        logger.info(f"Returning response for request {request_id}")
-        return Response(response_data, status=status.HTTP_200_OK)
-
-def review_request(request, request_id):
-    return RequestFormActionView.as_view()(request, request_id=request_id, action="review")
-
-def approve_request(request, request_id):
-    return RequestFormActionView.as_view()(request, request_id=request_id, action="approve")
-
-def reject_request(request, request_id):
-    return RequestFormActionView.as_view()(request, request_id=request_id, action="reject")
+            if action == 'approve':
+                request_form.status = 'approved'
+                request_form.remarks = remarks
+                request_form.save()
+                
+                logger.info(f"Attempting to send approval email for request {request_id}")
+                logger.info(f"Email settings: HOST={settings.EMAIL_HOST}, PORT={settings.EMAIL_PORT}")
+                logger.info(f"Using email backend: {settings.EMAIL_BACKEND}")
+                
+                # Send approval email
+                email_sent = send_request_status_email(
+                    user_email=request_form.user.email,  # Use the requesting user's email
+                    request_form_id=request_form.id,
+                    status='approved',
+                    remarks=remarks
+                )
+                
+                logger.info(f"Email sent status for approval: {email_sent}")
+                
+                response_data = {
+                    'message': 'Request form approved successfully',
+                    'status': request_form.status,
+                    'email_sent': email_sent,
+                    'user_email': request_form.user.email,
+                    'debug_info': {
+                        'email_backend': settings.EMAIL_BACKEND,
+                        'smtp_host': settings.EMAIL_HOST,
+                        'smtp_port': settings.EMAIL_PORT,
+                        'use_tls': settings.EMAIL_USE_TLS
+                    }
+                }
+                logger.info(f"Approval response data: {response_data}")
+                return Response(response_data)
+            
+            elif action == 'reject':
+                if not remarks:
+                    return Response({
+                        'error': 'Remarks are required for rejection'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                    
+                request_form.status = 'rejected'
+                request_form.remarks = remarks
+                request_form.save()
+                
+                logger.info(f"Attempting to send rejection email for request {request_id}")
+                # Send rejection email
+                email_sent = send_request_status_email(
+                    user_email=request_form.user.email,  # Use the requesting user's email
+                    request_form_id=request_form.id,
+                    status='rejected',
+                    remarks=remarks
+                )
+                
+                logger.info(f"Email sent status for rejection: {email_sent}")
+                
+                response_data = {
+                    'message': 'Request form rejected successfully',
+                    'status': request_form.status,
+                    'email_sent': email_sent,
+                    'user_email': request_form.user.email,  # Include this for debugging
+                    'debug_info': {
+                        'email_backend': settings.EMAIL_BACKEND,
+                        'smtp_host': settings.EMAIL_HOST,
+                        'smtp_port': settings.EMAIL_PORT,
+                        'use_tls': settings.EMAIL_USE_TLS
+                    }
+                }
+                logger.info(f"Rejection response data: {response_data}")
+                return Response(response_data)
+            
+            return Response({
+                'error': 'Invalid action'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+        except Exception as e:
+            logger.error(f"Error in RequestFormActionView: {str(e)}", exc_info=True)
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class GeoHazardDocumentUploadView(APIView):
     permission_classes = [IsAuthenticated]
@@ -2844,3 +2895,212 @@ class RequestFormUpdateView(APIView):
                 {"message": "Request form not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
+        except Exception as e:
+            return Response(
+                {"message": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+def review_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="review")
+
+def approve_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="approve")
+
+def reject_request(request, request_id):
+    return RequestFormActionView.as_view()(request, request_id=request_id, action="reject")
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def test_email(request):
+    """
+    Test endpoint to verify email functionality
+    """
+    try:
+        from django.core.mail import send_mail
+        import smtplib
+        from email.mime.text import MIMEText
+        import socket
+        
+        logger.info("Starting email test")
+        
+        # First, try to connect to SMTP server directly
+        try:
+            logger.info("Testing SMTP connection...")
+            smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
+            smtp.ehlo()
+            smtp.starttls()
+            logger.info("TLS started successfully")
+            smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+            logger.info("SMTP login successful")
+            smtp.quit()
+            logger.info("SMTP connection test successful")
+        except Exception as e:
+            logger.error(f"SMTP connection test failed: {str(e)}")
+            return Response({
+                'error': f'SMTP connection failed: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        # If SMTP test passed, try sending email using Django's send_mail
+        logger.info("Attempting to send test email via Django's send_mail...")
+        recipient_email = 'lacar.johngabriel1@gmail.com'
+        send_mail(
+            subject='Test Email from DENR-MGB System',
+            message='This is a test email to verify the email functionality is working.',
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient_email],
+            fail_silently=False,
+        )
+        
+        logger.info("Test email sent successfully")
+        return Response({
+            'message': 'Test email sent successfully',
+            'smtp_host': settings.EMAIL_HOST,
+            'smtp_port': settings.EMAIL_PORT,
+            'use_tls': settings.EMAIL_USE_TLS,
+            'from_email': settings.DEFAULT_FROM_EMAIL,  
+            'to_email': recipient_email
+        })
+        
+    except Exception as e:
+        logger.error(f"Test email failed: {str(e)}", exc_info=True)
+        return Response({
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])  # Add this line to handle JSON data
+def send_test_notification(request):
+    """
+    Send a test notification email to a specific address
+    """
+    try:
+        recipient_email = request.data.get('email', 'lacar.johngabriel1@gmail.com')
+        
+        logger.info(f"Attempting to send test notification email to {recipient_email}")
+        logger.info(f"Using email settings:")
+        logger.info(f"BACKEND: {settings.EMAIL_BACKEND}")
+        logger.info(f"HOST: {settings.EMAIL_HOST}")
+        logger.info(f"PORT: {settings.EMAIL_PORT}")
+        logger.info(f"USER: {settings.EMAIL_HOST_USER}")
+        logger.info(f"TLS: {settings.EMAIL_USE_TLS}")
+        logger.info(f"SSL: {settings.EMAIL_USE_SSL}")
+        
+        # First test SMTP connection
+        try:
+            smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
+            smtp.ehlo()
+            smtp.starttls()
+            logger.info("TLS started successfully")
+            smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+            logger.info("SMTP login successful")
+            smtp.quit()
+            logger.info("SMTP connection test successful")
+        except Exception as e:
+            logger.error(f"SMTP connection test failed: {str(e)}")
+            return Response({
+                'error': f'SMTP connection failed: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        # Try sending via Django's send_mail
+        subject = 'Test Notification from DENR-MGB System'
+        message = '''
+        This is a test notification email.
+        
+        If you receive this, it means the email notification system is working correctly.
+        
+        Best regards,
+        DENR-MGB System
+        '''
+        
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient_email],
+            fail_silently=False
+        )
+        
+        logger.info("Test notification email sent successfully")
+        return Response({
+            'message': 'Test notification email sent successfully',
+            'recipient': recipient_email
+        })
+        
+    except Exception as e:
+        logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
+        return Response({
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class TestNotificationView(APIView):
+    permission_classes = [AllowAny]
+    parser_classes = [JSONParser]
+
+    def post(self, request):
+        """
+        Send a test notification email to a specific address
+        """
+        try:
+            recipient_email = request.data.get('email', 'lacar.johngabriel1@gmail.com')
+            
+            logger.info(f"Attempting to send test notification email to {recipient_email}")
+            logger.info(f"Using email settings:")
+            logger.info(f"BACKEND: {settings.EMAIL_BACKEND}")
+            logger.info(f"HOST: {settings.EMAIL_HOST}")
+            logger.info(f"PORT: {settings.EMAIL_PORT}")
+            logger.info(f"USER: {settings.EMAIL_HOST_USER}")
+            logger.info(f"TLS: {settings.EMAIL_USE_TLS}")
+            logger.info(f"SSL: {settings.EMAIL_USE_SSL}")
+            
+            # First test SMTP connection
+            try:
+                smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
+                smtp.ehlo()
+                smtp.starttls()
+                logger.info("TLS started successfully")
+                smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+                logger.info("SMTP login successful")
+                smtp.quit()
+                logger.info("SMTP connection test successful")
+            except Exception as e:
+                logger.error(f"SMTP connection test failed: {str(e)}")
+                return Response({
+                    'error': f'SMTP connection failed: {str(e)}'
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            # Try sending via Django's send_mail
+            subject = 'Test Notification from DENR-MGB System'
+            message = '''
+            This is a test notification email.
+            
+            If you receive this, it means the email notification system is working correctly.
+            
+            Best regards,
+            DENR-MGB System
+            '''
+            
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient_email],
+                fail_silently=False
+            )
+            
+            logger.info("Test notification email sent successfully")
+            return Response({
+                'message': 'Test notification email sent successfully',
+                'recipient': recipient_email
+            })
+            
+        except Exception as e:
+            logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
