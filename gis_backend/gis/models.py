@@ -160,6 +160,7 @@ class RequestForm(models.Model):
     province = models.CharField(max_length=255)
     sitio = models.CharField(max_length=255, blank=True, null=True)  # Optional
     proponent = models.CharField(max_length=255, blank=True, null=True)
+    other_remarks = models.TextField(null=True, blank=True)  # New field for other remarks
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
     opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
