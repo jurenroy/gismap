@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { FaTimesCircle, FaUpload, FaFileAlt, FaTimes } from "react-icons/fa";
+import { FaTimesCircle, FaUpload, FaFileAlt, FaTimes, FaSpinner } from "react-icons/fa";
 
 const ConfirmationModal = ({ 
   isOpen, 
@@ -15,6 +15,7 @@ const ConfirmationModal = ({
   const [inputValue, setInputValue] = useState("");
   const [fileError, setFileError] = useState("");
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef(null);
   const MAX_TOTAL_SIZE = 50 * 1024 * 1024; // 50MB in bytes
 
@@ -40,9 +41,14 @@ const ConfirmationModal = ({
       return;
     }
     
-    // Call onConfirm with both input value and files
-    console.log("Calling onConfirm with selectedFiles:", selectedFiles);
-    await onConfirm(inputValue, selectedFiles);
+    try {
+      setIsLoading(true);
+      // Call onConfirm with both input value and files
+      console.log("Calling onConfirm with selectedFiles:", selectedFiles);
+      await onConfirm(inputValue, selectedFiles);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleClose = () => {
@@ -193,19 +199,23 @@ const ConfirmationModal = ({
               onClick={handleClose}
               className="px-4 py-2 text-white bg-red-600 rounded hover:bg-red-700"
               type="button"
+              disabled={isLoading}
             >
               Cancel
             </button>
             <button
               onClick={handleConfirm}
-              className={`px-4 py-2 text-white bg-green-600 rounded hover:bg-green-700 ${
-                showFileUpload && (!selectedFiles || selectedFiles.length === 0)
+              className={`px-4 py-2 text-white rounded hover:bg-green-700 flex items-center justify-center min-w-[100px] ${
+                (showFileUpload && (!selectedFiles || selectedFiles.length === 0)) || isLoading
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-[#213555]"
               }`}
-              disabled={showFileUpload && (!selectedFiles || selectedFiles.length === 0)}
+              disabled={(showFileUpload && (!selectedFiles || selectedFiles.length === 0)) || isLoading}
               type="button"
             >
+              {isLoading ? (
+                <FaSpinner className="animate-spin mr-2" />
+              ) : null}
               {confirmButtonLabel}
             </button>
           </div>
