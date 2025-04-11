@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers, generics
-from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog
+from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.serializers import ModelSerializer, SerializerMethodField
@@ -327,14 +327,84 @@ class PolygonsSerializer(serializers.ModelSerializer):
                     validated_data['request_form'] = request_form
                 except RequestForm.DoesNotExist:
                     pass
-        
+
         # Create the polygon with or without request_form
         polygon = super().create(validated_data)
         print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
         return polygon
+
+class GeoHazardDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GeoHazardCertificates
+        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at']
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        if instance.file:
+            representation['file'] = instance.file.url
+        return representation
+
+class RequestFileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RequestFile
+        fields = ['id', 'file', 'uploaded_at']
+
+class RequestFormSerializer(serializers.ModelSerializer):
+    files = RequestFileSerializer(many=True, read_only=True)
+    polygons = PolygonsSerializer(many=True, read_only=True)
+    geo_hazard_certificates = GeoHazardDocumentSerializer(many=True, read_only=True)
+    approved_by_name = serializers.SerializerMethodField()
+    user_name = serializers.SerializerMethodField()
+    user_email = serializers.SerializerMethodField()
+    user_phone_number = serializers.SerializerMethodField()
+    date_submitted = serializers.SerializerMethodField()
+    reviewing_staff_name = serializers.SerializerMethodField()
+    reviewing_staff_username = serializers.SerializerMethodField()
+    reviewing_staff_id = serializers.SerializerMethodField()
     
-    
-# API endpoint for activity logs
+    class Meta:
+        model = RequestForm
+        fields = ['id', 'transaction_id', 'user', 'transaction_type', 'index_code', 'barangay', 'municipal', 
+                  'province', 'sitio', 'proponent', 'status', 'created_at', 'opened_at', 'approved_at', 
+                  'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
+                  'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
+                  'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
+                  'reviewing_staff_id']
+        
+    def get_approved_by_name(self, obj):
+        if obj.approved_by:
+            if obj.approved_by.first_name and obj.approved_by.last_name:
+                return f"{obj.approved_by.first_name} {obj.approved_by.last_name}"
+            return obj.approved_by.username
+        return None
+        
+    def get_user_name(self, obj):
+        if obj.user:
+            return f"{obj.user.first_name} {obj.user.last_name}"
+        return "Unknown User"
+        
+    def get_user_email(self, obj):
+        return obj.user.email if obj.user else ""
+        
+    def get_user_phone_number(self, obj):
+        return obj.user.phone_number if hasattr(obj.user, 'phone_number') else ""
+        
+    def get_date_submitted(self, obj):
+        return obj.created_at.strftime("%Y-%m-%d %H:%M:%S") if obj.created_at else None
+        
+    def get_reviewing_staff_name(self, obj):
+        if obj.reviewed_by:
+            if obj.reviewed_by.first_name and obj.reviewed_by.last_name:
+                return f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}"
+            return obj.reviewed_by.username
+        return None
+        
+    def get_reviewing_staff_username(self, obj):
+        return obj.reviewed_by.username if obj.reviewed_by else None
+        
+    def get_reviewing_staff_id(self, obj):
+        return obj.reviewed_by.id if obj.reviewed_by else None
+
 class ActivityLogSerializer(ModelSerializer):
     staff_first_name = SerializerMethodField()
     staff_last_name = SerializerMethodField()
@@ -342,7 +412,7 @@ class ActivityLogSerializer(ModelSerializer):
 
     class Meta:
         model = ActivityLog
-        fields = ['id', 'staff_first_name', 'staff_last_name', 'action', 'request_id', 'timestamp', 'details']
+        fields = ['id', 'staff_first_name', 'staff_last_name', 'action', 'request_form', 'timestamp', 'details']
 
     def get_staff_first_name(self, obj):
         return obj.staff.first_name if obj.staff else ""
@@ -352,20 +422,34 @@ class ActivityLogSerializer(ModelSerializer):
 
     def get_details(self, obj):
         try:
-            request_form = RequestForm.objects.get(id=obj.request_id)
-            requester = request_form.user  # Assuming RequestForm has a user FK
+            # Get staff name
             staff_name = f"{obj.staff.first_name} {obj.staff.last_name}" if obj.staff else "Unknown Staff"
-            requester_name = f"{requester.first_name} {requester.last_name}" if requester else "Unknown User"
+            
+            # Get request form details
+            if obj.request_form:
+                index_code = obj.request_form.index_code
+                requester = obj.request_form.user
+                if requester:
+                    requester_name = f"{requester.first_name} {requester.last_name}"
+                else:
+                    requester_name = "Unknown User"
+            else:
+                index_code = "Unknown"
+                requester_name = "Unknown User"
+            
+            # Map action to past tense
             action_map = {
                 'REVIEW': 'reviewed',
                 'APPROVE': 'approved',
                 'REJECT': 'rejected'
             }
             action = action_map.get(obj.action, obj.action.lower())
-            return f"{staff_name} {action} request {obj.request_id} for {requester_name}"
-        except RequestForm.DoesNotExist:
-            logger.warning(f"RequestForm {obj.request_id} not found for ActivityLog {obj.id}")
-            return obj.details  # Fallback to original details
+            
+            # Format the details string
+            return f"{staff_name} {action} {index_code} for {requester_name}"
+        except Exception as e:
+            logger.warning(f"Error formatting details for ActivityLog {obj.id}: {str(e)}")
+            return obj.details or "Action details not available"
 
 class ActivityLogListView(generics.ListAPIView):
     queryset = ActivityLog.objects.all().order_by('-timestamp')

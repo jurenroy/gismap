@@ -11,6 +11,7 @@ export default function UserProfile() {
   const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [profileImage, setProfileImage] = useState(null);
   const [profileImageUrl, setProfileImageUrl] = useState(
     profileImagePlaceholder
@@ -18,17 +19,43 @@ export default function UserProfile() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const storedUserData = localStorage.getItem("userData");
-    if (storedUserData) {
-      const data = JSON.parse(storedUserData);
-      setFirstName(data.first_name);
-      setMiddleName(data.middle_name);
-      setLastName(data.last_name);
-      setEmail(data.email);
-      if (data.profile_image) {
-        setProfileImageUrl(data.profile_image);
+    const fetchUserData = async () => {
+      try {
+        const response = await api.get("/auth/users/me/", {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        });
+        const data = response.data;
+        setFirstName(data.first_name);
+        setMiddleName(data.middle_name);
+        setLastName(data.last_name);
+        setEmail(data.email);
+        setUsername(data.username); // Store username
+        if (data.profile_image) {
+          setProfileImageUrl(data.profile_image);
+        }
+        // Update localStorage with fresh data
+        localStorage.setItem("userData", JSON.stringify(data));
+      } catch (error) {
+        console.error("Error fetching user data:", error);
+        // Fallback to localStorage if API call fails
+        const storedUserData = localStorage.getItem("userData");
+        if (storedUserData) {
+          const data = JSON.parse(storedUserData);
+          setFirstName(data.first_name);
+          setMiddleName(data.middle_name);
+          setLastName(data.last_name);
+          setEmail(data.email);
+          setUsername(data.username); // Store username
+          if (data.profile_image) {
+            setProfileImageUrl(data.profile_image);
+          }
+        }
       }
-    }
+    };
+
+    fetchUserData();
   }, []);
 
   const handleImageChange = (e) => {
@@ -42,38 +69,62 @@ export default function UserProfile() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const formData = new FormData();
-    formData.append("first_name", firstName);
-    formData.append("middle_name", middleName);
-    formData.append("last_name", lastName);
-    formData.append("email", email);
+    
+    // Include username in the update
+    if (username) formData.append("username", username);
+    if (firstName) formData.append("first_name", firstName);
+    if (middleName) formData.append("middle_name", middleName);
+    if (lastName) formData.append("last_name", lastName);
+    if (email) formData.append("email", email);
 
     if (profileImage instanceof File) {
-      // Ensure only new files are sent
       formData.append("profile_image", profileImage);
     }
+
+    // Log the data being sent
+    console.log("Sending data:", {
+      username,
+      first_name: firstName,
+      middle_name: middleName,
+      last_name: lastName,
+      email: email,
+      has_profile_image: profileImage instanceof File
+    });
 
     try {
       const response = await api.put("/auth/users/me/", formData, {
         headers: {
-          "Content-Type": "multipart/form-data",
-          Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`, // Ensure token is included
+          Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
         },
       });
 
+      // Update localStorage with new data
       localStorage.setItem("userData", JSON.stringify(response.data));
-      navigate("/user/profile");
+      
+      // Show success message
+      alert("Profile updated successfully!");
+      
+      // Refresh the page
+      window.location.reload();
     } catch (error) {
       console.error("Error updating profile:", error);
       if (error.response) {
-        console.error("Response Data:", error.response.data); // Logs the exact error message
+        console.error("Response Data:", error.response.data);
+        // Show more detailed error message
+        const errorMessage = error.response.data.detail || 
+                           Object.values(error.response.data).flat().join('\n') ||
+                           "Failed to update profile. Please try again.";
+        alert(errorMessage);
       }
     }
   };
 
   const handleLogout = () => {
+    // Clear all auth-related items
     localStorage.removeItem(ACCESS_TOKEN);
     localStorage.removeItem(REFRESH_TOKEN);
     localStorage.removeItem("userData");
+    localStorage.removeItem("userPermissions");
     navigate("/");
   };
 
@@ -185,16 +236,6 @@ export default function UserProfile() {
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               className="border border-[#213555] rounded-md p-2 w-full"
-            />
-          </div>
-          <div className="flex flex-col">
-            <label className="text-[#213555] font-medium mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="border border-[#213555] rounded-md p-2 w-full"
-              disabled
             />
           </div>
           <button

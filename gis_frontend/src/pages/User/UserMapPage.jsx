@@ -26,7 +26,7 @@ import LayersControl from "../../components/LayersControl";
 import PolygonSubmitButton from "../../components/PolygonSubmitButton";
 import { DrawingProvider } from "../../context/DrawingContext";
 import DrawingContext from "../../context/DrawingContext";
-import { MapContainer, useMap } from "react-leaflet";
+import { MapContainer, useMap, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { FaArrowLeft } from "react-icons/fa";
@@ -240,12 +240,14 @@ const UserMapPage = () => {
         {/* MapContainer component
         This component renders the map and its controls */}
         <MapContainer
-          // Centers the map on specified coordinates
-          center={[8.48222, 124.64722]}
-          // Sets the default zoom level to 13
-          zoom={13}
+          // Centers the map on a more global view
+          center={[20, 122]}
+          // Sets a lower zoom for global view
+          zoom={5}
           // Sets the maximum zoom level to 22
           maxZoom={22}
+          // Sets minimum zoom for globe view
+          minZoom={2}
           // Styles the map container to take up the full height and width of its parent
           style={{ height: "100%", width: "100%" }}
           // Disables the default zoom control to use a custom control
@@ -253,6 +255,12 @@ const UserMapPage = () => {
         >
           {/* Map initializer component */}
           <MapInitializer />
+          
+          {/* Base Globe Layer */}
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          />
           
           {/* Map Controls */}
           <CustomZoomControl />

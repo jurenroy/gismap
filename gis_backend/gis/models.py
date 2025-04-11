@@ -159,10 +159,12 @@ class RequestForm(models.Model):
     municipal = models.CharField(max_length=255)
     province = models.CharField(max_length=255)
     sitio = models.CharField(max_length=255, blank=True, null=True)  # Optional
-    proponent = models.CharField(max_length=255, blank=True, null=True)  # Optional
+    proponent = models.CharField(max_length=255, blank=True, null=True)
+    other_remarks = models.TextField(null=True, blank=True)  # New field for other remarks
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
-    approved_at = models.DateTimeField(null=True, blank=True)  # Timestamp when approved
+    opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
+    approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
                                   null=True, blank=True, related_name="approved_requests")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -171,12 +173,35 @@ class RequestForm(models.Model):
                                       null=True, blank=True, related_name="reviewing_forms")
     rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="rejected_requests")
+    rejection_message = models.TextField(null=True, blank=True)
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
+    last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
         if not self.index_code:
             self.index_code = generate_index_code(self.transaction_type)
+            
+        # Track status changes
+        if self.pk:  # Only for existing objects
+            old_instance = RequestForm.objects.get(pk=self.pk)
+            if old_instance.status != self.status:
+                self.last_status = old_instance.status
+                self.is_read = False  # Mark as unread on status change
+                self.read_at = None
+                self.read_by.clear()  # Clear read_by when status changes
+                
         super().save(*args, **kwargs)
+
+    def mark_as_read(self, user):
+        if user not in self.read_by.all():
+            self.read_by.add(user)
+            if not self.read_at:
+                self.read_at = now()
+                self.is_read = True
+                self.save(update_fields=['read_at', 'is_read'])
 
     def __str__(self):
         return f"{self.transaction_type} - {self.index_code}"
@@ -224,10 +249,10 @@ class Polygons(models.Model):
         ('LineString', 'LineString'),
         ('Point', 'Point'),
     ]
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, blank=True)
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, null=True, blank=True)
-    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)  
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="polygons", null=True, blank=True)
     geometry = models.GeometryField(srid=4326)  # Stores actual geometry (polygon, line, or point)
     geometry_type = models.CharField(max_length=20, choices=GEOMETRY_TYPES, default='Polygon')
     shape_length = models.FloatField(null=True, blank=True)
@@ -240,6 +265,30 @@ class Polygons(models.Model):
         if self.request_form:
             return f"{self.geometry_type} for {self.request_form.index_code}"
         return f"Standalone {self.geometry_type}"
+
+    def save(self, *args, **kwargs):
+        """Override save to calculate shape area, length, and centroid if geometry exists"""
+        if self.geometry:
+            # Convert to a projected CRS for accurate measurements (using UTM Zone 51N - EPSG:32651)
+            geom_utm = self.geometry.transform(32651, clone=True)
+            
+            # Calculate area and length in square meters and meters
+            if self.geometry_type == 'Polygon':
+                self.shape_area = geom_utm.area
+                self.shape_length = geom_utm.length
+            elif self.geometry_type == 'LineString':
+                self.shape_area = None
+                self.shape_length = geom_utm.length
+            elif self.geometry_type == 'Point':
+                self.shape_area = None
+                self.shape_length = None
+
+            # Calculate centroid for latitude and longitude
+            centroid = self.geometry.centroid
+            self.latitude = centroid.y
+            self.longitude = centroid.x
+
+        super().save(*args, **kwargs)
     
     
 
@@ -262,9 +311,26 @@ class ActivityLog(models.Model):
     )
     staff = models.ForeignKey(User, on_delete=models.CASCADE, related_name='activity_logs')
     action = models.CharField(max_length=50, choices=ACTION_CHOICES)
-    request_id = models.IntegerField()
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name='activity_logs', null=True)
     timestamp = models.DateTimeField(auto_now_add=True)
     details = models.TextField(blank=True, null=True)
-    
+
     def __str__(self):
-        return f"{self.staff.username} - {self.action} - {self.request_id}"
+        return f"{self.staff.get_full_name()} {self.get_action_display()} at {self.timestamp}"
+
+    @property
+    def formatted_action(self):
+        if self.request_form:
+            return self.action.replace(str(self.request_form.id), self.request_form.index_code)
+        return self.action
+
+class GeoHazardCertificates(models.Model):
+    request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="geo_hazard_certificates")
+    file = models.FileField(upload_to=upload_to)
+    document_type = models.CharField(max_length=50, choices=[('geohazard_certificate', 'Geohazard Certificate'), ('reject', 'Reject')])
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+
+    def __str__(self):
+        return f"{self.document_type} document for {self.request_form}"

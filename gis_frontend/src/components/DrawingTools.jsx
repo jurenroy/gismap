@@ -56,11 +56,11 @@ const calculateArea = (layer) => {
     // Use Leaflet's GeometryUtil for geodesic area calculation
     const areaInSquareMeters = L.GeometryUtil.geodesicArea(latlngs);
 
-    // Return the raw value for precise calculations
-    return areaInSquareMeters.toString();
+    // Format to match required format (7 decimal places)
+    return areaInSquareMeters.toFixed(7);
   } catch (error) {
     console.error("Error calculating area:", error);
-    return "0";
+    return "0.0000000";
   }
 };
 
@@ -82,11 +82,11 @@ const calculatePerimeter = (layer) => {
       perimeter += latlngs[i].distanceTo(latlngs[j]);
     }
 
-    // Return the raw value for precise calculations
-    return perimeter.toString();
+    // Format to match required format (8 decimal places)
+    return perimeter.toFixed(8);
   } catch (error) {
     console.error("Error calculating perimeter:", error);
-    return "0";
+    return "0.00000000";
   }
 };
 
@@ -612,27 +612,20 @@ const DrawingTools = () => {
         // Add area and coordinates for polygons
         if (layer instanceof L.Polygon && layer.feature) {
           // Calculate area if not already present
-          if (
-            !layer.feature.properties.area &&
-            !layer.feature.properties.shape_area
-          ) {
-            const area = calculateArea(layer);
-            layer.feature.properties.shape_area = area;
-          }
-
-          // Get coordinates if not already present
-          if (!layer.feature.properties.coordinates) {
-            const latlngs = layer.getLatLngs()[0];
-            layer.feature.properties.coordinates = formatCoordinates(latlngs);
+          if (!layer.feature.properties.area && !layer.feature.properties.shape_area) {
+            const areaInSquareMeters = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
+            layer.feature.properties.shape_area = areaInSquareMeters.toFixed(7);
           }
 
           // Calculate perimeter if not already present
-          if (
-            !layer.feature.properties.perimeter &&
-            !layer.feature.properties.shape_leng
-          ) {
-            const perimeter = calculatePerimeter(layer);
-            layer.feature.properties.shape_leng = perimeter;
+          if (!layer.feature.properties.perimeter && !layer.feature.properties.shape_leng) {
+            const latlngs = layer.getLatLngs()[0];
+            let perimeter = 0;
+            for (let i = 0; i < latlngs.length; i++) {
+              const j = (i + 1) % latlngs.length;
+              perimeter += latlngs[i].distanceTo(latlngs[j]);
+            }
+            layer.feature.properties.shape_leng = perimeter.toFixed(8);
           }
         }
 
@@ -640,77 +633,21 @@ const DrawingTools = () => {
         geoServerLayersRef.current.addLayer(layer);
 
         // Now that the layer is added to the map, we can safely get its center and bind the popup
-        if (layer._popupProperties) {
-          const { area, perimeter, feature } = layer._popupProperties;
+        if (layer instanceof L.Polygon) {
+          const center = layer.getBounds().getCenter();
+          const area = layer.feature.properties.shape_area || "N/A";
+          const perimeter = layer.feature.properties.shape_leng || "N/A";
 
-          // Get center coordinates for the polygon - now safe because layer is added to map
-          const center = layer.getCenter
-            ? layer.getCenter()
-            : layer.getLatLngs && layer.getLatLngs()[0]
-            ? L.polygon(layer.getLatLngs()[0]).getBounds().getCenter()
-            : { lat: 0, lng: 0 };
-
-          // Create popup content with the correct shape length
+          // Create popup content with the calculated metrics
           const popupContent = `<div class="popup-content m-2">
             <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong>  
             <span class="font-medium text-black">
-              ${perimeter ? parseFloat(perimeter).toFixed(8) : "N/A"}
+              ${perimeter} m
             </span>
             </p>
-            <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black"> ${
-              area ? parseFloat(area).toFixed(7) : "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Sitio:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Sitio ||
-              feature.properties.sitio ||
-              feature.properties.SITIO ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Barangay:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Barangay ||
-              feature.properties.barangay ||
-              feature.properties.BARANGAY ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Municipality:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Municipali ||
-              feature.properties.municipal ||
-              feature.properties.MUNICIPALI ||
-              feature.properties.MUNICIPALITY ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Assessed by:</strong> <span class="font-medium text-black"> ${
-              feature.properties.AssessedBy ||
-              feature.properties.assessed_by ||
-              feature.properties.assessed_b ||
-              feature.properties.ASSESSEDBY ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Index Code:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Index_Code ||
-              feature.properties.index_code ||
-              feature.properties.INDEX_CODE ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Proponent:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Proponent ||
-              feature.properties.proponent ||
-              feature.properties.PROPONENT ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Prov:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Prov ||
-              feature.properties.province ||
-              feature.properties.PROV ||
-              feature.properties.PROVINCE ||
-              "N/A"
-            }</span></p>
-            <p class="mb-2"><strong class="text-[#213555]">Type:</strong> <span class="font-medium text-black"> ${
-              feature.properties.Type ||
-              feature.properties.type ||
-              feature.properties.TYPE ||
-              "N/A"
-            }</span></p>
+            <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black"> 
+              ${area} m²
+            </span></p>
             <p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black"> ${center.lat.toFixed(
               6
             )}</span></p>
@@ -720,9 +657,6 @@ const DrawingTools = () => {
           </div>`;
 
           layer.bindPopup(popupContent);
-
-          // Clean up the temporary property
-          delete layer._popupProperties;
         }
       });
 
@@ -1973,19 +1907,10 @@ const DrawingTools = () => {
  
    // Create popup content for other shapes
    return `<div class="popup-content m-2">
-       <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter}</span></p>
-       <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area}</span></p>
-       ${
-         center
-           ? `<p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(
-               6
-             )}</span></p>
-       <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(
-         6
-       )}</span></p>
-           `
-           : ""
-       }
+       <p class="mb-2"><strong class="text-[#213555]">Shape Length:</strong> <span class="font-medium text-black">${perimeter} m</span></p>
+       <p class="mb-2"><strong class="text-[#213555]">Shape Area:</strong> <span class="font-medium text-black">${area} m²</span></p>
+       <p class="mb-2"><strong class="text-[#213555]">Lat:</strong> <span class="font-medium text-black">${center.lat.toFixed(6)}</span></p>
+       <p class="mb-2"><strong class="text-[#213555]">Long:</strong> <span class="font-medium text-black">${center.lng.toFixed(6)}</span></p>
      </div>`;
  };
 
