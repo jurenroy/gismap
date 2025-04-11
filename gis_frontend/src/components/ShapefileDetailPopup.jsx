@@ -708,13 +708,21 @@ const ShapefileDetailPopup = ({
                         </div>
                       )}
                       <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">Other Remarks:</span>
+                        <span>
+                          {polygonData?.features && polygonData.features.length > 0
+                            ? polygonData.features[0].properties.other_remarks || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">
                           Date Submitted:
                         </span>
                         <span>
                           {polygonData &&
-                          polygonData.features &&
-                          polygonData.features.length > 0 &&
+                           polygonData.features &&
+                           polygonData.features.length > 0 &&
                           polygonData.features[0].properties.created_at
                             ? new Date(
                                 polygonData.features[0].properties.created_at

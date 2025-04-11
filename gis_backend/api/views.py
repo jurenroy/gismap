@@ -1386,7 +1386,8 @@ class CreatePolygonView(APIView):
                             "municipal": request_form.municipal,
                             "barangay": request_form.barangay,
                             "sitio": request_form.sitio,
-                            "proponent": request_form.proponent
+                            "proponent": request_form.proponent,
+                            "other_remarks": request_form.other_remarks or "N/A"
                         }
                     }
                     features.append(feature)
@@ -1434,6 +1435,7 @@ class CreatePolygonView(APIView):
                         "barangay": request_form.barangay,
                         "sitio": request_form.sitio,
                         "proponent": request_form.proponent,
+                        "other_remarks": request_form.other_remarks or "N/A",
                         "files": file_data
                     }
                 })
