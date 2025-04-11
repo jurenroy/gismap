@@ -39,48 +39,105 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
         # Create the email content
         if status.lower() == 'approved':
             message = f"""
-            Your Request Form for {request_form_transaction_type} with an Index Code {request_form_index_code} has been APPROVED.
-            
-            You can now proceed with the next steps in the process.
-            
-            If you have any questions, please contact our support team.
-            
-            Mines and Geosciences Bureau Region X
-            region10@mgb.gov.ph
-            (088) 856-2110 / (088) 856-1331
-            
-            Best regards,
-            DENR-MGB System
+            <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+                <div style="background-color: #f0fdf4; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #15803d; font-size: 24px; font-weight: 600; margin: 0;">Request Approved ✓</h2>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
+                    Your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been <span style="color: #15803d; font-weight: 600;">APPROVED</span>.
+                </p>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 24px;">
+                    You can now download your file or proceed to the MGB Office for your hard copy.
+                </p>
+                
+                <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px;">
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Need assistance?</p>
+                    <p style="color: #6b7280; margin: 0 0 16px;">If you have any questions, please contact our support team.</p>
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Mines and Geosciences Bureau Region X</p>
+                    <p style="margin: 0 0 4px;"><a href="mailto:region10@mgb.gov.ph" style="color: #2563eb; text-decoration: none;">region10@mgb.gov.ph</a></p>
+                    <p style="color: #6b7280; margin: 0;">(088) 856-2110 / (088) 856-1331</p>
+                </div>
+                
+                <div style="margin: 24px 0 0; text-align: left;">
+                    <p style="color: #374151; font-size: 16px; margin: 0;">
+                        <span style="font-weight: 600;">Best regards,</span><br>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                    </p>
+                </div>
+            </div>
             """
         elif status.lower() == 'rejected':
             message = f"""
-            Your Request Form for {request_form_transaction_type} with an Index Code {request_form_index_code} has been REJECTED.
-            
-            Reason for rejection: {remarks if remarks else 'No specific reason provided'}
-            
-            If you have any questions, please contact our support team.
-            
-            Mines and Geosciences Bureau Region X
-            region10@mgb.gov.ph
-            (088) 856-2110 / (088) 856-1331
-            
-            Best regards,
-            DENR-MGB System
+            <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+                <div style="background-color: #fef2f2; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #b91c1c; font-size: 24px; font-weight: 600; margin: 0;">Request Rejected</h2>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
+                    Your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been <span style="color: #b91c1c; font-weight: 600;">REJECTED</span>.
+                </p>
+                
+                <div style="background-color: #fef2f2; border-left: 4px solid #b91c1c; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
+                    <p style="margin: 0; color: #374151;">
+                        <span style="font-weight: 600;">Reason for rejection:</span><br>
+                        <span style="color: #6b7280;">{remarks if remarks else 'No specific reason provided'}</span>
+                    </p>
+                </div>
+                
+                <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px;">
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Need assistance?</p>
+                    <p style="color: #6b7280; margin: 0 0 16px;">If you have any questions, please contact our support team.</p>
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Mines and Geosciences Bureau Region X</p>
+                    <p style="margin: 0 0 4px;"><a href="mailto:region10@mgb.gov.ph" style="color: #2563eb; text-decoration: none;">region10@mgb.gov.ph</a></p>
+                    <p style="color: #6b7280; margin: 0;">(088) 856-2110 / (088) 856-1331</p>
+                </div>
+                
+                <div style="margin: 24px 0 0; text-align: left;">
+                    <p style="color: #374151; font-size: 16px; margin: 0;">
+                        <span style="font-weight: 600;">Best regards,</span><br>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                    </p>
+                </div>
+            </div>
             """
         else:
             message = f"""
-            The status of your Request Form for {request_form_transaction_type} with an Index Code {request_form_index_code} has been updated to: {status.title()}
-            
-            Please check your dashboard for more details.
-            
-            If you have any questions, please contact our support team.
-            
-            Mines and Geosciences Bureau Region X
-            region10@mgb.gov.ph
-            (088) 856-2110 / (088) 856-1331
-            
-            Best regards,
-            DENR-MGB System
+            <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+                <div style="background-color: #eff6ff; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #1e40af; font-size: 24px; font-weight: 600; margin: 0;">Status Update</h2>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
+                    The status of your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been updated to: <span style="color: #1e40af; font-weight: 600;">{status.title()}</span>
+                </p>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 24px;">
+                    Please check your dashboard for more details.
+                </p>
+                
+                <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px;">
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Need assistance?</p>
+                    <p style="color: #6b7280; margin: 0 0 16px;">If you have any questions, please contact our support team.</p>
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Mines and Geosciences Bureau Region X</p>
+                    <p style="margin: 0 0 4px;"><a href="mailto:region10@mgb.gov.ph" style="color: #2563eb; text-decoration: none;">region10@mgb.gov.ph</a></p>
+                    <p style="color: #6b7280; margin: 0;">(088) 856-2110 / (088) 856-1331</p>
+                </div>
+                
+                <div style="margin: 24px 0 0; text-align: left;">
+                    <p style="color: #374151; font-size: 16px; margin: 0;">
+                        <span style="font-weight: 600;">Best regards,</span><br>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                    </p>
+                </div>
+            </div>
             """
 
         logger.info(f"Attempting to send email:")
@@ -92,9 +149,10 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
         # Send the email using the same settings as test_email
         send_mail(
             subject=subject,
-            message=message,
+            message=strip_tags(message),  # Plain text fallback
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user_email],
+            html_message=message,  # HTML version
             fail_silently=False
         )
         
