@@ -109,16 +109,16 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
         elif status.lower() == 'on_review':
             message = f"""
             <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
-                <div style="background-color: #fff7ed; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
-                    <h2 style="color: #c2410c; font-size: 24px; font-weight: 600; margin: 0;">Under Review</h2>
+                <div style="background-color: #dbeafe; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #1e40af; font-size: 24px; font-weight: 600; margin: 0;">Under Review</h2>
                 </div>
                 
                 <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
-                    The status of your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been updated to: <span style="color: #c2410c; font-weight: 600;">On Review</span>
+                    The status of your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been updated to: <span style="color: #1e40af; font-weight: 600;">On Review</span>
                 </p>
                 
-                <div style="background-color: #fff7ed; border-left: 4px solid #c2410c; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
-                    <p style="margin: 0; color: #374151;">
+                <div style="background-color: #dbeafe; border-left: 4px solid #1e40af; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
+                    <p style="margin: 0; color: #1e40af;">
                         <span style="font-weight: 600;">Reviewed By:</span> {remarks.replace('Your request is being reviewed by ', '')}
                     </p>
                 </div>
