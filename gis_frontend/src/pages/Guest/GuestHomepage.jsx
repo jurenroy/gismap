@@ -1,9 +1,72 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, createContext, useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import { IoLogOut, IoMenu } from "react-icons/io5";
-import { FaTimes } from "react-icons/fa";
+import { IoLogOut, IoMenu, IoCart } from "react-icons/io5";
+import { FaTimes, FaShoppingCart } from "react-icons/fa";
 import { getMapTemplates } from "../../services/mapTemplateService";
 import { API_URL } from "../../constants";
+
+// Create Cart Context
+const CartContext = createContext();
+
+// Cart Provider Component
+export function CartProvider({ children }) {
+  const [cartItems, setCartItems] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const addToCart = (template, quantity) => {
+    setCartItems(prevItems => {
+      const existingItem = prevItems.find(item => item.id === template.id);
+      if (existingItem) {
+        return prevItems.map(item =>
+          item.id === template.id
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [...prevItems, { ...template, quantity }];
+    });
+  };
+
+  const removeFromCart = (templateId) => {
+    setCartItems(prevItems => prevItems.filter(item => item.id !== templateId));
+  };
+
+  const updateQuantity = (templateId, quantity) => {
+    setCartItems(prevItems =>
+      prevItems.map(item =>
+        item.id === templateId
+          ? { ...item, quantity: Math.max(1, quantity) }
+          : item
+      )
+    );
+  };
+
+  const clearCart = () => {
+    setCartItems([]);
+  };
+
+  const getCartTotal = () => {
+    return cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
+  };
+
+  return (
+    <CartContext.Provider value={{
+      cartItems,
+      addToCart,
+      removeFromCart,
+      updateQuantity,
+      clearCart,
+      getCartTotal,
+      isCartOpen,
+      setIsCartOpen
+    }}>
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+// Custom hook to use cart
+export const useCart = () => useContext(CartContext);
 
 export default function GuestHomepage() {
   const navigate = useNavigate();
@@ -12,6 +75,73 @@ export default function GuestHomepage() {
   const [mapTemplates, setMapTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [checkoutForm, setCheckoutForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    company: "",
+    address: "",
+    notes: "",
+    paymentMethod: "gcash", // Default payment method
+    paymentProof: null,
+    paymentReference: "" // For payment reference number
+  });
+  const { cartItems, addToCart, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
+
+  const handleCheckoutSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      // Create form data for file upload
+      const formData = new FormData();
+      formData.append('paymentProof', checkoutForm.paymentProof);
+      formData.append('orderData', JSON.stringify({
+        items: cartItems,
+        total: getCartTotal(),
+        customer: {
+          ...checkoutForm,
+          paymentProof: null // Remove the file object from JSON
+        },
+        orderDate: new Date().toISOString()
+      }));
+      
+      // Simulate API call
+      console.log('Processing order with payment:', formData);
+      alert('Order submitted successfully! We will verify your payment and contact you soon.');
+      
+      // Clear cart and forms
+      clearCart();
+      setCheckoutForm({
+        firstName: "",
+        lastName: "",
+        email: "",
+        phone: "",
+        company: "",
+        address: "",
+        notes: "",
+        paymentMethod: "gcash",
+        paymentProof: null,
+        paymentReference: ""
+      });
+      setShowCheckoutModal(false);
+      setIsCartOpen(false);
+    } catch (error) {
+      alert('Error processing order. Please try again.');
+      console.error('Checkout error:', error);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setCheckoutForm(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
 
   useEffect(() => {
     const fetchMapTemplates = async () => {
@@ -120,6 +250,18 @@ export default function GuestHomepage() {
                   </svg>
                 </div>
               </div>
+              {/* Cart Icon */}
+              <button
+                onClick={() => setIsCartOpen(true)}
+                className="relative p-2 text-gray-600 hover:text-[#213555]"
+              >
+                <FaShoppingCart size={24} />
+                {cartItems.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                    {cartItems.length}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
         </header>
@@ -169,7 +311,8 @@ export default function GuestHomepage() {
                         </span>
                         <button
                           onClick={() => {
-                            /* Add view details logic */
+                            setSelectedTemplate(template);
+                            setShowDetailsModal(true);
                           }}
                           className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886] transition-colors duration-300"
                         >
@@ -181,6 +324,419 @@ export default function GuestHomepage() {
                 ))
               )}
             </div>
+
+            {/* Cart Modal */}
+            {isCartOpen && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                  <div className="flex justify-between items-start mb-4">
+                    <h2 className="text-2xl font-bold text-gray-900">Shopping Cart</h2>
+                    <button
+                      onClick={() => setIsCartOpen(false)}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      <FaTimes size={24} />
+                    </button>
+                  </div>
+
+                  {cartItems.length === 0 ? (
+                    <p className="text-gray-600 text-center py-8">Your cart is empty</p>
+                  ) : (
+                    <>
+                      <div className="space-y-4">
+                        {cartItems.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between border-b pb-4">
+                            <div className="flex items-center space-x-4">
+                              <img
+                                src={item.preview_image || "https://placehold.co/100x100"}
+                                alt={item.title}
+                                className="w-20 h-20 object-cover rounded"
+                              />
+                              <div>
+                                <h3 className="font-semibold">{item.title}</h3>
+                                <p className="text-gray-600">₱{item.price}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center space-x-4">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                  className="px-2 py-1 bg-gray-200 rounded"
+                                >
+                                  -
+                                </button>
+                                <span className="w-8 text-center">{item.quantity}</span>
+                                <button
+                                  onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                  className="px-2 py-1 bg-gray-200 rounded"
+                                >
+                                  +
+                                </button>
+                              </div>
+                              <button
+                                onClick={() => removeFromCart(item.id)}
+                                className="text-red-500 hover:text-red-700"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-6 border-t pt-4">
+                        <div className="flex justify-between items-center mb-4">
+                          <span className="text-lg font-semibold">Total:</span>
+                          <span className="text-2xl font-bold text-[#213555]">
+                            ₱{getCartTotal().toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex justify-end space-x-4">
+                          <button
+                            onClick={() => setIsCartOpen(false)}
+                            className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
+                          >
+                            Continue Shopping
+                          </button>
+                          <button
+                            onClick={() => {
+                              setIsCartOpen(false);
+                              setShowCheckoutModal(true);
+                            }}
+                            className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
+                          >
+                            Checkout
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Checkout Modal */}
+            {showCheckoutModal && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                  <div className="flex justify-between items-start mb-4">
+                    <h2 className="text-2xl font-bold text-gray-900">Checkout</h2>
+                    <button
+                      onClick={() => setShowCheckoutModal(false)}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      <FaTimes size={24} />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleCheckoutSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          First Name *
+                        </label>
+                        <input
+                          type="text"
+                          name="firstName"
+                          value={checkoutForm.firstName}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Last Name *
+                        </label>
+                        <input
+                          type="text"
+                          name="lastName"
+                          value={checkoutForm.lastName}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Email *
+                        </label>
+                        <input
+                          type="email"
+                          name="email"
+                          value={checkoutForm.email}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Phone Number *
+                        </label>
+                        <input
+                          type="tel"
+                          name="phone"
+                          value={checkoutForm.phone}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Company Name
+                      </label>
+                      <input
+                        type="text"
+                        name="company"
+                        value={checkoutForm.company}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Address *
+                      </label>
+                      <textarea
+                        name="address"
+                        value={checkoutForm.address}
+                        onChange={handleInputChange}
+                        required
+                        rows="2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                      ></textarea>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Additional Notes
+                      </label>
+                      <textarea
+                        name="notes"
+                        value={checkoutForm.notes}
+                        onChange={handleInputChange}
+                        rows="2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                      ></textarea>
+                    </div>
+
+                    {/* Payment Method Section */}
+                    <div className="border-t pt-4">
+                      <h3 className="text-lg font-semibold mb-4">Payment Method</h3>
+                      <div className="space-y-4">
+                        <div className="flex items-center space-x-3">
+                          <input
+                            type="radio"
+                            id="gcash"
+                            name="paymentMethod"
+                            value="gcash"
+                            checked={checkoutForm.paymentMethod === "gcash"}
+                            onChange={handleInputChange}
+                            className="h-4 w-4 text-[#213555] focus:ring-[#213555]"
+                          />
+                          <label htmlFor="gcash" className="text-sm font-medium text-gray-700">
+                            GCash
+                          </label>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <input
+                            type="radio"
+                            id="bank"
+                            name="paymentMethod"
+                            value="bank"
+                            checked={checkoutForm.paymentMethod === "bank"}
+                            onChange={handleInputChange}
+                            className="h-4 w-4 text-[#213555] focus:ring-[#213555]"
+                          />
+                          <label htmlFor="bank" className="text-sm font-medium text-gray-700">
+                            Bank Transfer
+                          </label>
+                        </div>
+
+                        {/* Payment Details */}
+                        <div className="ml-7 mt-2 p-4 bg-gray-50 rounded-md">
+                          {checkoutForm.paymentMethod === "gcash" ? (
+                            <div className="space-y-2">
+                              <p className="font-medium">GCash Details:</p>
+                              <p>Account Name: DENR MGB</p>
+                              <p>GCash Number: 09XX-XXX-XXXX</p>
+                              <p>Please send the exact amount: ₱{getCartTotal().toLocaleString()}</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <p className="font-medium">Bank Account Details:</p>
+                              <p>Bank: BDO</p>
+                              <p>Account Name: DENR MGB</p>
+                              <p>Account Number: XXXX-XXXX-XXXX</p>
+                              <p>Please transfer the exact amount: ₱{getCartTotal().toLocaleString()}</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Payment Reference Number */}
+                        <div className="mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Payment Reference Number *
+                          </label>
+                          <input
+                            type="text"
+                            name="paymentReference"
+                            value={checkoutForm.paymentReference}
+                            onChange={handleInputChange}
+                            required
+                            placeholder={`Enter your ${checkoutForm.paymentMethod === "gcash" ? "GCash" : "bank transfer"} reference number`}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                          />
+                        </div>
+
+                        {/* Payment Proof Upload */}
+                        <div className="mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Upload Payment Screenshot *
+                          </label>
+                          <input
+                            type="file"
+                            name="paymentProof"
+                            accept="image/*"
+                            required
+                            onChange={(e) => {
+                              setCheckoutForm(prev => ({
+                                ...prev,
+                                paymentProof: e.target.files[0]
+                              }));
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                          />
+                          <p className="text-sm text-gray-500 mt-1">
+                            Please upload a screenshot of your payment confirmation
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-t pt-4">
+                      <div className="flex justify-between items-center mb-4">
+                        <span className="text-lg font-semibold">Order Total:</span>
+                        <span className="text-2xl font-bold text-[#213555]">
+                          ₱{getCartTotal().toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end space-x-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCheckoutModal(false);
+                          setIsCartOpen(true);
+                        }}
+                        className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
+                      >
+                        Back to Cart
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
+                      >
+                        Place Order
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* Details Modal */}
+            {showDetailsModal && selectedTemplate && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                  <div className="flex justify-between items-start mb-4">
+                    <h2 className="text-2xl font-bold text-gray-900">{selectedTemplate.title}</h2>
+                    <button
+                      onClick={() => {
+                        setShowDetailsModal(false);
+                        setSelectedTemplate(null);
+                        setQuantity(1);
+                      }}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      <FaTimes size={24} />
+                    </button>
+                  </div>
+                  
+                  <img
+                    src={selectedTemplate.preview_image || "https://placehold.co/600x400"}
+                    alt={selectedTemplate.title}
+                    className="w-full h-64 object-cover rounded-lg mb-4"
+                  />
+                  
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold mb-2">Description</h3>
+                    <p className="text-gray-600">{selectedTemplate.description}</p>
+                  </div>
+
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold mb-2">Price</h3>
+                    <p className="text-2xl font-bold text-[#213555]">₱{selectedTemplate.price}</p>
+                  </div>
+
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-2">Purchase Quantity</h3>
+                    <div className="flex items-center gap-4">
+                      <button
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        className="px-3 py-1 bg-gray-200 rounded-md"
+                      >
+                        -
+                      </button>
+                      <span className="text-lg font-semibold">{quantity}</span>
+                      <button
+                        onClick={() => setQuantity(quantity + 1)}
+                        className="px-3 py-1 bg-gray-200 rounded-md"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <p className="text-gray-600 mt-2">
+                      Total: ₱{(selectedTemplate.price * quantity).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end gap-4">
+                    <button
+                      onClick={() => {
+                        setShowDetailsModal(false);
+                        setSelectedTemplate(null);
+                        setQuantity(1);
+                      }}
+                      className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => {
+                        addToCart(selectedTemplate, quantity);
+                        setShowDetailsModal(false);
+                        setSelectedTemplate(null);
+                        setQuantity(1);
+                        setIsCartOpen(true);
+                      }}
+                      className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
+                    >
+                      Add to Cart
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </main>
       </div>
