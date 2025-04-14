@@ -1868,6 +1868,17 @@ class AdminRequestFormsView(APIView):
                 staff_name = staff.get_full_name() or staff.username
                 logger.info(f"Form {form_id} marked for review by {staff_name}")
 
+                # Send review email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='on_review',
+                    remarks=f"Your request is being reviewed by {staff_name}."
+                )
+                logger.info(f"Review email sent: {email_sent}")
+
                 return Response({
                     "message": "Request form marked for review successfully",
                     "reviewer": {
