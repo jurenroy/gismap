@@ -40,6 +40,12 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
     };
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (template) {
+      setIsEditModalOpen(false);
+    }
+  }, [template]);
+
   const handleEdit = () => {
     setIsEditModalOpen(true);
   };
@@ -186,6 +192,7 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
           onClose={handleEditClose}
           template={template}
           onUpdate={handleUpdate}
+          key={template?.id}
         />
       </div>
     </>

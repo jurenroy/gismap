@@ -108,11 +108,19 @@ export default function AddTemplateModal({ isOpen, onClose, onAdd }) {
                   type="number"
                   required
                   min="0"
+                  max="999999999.99"
                   step="0.01"
                   placeholder="0.00"
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded focus:outline-none focus:border-[#213555]"
                   value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                  onChange={(e) => {
+                    const value = parseFloat(e.target.value);
+                    if (value > 999999999.99) {
+                      toast.error('Price cannot exceed ₱999,999,999.99');
+                      return;
+                    }
+                    setFormData({ ...formData, price: e.target.value });
+                  }}
                 />
               </div>
             </div>

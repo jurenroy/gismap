@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { toast } from "react-toastify";
 import { FaTimes, FaUpload, FaImage, FaFile, FaSpinner } from "react-icons/fa";
 import { BASE_URL } from "../../../constants";
@@ -16,6 +16,21 @@ export default function EditTemplateModal({ isOpen, onClose, template, onUpdate 
   const [fileName, setFileName] = useState("");
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
+
+  // Reset form state when template changes
+  useEffect(() => {
+    if (template) {
+      setFormData({
+        title: template.title || "",
+        description: template.description || "",
+        price: template.price || "",
+        mapFile: null,
+        previewImage: null,
+      });
+      setImagePreview(template.preview_image || null);
+      setFileName("");
+    }
+  }, [template]);
 
   const handleInputChange = (e) => {
     const { name, value, files } = e.target;

@@ -330,7 +330,7 @@ class ActivityLog(models.Model):
 class MapTemplate(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(max_digits=12, decimal_places=2)  # Increased to 12 digits to support up to 999,999,999.99
     map_file = models.FileField(upload_to=upload_to)
     preview_image = models.ImageField(upload_to=upload_to, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='created_templates')

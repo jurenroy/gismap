@@ -253,6 +253,7 @@ export default function StaffMapTemplates() {
             setMapTemplates(
               mapTemplates.map((t) => (t.id === id ? updatedTemplate : t))
             );
+            setSelectedTemplate(updatedTemplate); // Update the selected template
             toast.success("Template updated successfully");
           } catch (error) {
             console.error("Error updating template:", error);
