@@ -4,7 +4,6 @@ import { toast } from "react-toastify";
 import { IoLogOut, IoMenu } from "react-icons/io5";
 import { FaPlus, FaTimes } from "react-icons/fa";
 import AddTemplateModal from "./AddTemplateModal";
-import EditTemplateModal from "./EditTemplateModal";
 import ViewTemplateModal from "./ViewTemplateModal";
 import {
   getMapTemplates,
@@ -22,7 +21,6 @@ export default function StaffMapTemplates() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
@@ -136,8 +134,6 @@ export default function StaffMapTemplates() {
             LOGOUT
           </button>
         </div>
-
-
       </aside>
 
       {/* Main Content */}
@@ -251,31 +247,22 @@ export default function StaffMapTemplates() {
           setSelectedTemplate(null);
         }}
         template={selectedTemplate}
-        onEdit={(template) => {
-          setIsViewModalOpen(false);
-          setIsEditModalOpen(true);
-        }}
-        onDelete={handleDeleteTemplate}
-      />
-
-      <EditTemplateModal
-        isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setSelectedTemplate(null);
-        }}
-        template={selectedTemplate}
         onUpdate={async (id, data) => {
           try {
             const updatedTemplate = await updateMapTemplate(id, data);
             setMapTemplates(
               mapTemplates.map((t) => (t.id === id ? updatedTemplate : t))
             );
+            toast.success("Template updated successfully");
           } catch (error) {
             console.error("Error updating template:", error);
+            toast.error(
+              error.response?.data?.message || "Failed to update template"
+            );
             throw error;
           }
         }}
+        onDelete={handleDeleteTemplate}
       />
 
       {/* Logout Confirmation Modal */}
