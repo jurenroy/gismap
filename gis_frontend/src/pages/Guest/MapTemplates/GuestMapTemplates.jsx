@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMapTemplates } from '../../../context/MapTemplateContext';
 import { FaShoppingCart, FaUpload, FaDownload } from 'react-icons/fa';
+// BASE_URL is now handled by the backend
 import UploadReceiptModal from './UploadReceiptModal';
 
 export default function GuestMapTemplates() {
@@ -28,7 +29,11 @@ export default function GuestMapTemplates() {
         {templates.map((template) => (
           <div key={template.id} className="bg-white rounded-lg shadow-md p-4">
             <img
-              src={template.imageUrl || 'https://via.placeholder.com/300x200'}
+              src={template.preview_image || 'https://placehold.co/300x200'}
+              onError={(e) => {
+                console.error('Image failed to load:', template.preview_image);
+                e.target.src = 'https://placehold.co/300x200';
+              }}
               alt={template.title}
               className="w-full h-48 object-cover rounded-lg mb-4"
             />

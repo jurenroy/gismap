@@ -148,11 +148,11 @@ export default function GuestHomepage() {
                     className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300"
                   >
                     <img
-                      src={
-                        template.preview_image
-                          ? `${API_URL}${template.preview_image}`
-                          : "https://placehold.co/300x200"
-                      }
+                      src={template.preview_image || "https://placehold.co/300x200"}
+                      onError={(e) => {
+                        console.error('Image failed to load:', template.preview_image);
+                        e.target.src = 'https://placehold.co/300x200';
+                      }}
                       alt={template.title}
                       className="w-full h-48 object-cover"
                     />

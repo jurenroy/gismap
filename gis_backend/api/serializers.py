@@ -481,6 +481,18 @@ class MapTemplateSerializer(serializers.ModelSerializer):
     def get_created_by_name(self, obj):
         return f"{obj.created_by.first_name} {obj.created_by.last_name}"
 
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        request = self.context.get('request')
+        if instance.preview_image and request:
+            # Get the base URL without /api
+            base_url = request.build_absolute_uri('/').rstrip('/')
+            representation['preview_image'] = f'{base_url}/media/{instance.preview_image}'
+        if instance.map_file and request:
+            base_url = request.build_absolute_uri('/').rstrip('/')
+            representation['map_file'] = f'{base_url}/media/{instance.map_file}'
+        return representation
+
 class TemplateReceiptSerializer(serializers.ModelSerializer):
     template_title = serializers.CharField(source='template.title', read_only=True)
     user_name = serializers.CharField(source='user.get_full_name', read_only=True)

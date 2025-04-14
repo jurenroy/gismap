@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { FaEdit, FaTrash, FaMapMarkedAlt, FaCalendarAlt, FaUser, FaDownload } from "react-icons/fa";
 import { MdDescription } from "react-icons/md";
 import { BsCurrencyDollar } from "react-icons/bs";
-import { API_URL } from "../../../constants";
+import { BASE_URL } from "../../../constants";
 
 // Add custom scrollbar styles
 const scrollbarStyles = `
@@ -61,7 +61,9 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onEdit, o
               <img
                 src={
                   template.preview_image
-                    ? `${API_URL}${template.preview_image}`
+                    ? template.preview_image.includes('http')
+                      ? template.preview_image
+                      : `${BASE_URL}/${template.preview_image}`
                     : "https://placehold.co/300x200"
                 }
                 alt={template.title}
@@ -124,7 +126,7 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onEdit, o
                     <FaMapMarkedAlt /> Map File
                   </h3>
                   <a 
-                    href={`${API_URL}${template.map_file}`}
+                    href={template.map_file}
                     className="text-blue-500 hover:text-blue-600 flex items-center gap-2"
                     target="_blank"
                     rel="noopener noreferrer"

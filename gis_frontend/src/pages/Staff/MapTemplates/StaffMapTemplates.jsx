@@ -11,7 +11,7 @@ import {
   updateMapTemplate,
   deleteMapTemplate,
 } from "../../../services/mapTemplateService";
-import { API_URL } from "../../../constants";
+import { BASE_URL } from "../../../constants";
 
 export default function StaffMapTemplates() {
   const navigate = useNavigate();
@@ -197,13 +197,7 @@ export default function StaffMapTemplates() {
                   >
                     <img
                       src={
-                        template.preview_image
-                          ? template.preview_image.includes('http')
-                            ? template.preview_image
-                            : template.preview_image.startsWith('/request_files')
-                              ? `${API_URL}${template.preview_image}`
-                              : `${API_URL}/request_files/${template.preview_image}`
-                          : "https://placehold.co/300x200"
+                        template.preview_image || "https://placehold.co/300x200"
                       }
                       alt={template.title}
                       className="w-full h-48 object-cover"

@@ -208,13 +208,16 @@ class RequestForm(models.Model):
 
 
 def upload_to(instance, filename):
-    """Organizes file uploads into folders based on request ID"""
-    # Ensure transaction_id exists and is not None
-    if hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
+    """Organizes file uploads into folders based on request ID or template ID"""
+    # For MapTemplate files
+    if isinstance(instance, MapTemplate):
+        return f"map_templates/{instance.id if instance.id else 'new'}/{filename}"
+    # For request files
+    elif hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
         return f"request_files/{instance.request_form.transaction_id}/{filename}"
+    # Fallback
     else:
-        # Fallback to a generic folder if transaction_id is not available
-        return f"request_files/general/{filename}"
+        return f"uploads/{filename}"
 
 
 class RequestFile(models.Model):

@@ -1,4 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { getMapTemplates } from '../services/mapTemplateService';
+import { BASE_URL } from '../constants';
 
 const MapTemplateContext = createContext();
 
@@ -24,21 +26,29 @@ export function MapTemplateProvider({ children }) {
     updateTemplate(id, { isPurchased: true });
   };
 
-  // TODO: Add API integration
   useEffect(() => {
-    // Fetch templates from API
-    // For now using sample data
-    const sampleTemplates = [
-      {
-        id: 1,
-        title: "Basic Geological Map",
-        description: "Perfect for basic geological surveys and mineral exploration",
-        price: "99",
-        imageUrl: "https://via.placeholder.com/300x200",
-        isPurchased: false
+    const fetchTemplates = async () => {
+      try {
+        const data = await getMapTemplates(true); // true for public/guest access
+        console.log('Raw API response:', JSON.stringify(data, null, 2));
+        setTemplates(data.map(template => {
+          console.log('Template data:', {
+            id: template.id,
+            title: template.title,
+            preview_image: template.preview_image,
+            map_file: template.map_file
+          });
+          return {
+            ...template,
+            isPurchased: false // Initialize as not purchased for guest view
+          };
+        }));
+      } catch (error) {
+        console.error('Error fetching templates:', error);
       }
-    ];
-    setTemplates(sampleTemplates);
+    };
+
+    fetchTemplates();
   }, []);
 
   const value = {
