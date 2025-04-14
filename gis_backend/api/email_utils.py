@@ -49,7 +49,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 </p>
                 
                 <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 24px;">
-                    You can now download your file or proceed to the MGB Office for your hard copy.
+                    You can now download your file from the website or proceed to the DENR - MGB X Office for your hard copy.
                 </p>
                 
                 <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
