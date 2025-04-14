@@ -25,7 +25,9 @@ from gis.models import (
     RequestFile,
     Polygons,
     ActivityLog,
-    GeoHazardCertificates
+    GeoHazardCertificates,
+    MapTemplate,
+    TemplateReceipt
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -51,6 +53,8 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenObtainPairView
 from djoser.views import UserViewSet
 from .serializers import (
+    MapTemplateSerializer,
+    TemplateReceiptSerializer,
     CustomUserCreateSerializer,
     UserSerializer,
     StaffSerializer, 
@@ -3039,6 +3043,69 @@ def send_test_notification(request):
             'error': str(e)
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+
+class MapTemplateViewSet(viewsets.ModelViewSet):
+    queryset = MapTemplate.objects.all()
+    serializer_class = MapTemplateSerializer
+    permission_classes = [AllowAny]
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def get_queryset(self):
+        # For unauthenticated users or non-staff users, show all templates
+        if not self.request.user.is_authenticated or not hasattr(self.request.user, 'role') or not self.request.user.role:
+            return MapTemplate.objects.all()
+        # For staff users, show all templates
+        if self.request.user.role.name == 'staff':
+            return MapTemplate.objects.all()
+        # For authenticated non-staff users, show only their templates
+        return MapTemplate.objects.filter(created_by=self.request.user)
+
+class TemplateReceiptViewSet(viewsets.ModelViewSet):
+    queryset = TemplateReceipt.objects.all()
+    serializer_class = TemplateReceiptSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        user = self.request.user
+        if hasattr(user, 'role') and user.role and user.role.name == 'staff':
+            return TemplateReceipt.objects.all()
+        return TemplateReceipt.objects.filter(user=user)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        if not hasattr(request.user, 'role') or not request.user.role or request.user.role.name != 'staff':
+            return Response(
+                {"error": "Only staff members can approve receipts"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        receipt = self.get_object()
+        receipt.status = TemplateReceipt.APPROVED
+        receipt.approved_by = request.user
+        receipt.approved_at = timezone.now()
+        receipt.save()
+
+        serializer = self.get_serializer(receipt)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        if not hasattr(request.user, 'role') or not request.user.role or request.user.role.name != 'staff':
+            return Response(
+                {"error": "Only staff members can reject receipts"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        receipt = self.get_object()
+        receipt.status = TemplateReceipt.REJECTED
+        receipt.approved_by = request.user
+        receipt.approved_at = timezone.now()
+        receipt.save()
+
+        serializer = self.get_serializer(receipt)
+        return Response(serializer.data)
 
 class TestNotificationView(APIView):
     permission_classes = [AllowAny]

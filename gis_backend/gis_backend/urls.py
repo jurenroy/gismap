@@ -26,7 +26,9 @@ from api.views import (
     StaffRegistrationView,
     StaffApprovalView,
     ApprovedStaffView,
-    UnreadFormsView
+    UnreadFormsView,
+    MapTemplateViewSet,
+    TemplateReceiptViewSet
 )
 from rest_framework.routers import DefaultRouter
 from rest_framework import permissions
@@ -49,6 +51,8 @@ schema_view = get_schema_view(
 
 router = DefaultRouter()
 router.register("users", CustomUserViewSet, basename="users")
+router.register("map-templates", MapTemplateViewSet, basename="map-templates")
+router.register("template-receipts", TemplateReceiptViewSet, basename="template-receipts")
 router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [

@@ -1,4 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import GuestHomepage from "./pages/Guest/GuestHomepage.jsx";
+import GuestMapTemplates from "./pages/Guest/MapTemplates/GuestMapTemplates.jsx";
+import StaffMapTemplates from "./pages/Staff/MapTemplates/StaffMapTemplates.jsx";
 import UserMapPage from "./pages/User/UserMapPage.jsx";
 import Dashboard from "./pages/User/UserDashboard.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
@@ -51,6 +54,27 @@ function RegisterAndLogout() {
 }
 
 const router = createBrowserRouter([
+
+  // GUEST ROUTINGS
+  {
+    path: "/guest",
+    element: <GuestHomepage />,
+  },
+  {
+    path: "/guest/map-templates",
+    element: <GuestMapTemplates />,
+  },
+
+  // STAFF MAP TEMPLATES
+  {
+    path: "/staff/map-templates",
+    element: (
+      <AdminProtectedRoute>
+        <StaffMapTemplates />
+      </AdminProtectedRoute>
+    ),
+  },
+
   // USER ROUTINGS
   {
     path: "/",

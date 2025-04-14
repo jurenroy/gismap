@@ -2,6 +2,8 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     StaffLoginView,
+    MapTemplateViewSet,
+    TemplateReceiptViewSet,
     StaffDashboardView,
     check_username_exists,
     home,
@@ -41,6 +43,8 @@ from .views import (
 
 router = DefaultRouter()
 router.register(r'polygons', PolygonViewSet)
+router.register(r'map-templates', MapTemplateViewSet)
+router.register(r'template-receipts', TemplateReceiptViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
