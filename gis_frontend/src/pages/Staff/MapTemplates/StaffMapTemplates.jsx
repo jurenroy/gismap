@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { IoLogOut, IoMenu } from "react-icons/io5";
-import { FaPlus, FaEdit, FaTrash } from "react-icons/fa";
+import { FaPlus, FaTimes } from "react-icons/fa";
 import AddTemplateModal from "./AddTemplateModal";
 import EditTemplateModal from "./EditTemplateModal";
 import ViewTemplateModal from "./ViewTemplateModal";
@@ -15,6 +15,7 @@ import { BASE_URL } from "../../../constants";
 
 export default function StaffMapTemplates() {
   const navigate = useNavigate();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [mapTemplates, setMapTemplates] = useState([]);
@@ -51,7 +52,7 @@ export default function StaffMapTemplates() {
   };
 
   const handleDeleteTemplate = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this template?')) {
+    if (!window.confirm("Are you sure you want to delete this template?")) {
       return;
     }
 
@@ -60,10 +61,10 @@ export default function StaffMapTemplates() {
       setMapTemplates(mapTemplates.filter((template) => template.id !== id));
       setIsViewModalOpen(false); // Close the view modal
       setSelectedTemplate(null); // Clear the selected template
-      toast.success('Template deleted successfully');
+      toast.success("Template deleted successfully");
     } catch (error) {
       console.error("Error deleting template:", error);
-      toast.error(error.response?.data?.message || 'Failed to delete template');
+      toast.error(error.response?.data?.message || "Failed to delete template");
     }
   };
 
@@ -72,6 +73,18 @@ export default function StaffMapTemplates() {
       template.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       template.description.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const cancelLogout = () => {
+    setShowLogoutConfirm(false);
+  };
+
+  const confirmLogout = () => {
+    localStorage.removeItem("adminAccessToken");
+    localStorage.removeItem("adminRefreshToken");
+    localStorage.removeItem("adminUsername");
+    localStorage.removeItem("isAdmin");
+    navigate("/");
+  };
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -117,12 +130,14 @@ export default function StaffMapTemplates() {
         <div className="absolute bottom-5 left-5 right-5">
           <button
             className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-white text-[#213555] rounded-lg hover:bg-gray-800 hover:text-white transition-colors font-medium"
-            onClick={() => navigate("/")}
+            onClick={() => setShowLogoutConfirm(true)}
           >
             <IoLogOut className="text-xl" />
             LOGOUT
           </button>
         </div>
+
+
       </aside>
 
       {/* Main Content */}
@@ -262,6 +277,45 @@ export default function StaffMapTemplates() {
           }
         }}
       />
+
+      {/* Logout Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-[#213555]">
+                Confirm Logout
+              </h3>
+              <button
+                onClick={cancelLogout}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <FaTimes className="text-lg" />
+              </button>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">
+                Are you sure you want to logout? You'll be redirected to the
+                login page.
+              </p>
+              <div className="flex justify-end space-x-4">
+                <button
+                  onClick={cancelLogout}
+                  className="px-6 py-2 text-gray-600 hover:text-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmLogout}
+                  className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
