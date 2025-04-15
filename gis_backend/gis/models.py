@@ -382,3 +382,37 @@ class GeoHazardCertificates(models.Model):
 
     def __str__(self):
         return f"{self.document_type} document for {self.request_form}"
+    
+    
+    
+class GuestOrder(models.Model):
+    PAYMENT_METHOD_CHOICES = [
+        ('gcash', 'GCash'),
+        ('bank', 'Bank Transfer'),
+    ]
+
+    # Customer Info
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30)
+    company = models.CharField(max_length=255, blank=True, null=True)
+    address = models.TextField()
+    notes = models.TextField(blank=True, null=True)
+
+    # Payment Info
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES)
+    payment_reference = models.CharField(max_length=100)
+    payment_proof = models.ImageField(upload_to='order_payment_proofs/')
+    order_total = models.DecimalField(max_digits=10, decimal_places=2)
+
+    # Connection to MapTemplate
+    templates = models.ManyToManyField('MapTemplate', related_name='guest_orders')
+
+    # Order Meta
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # Optionally, you can add a status field for order tracking
+
+    def __str__(self):
+        return f"Order #{self.id} by {self.first_name} {self.last_name}"

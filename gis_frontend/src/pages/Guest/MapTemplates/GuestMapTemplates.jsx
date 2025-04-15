@@ -37,7 +37,12 @@ export default function GuestMapTemplates() {
               alt={template.title}
               className="w-full h-48 object-cover rounded-lg mb-4"
             />
-            <h3 className="text-lg font-semibold mb-2">{template.title}</h3>
+            <div className="flex items-center mb-2">
+              <h3 className="text-lg font-semibold">{template.title}</h3>
+              {template.guest_orders_count > 0 && (
+                <span className="ml-2 px-2 py-1 bg-green-600 text-white text-xs rounded">Ordered</span>
+              )}
+            </div>
             <p className="text-gray-600 mb-2">{template.description}</p>
             <p className="text-[#213555] font-bold mb-4">${template.price}</p>
             

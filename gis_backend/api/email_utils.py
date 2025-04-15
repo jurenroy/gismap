@@ -14,29 +14,29 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
     """
     Send an email notification about request form status change.
     """
+    # First, test SMTP connection
     try:
         logger.info(f"Starting email send process for request {request_form_id}")
         logger.info(f"Email details - To: {user_email}, Status: {status}")
         logger.info(f"Email settings: HOST={settings.EMAIL_HOST}, PORT={settings.EMAIL_PORT}, USER={settings.EMAIL_HOST_USER}")
         
-        # First, test SMTP connection
-        try:
-            logger.info("Testing SMTP connection...")
-            smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
-            smtp.ehlo()
-            smtp.starttls()
-            logger.info("TLS started successfully")
-            smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
-            logger.info("SMTP login successful")
-            smtp.quit()
-            logger.info("SMTP connection test successful")
-        except Exception as e:
-            logger.error(f"SMTP connection test failed: {str(e)}")
-            return False
-        
-        subject = f'Request Form for {request_form_transaction_type} Status Update'
-        
-        # Create the email content
+        logger.info("Testing SMTP connection...")
+        smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
+        smtp.ehlo()
+        smtp.starttls()
+        logger.info("TLS started successfully")
+        smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+        logger.info("SMTP login successful")
+        smtp.quit()
+        logger.info("SMTP connection test successful")
+    except Exception as e:
+        logger.error(f"SMTP connection test failed: {str(e)}")
+        return False
+
+    subject = f'Request Form for {request_form_transaction_type} Status Update'
+    
+    try:
+        # Create email content based on status
         if status.lower() == 'approved':
             message = f"""
             <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
@@ -180,20 +180,19 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
         logger.info(f"From: {settings.DEFAULT_FROM_EMAIL}")
         logger.info(f"To: {user_email}")
         logger.info(f"Message: {message}")
-
-        # Send the email using the same settings as test_email
+        
+        # Send the email
         send_mail(
             subject=subject,
             message=strip_tags(message),  # Plain text fallback
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user_email],
-            html_message=message,  # HTML version
-            fail_silently=False
+            html_message=message
         )
         
         logger.info("Email sent successfully")
         return True
-        
     except Exception as e:
         logger.error(f"Failed to send email: {str(e)}", exc_info=True)
         return False
+

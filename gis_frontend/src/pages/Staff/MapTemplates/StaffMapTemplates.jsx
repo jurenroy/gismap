@@ -122,6 +122,18 @@ export default function StaffMapTemplates() {
             >
               Homepage
             </button>
+            <button
+              onClick={() => navigate("/staff/map-templates")}
+              className="flex items-center gap-3 w-full p-3 text-[#213555] hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
+            >
+              Maps
+            </button>
+            <button
+              onClick={() => navigate("/staff/guest-orders")}
+              className="flex items-center gap-3 w-full p-3 text-[#213555] hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
+            >
+              Orders
+            </button>
           </div>
         </div>
         {/* Logout Button */}

@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { FaEdit, FaTrash, FaMapMarkedAlt, FaCalendarAlt, FaUser, FaDownload } from "react-icons/fa";
+import {
+  FaEdit,
+  FaTrash,
+  FaMapMarkedAlt,
+  FaCalendarAlt,
+  FaUser,
+  FaDownload,
+} from "react-icons/fa";
 import { MdDescription } from "react-icons/md";
 import { BsCurrencyDollar } from "react-icons/bs";
 import { BASE_URL } from "../../../constants";
@@ -23,20 +30,26 @@ const scrollbarStyles = `
   }
 `;
 
-export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate, onDelete }) {
+export default function ViewTemplateModal({
+  isOpen,
+  onClose,
+  template,
+  onUpdate,
+  onDelete,
+}) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   useEffect(() => {
     const handleEscKey = (event) => {
-      if (event.key === 'Escape' && isOpen) {
+      if (event.key === "Escape" && isOpen) {
         onClose();
       }
     };
 
-    document.addEventListener('keydown', handleEscKey);
+    document.addEventListener("keydown", handleEscKey);
 
     return () => {
-      document.removeEventListener('keydown', handleEscKey);
+      document.removeEventListener("keydown", handleEscKey);
     };
   }, [isOpen, onClose]);
 
@@ -74,7 +87,9 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
           <div className="flex flex-col gap-6">
             {/* Header Section */}
             <div className="flex justify-between items-start border-b border-gray-200 pb-4">
-              <h2 className="text-3xl font-bold text-[#213555]">{template.title}</h2>
+              <h2 className="text-3xl font-bold text-[#213555]">
+                {template.title}
+              </h2>
               <div className="text-2xl font-bold text-[#213555]">
                 ₱{template.price}
               </div>
@@ -87,7 +102,7 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
                 <img
                   src={
                     template.preview_image
-                      ? template.preview_image.includes('http')
+                      ? template.preview_image.includes("http")
                         ? template.preview_image
                         : `${BASE_URL}/${template.preview_image}`
                       : "https://placehold.co/300x200"
@@ -102,22 +117,26 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
                   <div className="space-y-2 text-gray-600">
                     <p className="flex items-center gap-2">
                       <FaCalendarAlt className="text-[#213555]" />
-                      Created: {new Date(template.created_at).toLocaleString('en-US', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: true
+                      Created:{" "}
+                      {new Date(template.created_at).toLocaleString("en-US", {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
                       })}
                     </p>
                     <p className="flex items-center gap-2">
                       <FaUser className="text-[#213555]" />
-                      Created by: {template.created_by?.is_staff ? template.created_by.username : 
-                        template.created_by?.first_name && template.created_by?.last_name ? 
-                        `${template.created_by.first_name} ${template.created_by.last_name}` :
-                        template.created_by?.username || 'Unknown Staff'}
+                      Created by:{" "}
+                      {template.created_by?.role_id === 2
+                        ? template.created_by?.first_name &&
+                          template.created_by?.last_name
+                          ? `${template.created_by.first_name} ${template.created_by.last_name}`
+                          : template.created_by?.username || "Unknown Staff"
+                        : template.created_by?.username || "Unknown"}
                     </p>
                   </div>
                 </div>
@@ -130,7 +149,9 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
                     <MdDescription /> Description
                   </h3>
                   <div className="h-[230px] overflow-y-auto pr-2 custom-scrollbar">
-                    <p className="text-gray-600 break-words whitespace-pre-line">{template.description}</p>
+                    <p className="text-gray-600 break-words whitespace-pre-line">
+                      {template.description}
+                    </p>
                   </div>
                 </div>
 
@@ -141,7 +162,9 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
                   <div className="text-gray-600">
                     <p>Base Price: ₱{template.price}</p>
                     {template.discount && (
-                      <p className="text-green-600">Discount: {template.discount}% off</p>
+                      <p className="text-green-600">
+                        Discount: {template.discount}% off
+                      </p>
                     )}
                   </div>
                 </div>
@@ -151,7 +174,7 @@ export default function ViewTemplateModal({ isOpen, onClose, template, onUpdate,
                     <h3 className="text-lg font-semibold text-[#213555] mb-3 flex items-center gap-2">
                       <FaMapMarkedAlt /> Map File
                     </h3>
-                    <a 
+                    <a
                       href={template.map_file}
                       className="text-blue-500 hover:text-blue-600 flex items-center gap-2"
                       target="_blank"

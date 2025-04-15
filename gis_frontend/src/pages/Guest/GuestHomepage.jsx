@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoLogOut, IoMenu, IoCart } from "react-icons/io5";
 import { FaTimes, FaShoppingCart } from "react-icons/fa";
 import { getMapTemplates } from "../../services/mapTemplateService";
-import { API_URL } from "../../constants";
+import { BASE_URL } from "../../constants";
 
 // Create Cart Context
 const CartContext = createContext();
@@ -95,43 +95,40 @@ export default function GuestHomepage() {
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
+    const formData = new FormData();
+    formData.append("first_name", checkoutForm.firstName);
+    formData.append("last_name", checkoutForm.lastName);
+    formData.append("email", checkoutForm.email);
+    formData.append("phone", checkoutForm.phone);
+    formData.append("company", checkoutForm.company);
+    formData.append("address", checkoutForm.address);
+    formData.append("notes", checkoutForm.notes);
+    formData.append("payment_method", checkoutForm.paymentMethod);
+    formData.append("payment_reference", checkoutForm.paymentReference);
+    formData.append("payment_proof", checkoutForm.paymentProof);
+    formData.append("order_total", getCartTotal());
+    // Add template IDs to the form data (for ManyToManyField)
+    cartItems.forEach(item => {
+      formData.append("templates", item.id);
+    });
+  
     try {
-      // Create form data for file upload
-      const formData = new FormData();
-      formData.append('paymentProof', checkoutForm.paymentProof);
-      formData.append('orderData', JSON.stringify({
-        items: cartItems,
-        total: getCartTotal(),
-        customer: {
-          ...checkoutForm,
-          paymentProof: null // Remove the file object from JSON
-        },
-        orderDate: new Date().toISOString()
-      }));
-      
-      // Simulate API call
-      console.log('Processing order with payment:', formData);
-      alert('Order submitted successfully! We will verify your payment and contact you soon.');
-      
-      // Clear cart and forms
-      clearCart();
-      setCheckoutForm({
-        firstName: "",
-        lastName: "",
-        email: "",
-        phone: "",
-        company: "",
-        address: "",
-        notes: "",
-        paymentMethod: "gcash",
-        paymentProof: null,
-        paymentReference: ""
+      const response = await fetch(`${BASE_URL}/api/guest-order/`, {
+        method: "POST",
+        body: formData,
       });
-      setShowCheckoutModal(false);
-      setIsCartOpen(false);
+      if (response.ok) {
+        // Success: show confirmation, clear cart, etc.
+        alert("Order placed successfully!");
+        setShowCheckoutModal(false);
+        // Optionally clear form/cart here
+      } else {
+        // Error: show error message
+        const data = await response.json();
+        alert("Order failed: " + JSON.stringify(data));
+      }
     } catch (error) {
-      alert('Error processing order. Please try again.');
-      console.error('Checkout error:', error);
+      alert("Order failed: " + error.message);
     }
   };
 
@@ -429,6 +426,7 @@ export default function GuestHomepage() {
                     </button>
                   </div>
 
+                  {/* THIS IS THE CHECKOUT FORM */}
                   <form onSubmit={handleCheckoutSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>

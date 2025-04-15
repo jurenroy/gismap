@@ -18,6 +18,7 @@ import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
+import StaffGuestOrders from "./pages/Staff/MapTemplates/StaffGuestOrders.jsx";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
@@ -71,6 +72,15 @@ const router = createBrowserRouter([
     element: (
       <AdminProtectedRoute>
         <StaffMapTemplates />
+      </AdminProtectedRoute>
+    ),
+  },
+  // STAFF GUEST ORDERS
+  {
+    path: "/staff/guest-orders",
+    element: (
+      <AdminProtectedRoute>
+        <StaffGuestOrders />
       </AdminProtectedRoute>
     ),
   },

@@ -36,17 +36,19 @@ from .views import (
     GeoHazardDocumentDownloadView,
     RequestFormUpdateView,
     UnreadFormsView,
-    test_email,
-    TestNotificationView,
-    send_test_notification,
+    GuestOrderCreateView,
+    GuestOrderViewSet,
+    SendGuestOrderEmailView
 )
 
 router = DefaultRouter()
+router.register(r'guest-orders', GuestOrderViewSet, basename='guest-orders')
 router.register(r'polygons', PolygonViewSet)
 router.register(r'map-templates', MapTemplateViewSet)
 router.register(r'template-receipts', TemplateReceiptViewSet)
 
 urlpatterns = [
+    path('guest-orders/<int:order_id>/send_email/', SendGuestOrderEmailView.as_view(), name='send_guest_order_email'),
     path('', include(router.urls)),
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),
@@ -57,10 +59,6 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
-    
-    # Test endpoints
-    path('test-email/', test_email, name='test-email'),
-    path('test-notification/', test_email, name='test-notification'),
     
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
@@ -122,4 +120,13 @@ urlpatterns = [
     # Unread forms endpoints
     path('unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
     path('unread-forms/<int:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
+    
+    
+    path('guest-orders/<int:order_id>/send_email/', SendGuestOrderEmailView.as_view(), name='send_guest_order_email'),
+    
+    # Guest Order endpoints
+    path('guest-order/', GuestOrderCreateView.as_view(), name='guest-order'),
+    path('guest-order/<int:order_id>/', GuestOrderCreateView.as_view(), name='guest-order-detail'),
+    
+    
 ]

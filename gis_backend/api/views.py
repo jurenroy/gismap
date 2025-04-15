@@ -27,7 +27,8 @@ from gis.models import (
     ActivityLog,
     GeoHazardCertificates,
     MapTemplate,
-    TemplateReceipt
+    TemplateReceipt,
+    GuestOrder
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -52,12 +53,15 @@ from django.shortcuts import get_object_or_404
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenObtainPairView
 from djoser.views import UserViewSet
+
+
 from .serializers import (
     MapTemplateSerializer,
     TemplateReceiptSerializer,
     CustomUserCreateSerializer,
     UserSerializer,
-    StaffSerializer, 
+    StaffSerializer,
+    GuestOrderSerializer, 
     StaffLoginSerializer,
     CustomTokenObtainPairSerializer,
     PolygonsSerializer,
@@ -65,6 +69,7 @@ from .serializers import (
     ActivityLogSerializer,
     RequestFormSerializer,  # Add this line
     GeoHazardDocumentSerializer,  # Add this line
+    GuestOrder,
 )
 from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog, GeoHazardCertificates
 import datetime
@@ -83,6 +88,7 @@ import time
 from rest_framework import viewsets
 import jwt
 from .email_utils import send_request_status_email
+from .guest_order_emails import send_guest_order_files
 
 logger = logging.getLogger(__name__)
 
@@ -3188,3 +3194,105 @@ class TestNotificationView(APIView):
             return Response({
                 'error': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+
+
+class GuestOrderCreateView(generics.CreateAPIView):
+    queryset = GuestOrder.objects.all()
+    serializer_class = GuestOrderSerializer
+    permission_classes = [AllowAny]  # Allow any, or restrict as needed
+    
+class GuestOrderViewSet(viewsets.ModelViewSet):
+    queryset = GuestOrder.objects.all().order_by('-created_at')
+    serializer_class = GuestOrderSerializer
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        orders = self.queryset.prefetch_related('templates')
+        data = [{
+            'id': order.id,
+            'first_name': order.first_name,
+            'last_name': order.last_name,
+            'email': order.email,
+            'order_total': order.order_total,
+            'payment_method': order.payment_method,
+            'payment_reference': order.payment_reference,
+            'created_at': order.created_at,
+            'title': ', '.join([template.title for template in order.templates.all()]) if order.templates.exists() else 'No template'
+        } for order in orders]
+        return Response(data)
+        
+    @action(detail=True, methods=['get'])
+    def details(self, request, pk=None):
+        """Get detailed information about an order"""
+        order = self.get_object()
+        templates = order.templates.all()
+        
+        data = {
+            'id': order.id,
+            'first_name': order.first_name,
+            'last_name': order.last_name,
+            'email': order.email,
+            'phone': order.phone,
+            'company': order.company,
+            'address': order.address,
+            'notes': order.notes,
+            'order_total': order.order_total,
+            'payment_method': order.payment_method,
+            'payment_reference': order.payment_reference,
+            'payment_proof': request.build_absolute_uri(order.payment_proof.url) if order.payment_proof else None,
+            'created_at': order.created_at,
+            'templates': [{
+                'id': template.id,
+                'title': template.title,
+                'description': template.description,
+                'price': template.price,
+                'map_file': request.build_absolute_uri(template.map_file.url) if template.map_file else None,
+                'preview_image': request.build_absolute_uri(template.preview_image.url) if template.preview_image else None,
+            } for template in templates]
+        }
+        
+        return Response(data)
+
+
+class SendGuestOrderEmailView(APIView):
+    """
+    API endpoint to send guest order files via email to the customer.
+    POST /api/guest-order/<order_id>/send_email/
+    """
+    def post(self, request, order_id):
+        logger.info(f"[SendGuestOrderEmailView] Attempting to send files for order {order_id}")
+        try:
+            order = GuestOrder.objects.get(id=order_id)
+            logger.info(f"[SendGuestOrderEmailView] Found order: {order.id} ({order.email})")
+        except GuestOrder.DoesNotExist:
+            logger.error(f"[SendGuestOrderEmailView] Order {order_id} not found")
+            return Response({
+                'success': False,
+                'message': 'Order not found'
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Get templates using the reverse relationship from the order
+        templates = order.templates.all()
+        template_count = templates.count()
+        logger.info(f"[SendGuestOrderEmailView] Found {template_count} templates for order {order.id}")
+
+
+        if template_count == 0:
+            return Response({
+                'success': False,
+                'message': 'No templates found for this order'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            success, message = send_guest_order_files(order, templates)
+            logger.info(f"[SendGuestOrderEmailView] Send result: success={success}, message={message}")
+            return Response({'success': success, 'message': message})
+        except Exception as e:
+            logger.error(f"[SendGuestOrderEmailView] Unexpected error: {str(e)}", exc_info=True)
+            return Response({
+                'success': False,
+                'message': f'Failed to send email: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            
