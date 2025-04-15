@@ -23,6 +23,16 @@ export default function StaffMapTemplates() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [operationLoading, setOperationLoading] = useState({
+    add: false,
+    update: false,
+    delete: false,
+  });
+  const [showNotifModal, setShowNotifModal] = useState(false);
+  const [notifMessage, setNotifMessage] = useState("");
+  const [notifType, setNotifType] = useState(""); // 'success' or 'error'
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [templateToDelete, setTemplateToDelete] = useState(null);
 
   useEffect(() => {
     const fetchMapTemplates = async () => {
@@ -40,30 +50,56 @@ export default function StaffMapTemplates() {
   }, []);
 
   const handleAddTemplate = async (newTemplate) => {
+    setOperationLoading((prev) => ({ ...prev, add: true }));
     try {
-      // The actual API call is handled in AddTemplateModal
-      setMapTemplates([...mapTemplates, newTemplate]);
+      await newTemplate;
+      setMapTemplates((prev) => [...prev, newTemplate]);
       setIsAddModalOpen(false);
+      setNotifType("success");
+      setNotifMessage("Template added successfully!");
+      setShowNotifModal(true);
     } catch (error) {
       console.error("Error adding template:", error);
+      setNotifType("error");
+      setNotifMessage(error.response?.data?.message || "Failed to add template");
+      setShowNotifModal(true);
+    } finally {
+      setOperationLoading((prev) => ({ ...prev, add: false }));
     }
   };
 
   const handleDeleteTemplate = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this template?")) {
-      return;
-    }
+    setTemplateToDelete(id);
+    setShowDeleteConfirm(true);
+  };
 
+  const confirmDelete = async () => {
+    if (!templateToDelete) return;
+
+    setOperationLoading((prev) => ({ ...prev, delete: true }));
     try {
-      await deleteMapTemplate(id);
-      setMapTemplates(mapTemplates.filter((template) => template.id !== id));
-      setIsViewModalOpen(false); // Close the view modal
-      setSelectedTemplate(null); // Clear the selected template
-      toast.success("Template deleted successfully");
+      await deleteMapTemplate(templateToDelete);
+      setMapTemplates(mapTemplates.filter((template) => template.id !== templateToDelete));
+      setIsViewModalOpen(false);
+      setSelectedTemplate(null);
+      setNotifType("success");
+      setNotifMessage("Template deleted successfully!");
+      setShowNotifModal(true);
     } catch (error) {
       console.error("Error deleting template:", error);
-      toast.error(error.response?.data?.message || "Failed to delete template");
+      setNotifType("error");
+      setNotifMessage(error.response?.data?.message || "Failed to delete template");
+      setShowNotifModal(true);
+    } finally {
+      setOperationLoading((prev) => ({ ...prev, delete: false }));
+      setShowDeleteConfirm(false);
+      setTemplateToDelete(null);
     }
+  };
+
+  const cancelDelete = () => {
+    setShowDeleteConfirm(false);
+    setTemplateToDelete(null);
   };
 
   const filteredTemplates = mapTemplates.filter(
@@ -183,9 +219,38 @@ export default function StaffMapTemplates() {
               </div>
               <button
                 onClick={() => setIsAddModalOpen(true)}
-                className="bg-[#D8C4B6] text-[#213555] px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-[#1a2a44] hover:text-white"
+                disabled={operationLoading.add}
+                className="bg-[#D8C4B6] text-[#213555] px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-[#1a2a44] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <FaPlus /> Add Template
+                {operationLoading.add ? (
+                  <>
+                    <svg
+                      className="animate-spin -ml-1 mr-2 h-5 w-5"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    Adding...
+                  </>
+                ) : (
+                  <>
+                    <FaPlus /> Add Template
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -197,8 +262,28 @@ export default function StaffMapTemplates() {
             {/* Map Templates Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               {loading ? (
-                <div className="col-span-full text-center py-8 text-gray-500">
-                  Loading map templates...
+                <div className="col-span-full flex flex-col items-center justify-center py-12">
+                  <svg
+                    className="animate-spin h-8 w-8 text-[#213555] mb-4"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  <p className="text-gray-500 text-lg">Loading map templates...</p>
                 </div>
               ) : error ? (
                 <div className="col-span-full text-center py-8 text-red-500">
@@ -260,19 +345,24 @@ export default function StaffMapTemplates() {
         }}
         template={selectedTemplate}
         onUpdate={async (id, data) => {
+          setOperationLoading((prev) => ({ ...prev, update: true }));
           try {
             const updatedTemplate = await updateMapTemplate(id, data);
             setMapTemplates(
               mapTemplates.map((t) => (t.id === id ? updatedTemplate : t))
             );
-            setSelectedTemplate(updatedTemplate); // Update the selected template
-            toast.success("Template updated successfully");
+            setSelectedTemplate(updatedTemplate);
+            setNotifType("success");
+            setNotifMessage("Template updated successfully!");
+            setShowNotifModal(true);
           } catch (error) {
             console.error("Error updating template:", error);
-            toast.error(
-              error.response?.data?.message || "Failed to update template"
-            );
+            setNotifType("error");
+            setNotifMessage(error.response?.data?.message || "Failed to update template");
+            setShowNotifModal(true);
             throw error;
+          } finally {
+            setOperationLoading((prev) => ({ ...prev, update: false }));
           }
         }}
         onDelete={handleDeleteTemplate}
@@ -310,6 +400,103 @@ export default function StaffMapTemplates() {
                   className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
                 >
                   Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notification Modal */}
+      {showNotifModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className={`bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 ${
+            notifType === 'success' ? 'border-green-500' : 'border-red-500'
+          }`}>
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center">
+                {notifType === 'success' ? (
+                  <div className="bg-green-100 p-2 rounded-full">
+                    <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="bg-red-100 p-2 rounded-full">
+                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                  </div>
+                )}
+                <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                  {notifType === 'success' ? 'Success' : 'Error'}
+                </h3>
+              </div>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">
+                {notifMessage}
+              </p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowNotifModal(false)}
+                  className={`px-6 py-2 rounded-lg text-white ${
+                    notifType === 'success' 
+                      ? 'bg-green-500 hover:bg-green-600' 
+                      : 'bg-red-500 hover:bg-red-600'
+                  } transition-colors`}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-red-500">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center">
+                <div className="bg-red-100 p-2 rounded-full">
+                  <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                  Confirm Delete
+                </h3>
+              </div>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">
+                Are you sure you want to delete this template? This action cannot be undone.
+              </p>
+              <div className="flex justify-end space-x-4">
+                <button
+                  onClick={cancelDelete}
+                  className="px-6 py-2 text-gray-600 hover:text-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmDelete}
+                  disabled={operationLoading.delete}
+                  className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                >
+                  {operationLoading.delete ? (
+                    <>
+                      <svg className="animate-spin -ml-1 mr-2 h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Deleting...
+                    </>
+                  ) : (
+                    'Delete'
+                  )}
                 </button>
               </div>
             </div>

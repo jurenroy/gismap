@@ -22,6 +22,9 @@ export default function StaffGuestOrders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [orderDetails, setOrderDetails] = useState(null);
   const [fullscreenImage, setFullscreenImage] = useState(null);
+  const [showNotifModal, setShowNotifModal] = useState(false);
+  const [notifMessage, setNotifMessage] = useState("");
+  const [notifType, setNotifType] = useState(""); // 'success' or 'error'
 
   const fetchOrderDetails = async (orderId) => {
     try {
@@ -65,6 +68,7 @@ export default function StaffGuestOrders() {
   }, [selectedOrder]);
 
   const handleSendFiles = async (orderId) => {
+    setSending((prev) => ({ ...prev, [orderId]: true }));
     try {
       const res = await fetch(`${BASE_URL}/api/guest-orders/${orderId}/send_email/`, {
         method: "POST",
@@ -73,23 +77,33 @@ export default function StaffGuestOrders() {
           "Content-Type": "application/json",
         },
       });
-  
+
       let data;
       try {
         data = await res.json();
       } catch {
-        toast.error("Unexpected server response");
+        setNotifType("error");
+        setNotifMessage("Unexpected server response");
+        setShowNotifModal(true);
         return;
       }
-  
+
       if (data.success) {
-        toast.success(data.message);
+        setNotifType("success");
+        setNotifMessage(data.message || "Files sent successfully!");
+        setShowNotifModal(true);
       } else {
-        toast.error(data.message);
+        setNotifType("error");
+        setNotifMessage(data.message || "Failed to send files");
+        setShowNotifModal(true);
       }
     } catch (error) {
       console.error("Error sending files:", error);
-      toast.error("Failed to send files. Please try again.");
+      setNotifType("error");
+      setNotifMessage("Failed to send files. Please try again.");
+      setShowNotifModal(true);
+    } finally {
+      setSending((prev) => ({ ...prev, [orderId]: false }));
     }
   };
 
@@ -507,7 +521,7 @@ export default function StaffGuestOrders() {
                     >
                       {sending[selectedOrder.id] ? (
                         <>
-                          <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                           </svg>
@@ -600,6 +614,53 @@ export default function StaffGuestOrders() {
                   className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
                 >
                   Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notification Modal */}
+      {showNotifModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className={`bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 ${
+            notifType === 'success' ? 'border-green-500' : 'border-red-500'
+          }`}>
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center">
+                {notifType === 'success' ? (
+                  <div className="bg-green-100 p-2 rounded-full">
+                    <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"></path>
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="bg-red-100 p-2 rounded-full">
+                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                  </div>
+                )}
+                <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                  {notifType === 'success' ? 'Success' : 'Error'}
+                </h3>
+              </div>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">
+                {notifMessage}
+              </p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowNotifModal(false)}
+                  className={`px-6 py-2 rounded-lg text-white ${
+                    notifType === 'success' 
+                      ? 'bg-green-500 hover:bg-green-600' 
+                      : 'bg-red-500 hover:bg-red-600'
+                  } transition-colors`}
+                >
+                  Close
                 </button>
               </div>
             </div>

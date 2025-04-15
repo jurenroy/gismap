@@ -124,6 +124,10 @@ export default function GuestHomepage() {
     paymentProof: null,
     paymentReference: "" // For payment reference number
   });
+  const [isLoading, setIsLoading] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showFailedModal, setShowFailedModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const { cartItems, addToCart, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen, clearCart, isCartTotalValid } = useCart();
 
   const handleCheckoutSubmit = async (e) => {
@@ -134,6 +138,8 @@ export default function GuestHomepage() {
       alert(`Order total exceeds the maximum allowed amount of ${99999999.99.toLocaleString()}. Please reduce your order quantity.`);
       return;
     }
+
+    setIsLoading(true); // Start loading
 
     try {
       // Validate total before submitting
@@ -163,9 +169,9 @@ export default function GuestHomepage() {
 
       if (response.ok) {
         // Success: show confirmation, clear cart, etc.
-        alert("Order placed successfully!");
         setShowCheckoutModal(false);
         clearCart();
+        setShowSuccessModal(true); // Show success modal
       } else {
         // Error: show error message
         const data = await response.json();
@@ -178,10 +184,14 @@ export default function GuestHomepage() {
           errorMessage += "Please check your input and try again.";
         }
         
-        alert(errorMessage);
+        setErrorMessage(errorMessage);
+        setShowFailedModal(true);
       }
     } catch (error) {
-      alert(error.message || "An error occurred while placing your order.");
+      setErrorMessage(error.message || "An error occurred while placing your order.");
+      setShowFailedModal(true);
+    } finally {
+      setIsLoading(false); // Stop loading
     }
   };
 
@@ -705,10 +715,68 @@ export default function GuestHomepage() {
               </div>
             )}
 
+            {/* Loading Overlay */}
+            {isLoading && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+                <div className="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#213555] mb-4"></div>
+                  <p className="text-gray-700">Processing your order...</p>
+                </div>
+              </div>
+            )}
+
+            {/* Success Modal */}
+            {showSuccessModal && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+                <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
+                  <div className="text-center">
+                    <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+                      <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">Order Placed Successfully!</h3>
+                    <p className="text-sm text-gray-500 mb-4">
+                      Thank you for your order. We will process it shortly and send you a confirmation email.
+                    </p>
+                    <button
+                      onClick={() => setShowSuccessModal(false)}
+                      className="w-full px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
+                    >
+                      Continue Shopping
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Failed Modal */}
+            {showFailedModal && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+                <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
+                  <div className="text-center">
+                    <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                      <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">Order Failed</h3>
+                    <p className="text-sm text-gray-500 mb-4">{errorMessage}</p>
+                    <button
+                      onClick={() => setShowFailedModal(false)}
+                      className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
+                    >
+                      Try Again
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Details Modal */}
             {showDetailsModal && selectedTemplate && (
               <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <div className="bg-white p-6 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex justify-between items-start mb-4">
                     <h2 className="text-2xl font-bold text-gray-900">{selectedTemplate.title}</h2>
                     <button
