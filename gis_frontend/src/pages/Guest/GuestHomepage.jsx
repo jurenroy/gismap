@@ -13,7 +13,30 @@ export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
+  const MAX_ORDER_AMOUNT = 999999999.99;
+
+  const getCartTotal = () => {
+    return cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
+  };
+
+  const isCartTotalValid = () => {
+    return getCartTotal() <= MAX_ORDER_AMOUNT;
+  };
+
   const addToCart = (template, quantity) => {
+    // Calculate new total before adding
+    const potentialTotal = cartItems.reduce((total, item) => {
+      if (item.id === template.id) {
+        return total + (item.price * (item.quantity + quantity));
+      }
+      return total + (item.price * item.quantity);
+    }, 0);
+
+    if (potentialTotal > MAX_ORDER_AMOUNT) {
+      alert(`Cannot add item. Total order amount would exceed the maximum limit of ${MAX_ORDER_AMOUNT.toLocaleString()}`);
+      return;
+    }
+
     setCartItems(prevItems => {
       const existingItem = prevItems.find(item => item.id === template.id);
       if (existingItem) {
@@ -31,11 +54,24 @@ export function CartProvider({ children }) {
     setCartItems(prevItems => prevItems.filter(item => item.id !== templateId));
   };
 
-  const updateQuantity = (templateId, quantity) => {
+  const updateQuantity = (templateId, newQuantity) => {
+    // Calculate new total with updated quantity
+    const potentialTotal = cartItems.reduce((total, item) => {
+      if (item.id === templateId) {
+        return total + (item.price * newQuantity);
+      }
+      return total + (item.price * item.quantity);
+    }, 0);
+
+    if (potentialTotal > MAX_ORDER_AMOUNT) {
+      alert(`Cannot update quantity. Total order amount would exceed the maximum limit of ${MAX_ORDER_AMOUNT.toLocaleString()}`);
+      return;
+    }
+
     setCartItems(prevItems =>
       prevItems.map(item =>
         item.id === templateId
-          ? { ...item, quantity: Math.max(1, quantity) }
+          ? { ...item, quantity: Math.max(1, newQuantity) }
           : item
       )
     );
@@ -43,10 +79,6 @@ export function CartProvider({ children }) {
 
   const clearCart = () => {
     setCartItems([]);
-  };
-
-  const getCartTotal = () => {
-    return cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
   };
 
   return (
@@ -58,7 +90,8 @@ export function CartProvider({ children }) {
       clearCart,
       getCartTotal,
       isCartOpen,
-      setIsCartOpen
+      setIsCartOpen,
+      isCartTotalValid
     }}>
       {children}
     </CartContext.Provider>
@@ -91,44 +124,64 @@ export default function GuestHomepage() {
     paymentProof: null,
     paymentReference: "" // For payment reference number
   });
-  const { cartItems, addToCart, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen, clearCart } = useCart();
+  const { cartItems, addToCart, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen, clearCart, isCartTotalValid } = useCart();
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
-    const formData = new FormData();
-    formData.append("first_name", checkoutForm.firstName);
-    formData.append("last_name", checkoutForm.lastName);
-    formData.append("email", checkoutForm.email);
-    formData.append("phone", checkoutForm.phone);
-    formData.append("company", checkoutForm.company);
-    formData.append("address", checkoutForm.address);
-    formData.append("notes", checkoutForm.notes);
-    formData.append("payment_method", checkoutForm.paymentMethod);
-    formData.append("payment_reference", checkoutForm.paymentReference);
-    formData.append("payment_proof", checkoutForm.paymentProof);
-    formData.append("order_total", getCartTotal());
-    // Add template IDs to the form data (for ManyToManyField)
-    cartItems.forEach(item => {
-      formData.append("templates", item.id);
-    });
-  
+    
+    // Check total before proceeding
+    if (!isCartTotalValid()) {
+      alert(`Order total exceeds the maximum allowed amount of ${99999999.99.toLocaleString()}. Please reduce your order quantity.`);
+      return;
+    }
+
     try {
+      // Validate total before submitting
+      const total = getCartTotal();
+      
+      const formData = new FormData();
+      formData.append("first_name", checkoutForm.firstName);
+      formData.append("last_name", checkoutForm.lastName);
+      formData.append("email", checkoutForm.email);
+      formData.append("phone", checkoutForm.phone);
+      formData.append("company", checkoutForm.company || "");
+      formData.append("address", checkoutForm.address);
+      formData.append("notes", checkoutForm.notes || "");
+      formData.append("payment_method", checkoutForm.paymentMethod);
+      formData.append("payment_reference", checkoutForm.paymentReference);
+      formData.append("payment_proof", checkoutForm.paymentProof);
+      formData.append("order_total", total);
+      
+      cartItems.forEach(item => {
+        formData.append("templates", item.id);
+      });
+
       const response = await fetch(`${BASE_URL}/api/guest-order/`, {
         method: "POST",
         body: formData,
       });
+
       if (response.ok) {
         // Success: show confirmation, clear cart, etc.
         alert("Order placed successfully!");
         setShowCheckoutModal(false);
-        // Optionally clear form/cart here
+        clearCart();
       } else {
         // Error: show error message
         const data = await response.json();
-        alert("Order failed: " + JSON.stringify(data));
+        let errorMessage = "Failed to place order. ";
+        
+        // Handle specific validation errors
+        if (data.order_total) {
+          errorMessage += data.order_total.join(". ");
+        } else {
+          errorMessage += "Please check your input and try again.";
+        }
+        
+        alert(errorMessage);
       }
     } catch (error) {
-      alert("Order failed: " + error.message);
+      alert(error.message || "An error occurred while placing your order.");
     }
   };
 
@@ -304,7 +357,7 @@ export default function GuestHomepage() {
                       </p>
                       <div className="flex justify-between items-center">
                         <span className="text-2xl font-bold text-[#213555]">
-                          ₱{template.price}
+                          ₱{Number(template.price).toLocaleString()}
                         </span>
                         <button
                           onClick={() => {
@@ -351,7 +404,7 @@ export default function GuestHomepage() {
                               />
                               <div>
                                 <h3 className="font-semibold">{item.title}</h3>
-                                <p className="text-gray-600">₱{item.price}</p>
+                                <p className="text-gray-600">₱{Number(item.price).toLocaleString()}</p>
                               </div>
                             </div>
                             <div className="flex items-center space-x-4">
@@ -683,7 +736,7 @@ export default function GuestHomepage() {
 
                   <div className="mb-4">
                     <h3 className="text-lg font-semibold mb-2">Price</h3>
-                    <p className="text-2xl font-bold text-[#213555]">₱{selectedTemplate.price}</p>
+                    <p className="text-2xl font-bold text-[#213555]">₱{Number(selectedTemplate.price).toLocaleString()}</p>
                   </div>
 
                   <div className="mb-6">
@@ -704,7 +757,7 @@ export default function GuestHomepage() {
                       </button>
                     </div>
                     <p className="text-gray-600 mt-2">
-                      Total: ₱{(selectedTemplate.price * quantity).toLocaleString()}
+                      Total: ₱{(Number(selectedTemplate.price) * quantity).toLocaleString()}
                     </p>
                   </div>
 

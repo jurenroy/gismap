@@ -248,26 +248,26 @@ export default function StaffGuestOrders() {
                 <div className="text-center py-8 text-red-500">{error}</div>
               )}
               {!loading && !error && (
-                <div className="bg-white rounded-lg shadow overflow-hidden">
+                <div className="bg-white rounded-lg shadow-lg overflow-hidden">
                   <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+                    <thead className="bg-[#213555]">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Customer
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Title
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Total
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Payment
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Date
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
                           Actions
                         </th>
                       </tr>
@@ -278,7 +278,7 @@ export default function StaffGuestOrders() {
                           key={order.id}
                           className="hover:bg-gray-50 transition-colors"
                         >
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             <div className="text-sm font-medium text-gray-900">
                               {order.first_name} {order.last_name}
                             </div>
@@ -286,13 +286,13 @@ export default function StaffGuestOrders() {
                               {order.email}
                             </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 text-center">
                             {order.title}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600 text-center">
                             ₱{order.order_total}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             <div className="text-sm font-medium text-gray-900">
                               {order.payment_method}
                             </div>
@@ -300,13 +300,20 @@ export default function StaffGuestOrders() {
                               {order.payment_reference}
                             </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {order.created_at && order.created_at.slice(0, 10)}
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                            {order.created_at && new Date(order.created_at).toLocaleString('en-US', {
+                              month: 'long',
+                              day: 'numeric',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true
+                            })}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
                             <button
                               onClick={() => openModal(order)}
-                              className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#213555] hover:bg-[#213555]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555] transition-colors duration-200"
                             >
                               View Details
                             </button>
@@ -334,49 +341,49 @@ export default function StaffGuestOrders() {
                   ></div>
                 </div>
 
-                <div className="inline-block align-middle bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-3xl sm:w-full max-h-[90vh] flex flex-col relative">
-                  <div className="relative bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4 flex-shrink-0">
-                    <button
-                      onClick={closeModal}
-                      className="absolute top-4 right-8 text-gray-400 hover:text-gray-500 focus:outline-none z-10"
-                    >
-                      <FaTimes className="h-6 w-6" />
-                    </button>
+                <div className="inline-block align-middle bg-white rounded-xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:max-w-4xl sm:w-full max-h-[90vh] flex flex-col relative">
+                  <div className="relative bg-white px-6 pt-6 pb-4 sm:p-8 flex-shrink-0">
                     {orderDetails ? (
-                      <div className="space-y-6 overflow-y-auto max-h-[calc(90vh-12rem)] pr-6 custom-scrollbar">
+                      <div className="space-y-8 overflow-y-auto max-h-[calc(90vh-12rem)] pr-3 custom-scrollbar">
                         <div>
-                          <h3 className="text-lg font-medium leading-6 text-gray-900 mb-4">
-                            Order Details #{selectedOrder.id}
-                          </h3>
+                          <div className="bg-[#213555] px-4 py-3 rounded-[5px] mb-6 flex items-center justify-between sticky top-0 z-10">
+                            <h3 className="text-xl font-semibold text-white flex items-center">
+                              Order Details <span className="bg-white/20 text-white px-2 py-1 rounded ml-2 text-sm">#{selectedOrder.id}</span>
+                            </h3>
+                          </div>
 
                           {/* Customer Info */}
-                          <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                            <h4 className="text-md font-medium mb-2">
+                          <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">
+                            <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
+                              <span className="bg-indigo-100 p-2 rounded-lg mr-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                              </span>
                               Customer Information
                             </h4>
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <p className="text-sm text-gray-600">Name</p>
-                                <p className="font-medium">
-                                  {orderDetails.first_name}{" "}
-                                  {orderDetails.last_name}
+                            <div className="grid grid-cols-2 gap-6">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Name</p>
+                                <p className="font-semibold text-gray-800">
+                                  {orderDetails.first_name} {orderDetails.last_name}
                                 </p>
                               </div>
-                              <div>
-                                <p className="text-sm text-gray-600">Email</p>
-                                <p className="font-medium">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Email</p>
+                                <p className="font-semibold text-gray-800 break-all">
                                   {orderDetails.email}
                                 </p>
                               </div>
-                              <div>
-                                <p className="text-sm text-gray-600">Phone</p>
-                                <p className="font-medium">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Phone</p>
+                                <p className="font-semibold text-gray-800">
                                   {orderDetails.phone}
                                 </p>
                               </div>
-                              <div>
-                                <p className="text-sm text-gray-600">Company</p>
-                                <p className="font-medium">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Company</p>
+                                <p className="font-semibold text-gray-800">
                                   {orderDetails.company || "N/A"}
                                 </p>
                               </div>
@@ -384,90 +391,91 @@ export default function StaffGuestOrders() {
                           </div>
 
                           {/* Payment Info */}
-                          <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                            <h4 className="text-md font-medium mb-2">
+                          <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">
+                            <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
+                              <span className="bg-green-100 p-2 rounded-lg mr-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                                </svg>
+                              </span>
                               Payment Information
                             </h4>
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <p className="text-sm text-gray-600">Method</p>
-                                <p className="font-medium uppercase">
+                            <div className="grid grid-cols-2 gap-6">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Method</p>
+                                <p className="font-semibold text-gray-800 uppercase">
                                   {orderDetails.payment_method}
                                 </p>
                               </div>
-                              <div>
-                                <p className="text-sm text-gray-600">
-                                  Reference
-                                </p>
-                                <p className="font-medium">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Reference</p>
+                                <p className="font-semibold text-gray-800">
                                   {orderDetails.payment_reference}
                                 </p>
                               </div>
-                              <div>
-                                <p className="text-sm text-gray-600">
-                                  Total Amount
-                                </p>
-                                <p className="font-medium">
+                              <div className="bg-white p-4 rounded-lg shadow-sm">
+                                <p className="text-sm font-medium text-gray-500 mb-1">Total Amount</p>
+                                <p className="font-semibold text-green-600 text-lg">
                                   ₱{orderDetails.order_total}
                                 </p>
                               </div>
                               {orderDetails.payment_proof && (
                                 <div className="col-span-2">
-                                  <p className="text-sm text-gray-600 mb-2">
-                                    Payment Proof{" "}
-                                    <span className="text-gray-400">
-                                      (click to view)
-                                    </span>
+                                  <p className="text-sm font-medium text-gray-500 mb-2">
+                                    Payment Proof <span className="text-gray-400">(click to view)</span>
                                   </p>
-                                  <img
-                                    src={orderDetails.payment_proof}
-                                    alt="Payment Proof"
-                                    className="w-full max-h-60 object-contain rounded border cursor-pointer hover:opacity-90 transition-opacity"
-                                    onClick={() =>
-                                      setFullscreenImage(
-                                        orderDetails.payment_proof
-                                      )
-                                    }
-                                  />
+                                  <div className="bg-white p-2 rounded-lg shadow-sm">
+                                    <img
+                                      src={orderDetails.payment_proof}
+                                      alt="Payment Proof"
+                                      className="w-full max-h-60 object-contain rounded-lg cursor-pointer hover:opacity-90 transition-opacity duration-200"
+                                      onClick={() => setFullscreenImage(orderDetails.payment_proof)}
+                                    />
+                                  </div>
                                 </div>
                               )}
                             </div>
                           </div>
 
                           {/* Templates */}
-                          <div className="bg-gray-50 p-4 rounded-lg">
-                            <h4 className="text-md font-medium mb-2">
+                          <div className="bg-gray-50 p-6 rounded-xl hover:bg-gray-100 transition-colors duration-200">
+                            <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
+                              <span className="bg-blue-100 p-2 rounded-lg mr-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                                </svg>
+                              </span>
                               Templates
                             </h4>
-                            <div className="grid grid-cols-1 gap-4">
+                            <div className="grid grid-cols-1 gap-6">
                               {orderDetails.templates.map((template) => (
                                 <div
                                   key={template.id}
-                                  className="border rounded p-4"
+                                  className="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow duration-200"
                                 >
-                                  <h5 className="font-medium mb-2">
+                                  <h5 className="font-semibold text-lg mb-4 text-gray-800">
                                     {template.title}
                                   </h5>
-                                  <div className="grid grid-cols-2 gap-4">
+                                  <div className="grid grid-cols-2 gap-6">
                                     {template.preview_image && (
                                       <div>
-                                        <p className="text-sm text-gray-600 mb-1">
+                                        <p className="text-sm font-medium text-gray-500 mb-2">
                                           Preview Image
                                         </p>
                                         <img
                                           src={template.preview_image}
                                           alt="Preview"
-                                          className="w-full h-40 object-cover rounded"
+                                          className="w-full h-48 object-cover rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200"
                                         />
                                       </div>
                                     )}
                                     {template.map_file && (
                                       <div>
-                                        <p className="text-sm text-gray-600 mb-1">
+                                        <p className="text-sm font-medium text-gray-500 mb-2">
                                           Map File
                                         </p>
-                                        <div className="p-2 bg-gray-100 rounded">
-                                          <p className="text-sm truncate">
+                                        <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                                          <p className="text-sm text-gray-700 truncate">
                                             {template.map_file.split("/").pop()}
                                           </p>
                                         </div>
@@ -481,25 +489,38 @@ export default function StaffGuestOrders() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex justify-center items-center h-40">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                      <div className="flex justify-center items-center h-60">
+                        <div className="flex flex-col items-center space-y-4">
+                          <div className="animate-spin rounded-full h-12 w-12 border-4 border-indigo-600 border-t-transparent"></div>
+                          <p className="text-gray-500 font-medium">Loading order details...</p>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                  <div className="bg-gray-50 px-6 py-4 sm:px-8 sm:flex sm:flex-row-reverse border-t border-gray-100">
                     <button
                       type="button"
                       onClick={() => handleSendFiles(selectedOrder.id)}
                       disabled={sending[selectedOrder.id]}
-                      className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full inline-flex justify-center items-center rounded-lg border border-transparent px-6 py-3 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-4 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                     >
-                      Send Files
+                      {sending[selectedOrder.id] ? (
+                        <>
+                          <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Sending...
+                        </>
+                      ) : (
+                        'Send Files'
+                      )}
                     </button>
                     <button
                       type="button"
                       onClick={closeModal}
-                      className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
+                      className="mt-3 w-full inline-flex justify-center rounded-lg border border-gray-300 shadow-sm px-6 py-3 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:w-auto sm:text-sm transition-colors duration-200"
                     >
                       Close
                     </button>

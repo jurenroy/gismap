@@ -91,7 +91,7 @@ export default function ViewTemplateModal({
                 {template.title}
               </h2>
               <div className="text-2xl font-bold text-[#213555]">
-                ₱{template.price}
+                ₱{Number(template.price).toLocaleString()}
               </div>
             </div>
 
@@ -160,7 +160,7 @@ export default function ViewTemplateModal({
                     <BsCurrencyDollar /> Pricing Information
                   </h3>
                   <div className="text-gray-600">
-                    <p>Base Price: ₱{template.price}</p>
+                    <p>Base Price: ₱{Number(template.price).toLocaleString()}</p>
                     {template.discount && (
                       <p className="text-green-600">
                         Discount: {template.discount}% off

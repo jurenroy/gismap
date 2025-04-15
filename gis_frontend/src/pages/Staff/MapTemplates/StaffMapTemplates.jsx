@@ -234,7 +234,7 @@ export default function StaffMapTemplates() {
                       </p>
                       <div className="flex justify-between items-center">
                         <span className="text-2xl font-bold text-[#213555]">
-                          ₱{template.price}
+                          ₱{Number(template.price).toLocaleString()}
                         </span>
                       </div>
                     </div>
