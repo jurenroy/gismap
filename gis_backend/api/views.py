@@ -3200,12 +3200,46 @@ class TestNotificationView(APIView):
 class GuestOrderCreateView(generics.CreateAPIView):
     queryset = GuestOrder.objects.all()
     serializer_class = GuestOrderSerializer
-    permission_classes = [AllowAny]  # Allow any, or restrict as needed
-    
+    permission_classes = [AllowAny]
+
+
 class GuestOrderViewSet(viewsets.ModelViewSet):
     queryset = GuestOrder.objects.all().order_by('-created_at')
     serializer_class = GuestOrderSerializer
     permission_classes = [IsAuthenticated]
+
+    @action(detail=True, methods=['post'], url_path='reopen')
+    def reopen(self, request, pk=None):
+        print("=== REOPEN METHOD CALLED ===")
+        try:
+            order = self.get_object()
+            print(f"[REOPEN] Starting reopen for order {pk}")
+            print(f"[REOPEN] Current status: is_done={order.is_done}")
+            
+            if not order.is_done:
+                return Response({
+                    'error': 'Order is already active'
+                }, status=400)
+            
+            # Update the order
+            order.is_done = False
+            order.save()
+            
+            # Verify the update
+            order.refresh_from_db()
+            print(f"[REOPEN] Updated status: is_done={order.is_done}")
+            
+            # Return minimal data needed by frontend
+            return Response({
+                'id': order.id,
+                'is_done': order.is_done
+            })
+            
+        except Exception as e:
+            print(f"[REOPEN] Error: {str(e)}")
+            return Response({
+                'error': f'Failed to reopen order: {str(e)}'
+            }, status=400)
 
     def list(self, request):
         orders = self.queryset.prefetch_related('templates')
@@ -3218,10 +3252,11 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
             'payment_method': order.payment_method,
             'payment_reference': order.payment_reference,
             'created_at': order.created_at,
-            'title': ', '.join([template.title for template in order.templates.all()]) if order.templates.exists() else 'No template'
+            'title': ', '.join([template.title for template in order.templates.all()]) if order.templates.exists() else 'No template',
+            'is_done': order.is_done
         } for order in orders]
         return Response(data)
-        
+
     @action(detail=True, methods=['get'])
     def details(self, request, pk=None):
         """Get detailed information about an order"""
@@ -3287,7 +3322,10 @@ class SendGuestOrderEmailView(APIView):
         try:
             success, message = send_guest_order_files(order, templates)
             logger.info(f"[SendGuestOrderEmailView] Send result: success={success}, message={message}")
-            return Response({'success': success, 'message': message})
+            if success:
+                order.is_done = True
+                order.save()
+            return Response({'success': success, 'message': message, 'is_done': order.is_done})
         except Exception as e:
             logger.error(f"[SendGuestOrderEmailView] Unexpected error: {str(e)}", exc_info=True)
             return Response({

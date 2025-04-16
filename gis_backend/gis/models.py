@@ -406,6 +406,8 @@ class GuestOrder(models.Model):
     payment_proof = models.ImageField(upload_to='order_payment_proofs/')
     order_total = models.DecimalField(max_digits=16, decimal_places=2)  # Increased to 16 digits to allow larger amounts
 
+    is_done = models.BooleanField(default=False)
+
     # Connection to MapTemplate
     templates = models.ManyToManyField('MapTemplate', related_name='guest_orders')
 

@@ -16,6 +16,7 @@ export default function StaffGuestOrders() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [orders, setOrders] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState({});
@@ -25,6 +26,7 @@ export default function StaffGuestOrders() {
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [notifMessage, setNotifMessage] = useState("");
   const [notifType, setNotifType] = useState(""); // 'success' or 'error'
+  const [activeTab, setActiveTab] = useState("active"); // "active" or "done"
 
   const fetchOrderDetails = async (orderId) => {
     try {
@@ -67,16 +69,38 @@ export default function StaffGuestOrders() {
     };
   }, [selectedOrder]);
 
+  // Move fetchOrders above handleSendFiles so it is in scope
+  const fetchOrders = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/api/guest-orders/`, {
+        headers: {
+          Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to fetch guest orders");
+      const data = await response.json();
+      console.log("Fetched orders from backend:", data.results || data); // <-- ADD THIS
+      setOrders(data.results || data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSendFiles = async (orderId) => {
     setSending((prev) => ({ ...prev, [orderId]: true }));
     try {
-      const res = await fetch(`${BASE_URL}/api/guest-orders/${orderId}/send_email/`, {
-        method: "POST",
-        headers: {
-          Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
-          "Content-Type": "application/json",
-        },
-      });
+      const res = await fetch(
+        `${BASE_URL}/api/guest-orders/${orderId}/send_email/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
 
       let data;
       try {
@@ -92,6 +116,10 @@ export default function StaffGuestOrders() {
         setNotifType("success");
         setNotifMessage(data.message || "Files sent successfully!");
         setShowNotifModal(true);
+        // Mark the order as finished in the orders state
+
+        fetchOrders();
+        closeModal();
       } else {
         setNotifType("error");
         setNotifMessage(data.message || "Failed to send files");
@@ -108,31 +136,29 @@ export default function StaffGuestOrders() {
   };
 
   useEffect(() => {
-    async function fetchOrders() {
-      try {
-        const response = await fetch(`${BASE_URL}/api/guest-orders/`, {
-          headers: {
-            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
-          },
-        });
-        if (!response.ok) throw new Error("Failed to fetch guest orders");
-        const data = await response.json();
-        setOrders(data.results || data); // supports paginated or plain list
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
     fetchOrders();
+
   }, []);
 
-  const filteredOrders = orders.filter(
-    (order) =>
+
+
+  // Filter and search orders
+  const displayedOrders = orders
+    .filter(order => {
+      console.log(`Filtering order ${order.id}: is_done=${order.is_done}, activeTab=${activeTab}`);
+      const shouldShow = activeTab === "done" ? order.is_done === true : order.is_done === false;
+      console.log(`Order ${order.id} should show: ${shouldShow}`);
+      return shouldShow;
+    })
+    .filter(order =>
       order.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.email?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    );
+  
+  console.log('Filtered orders:', displayedOrders);
+
+
 
   const cancelLogout = () => {
     setShowLogoutConfirm(false);
@@ -262,86 +288,123 @@ export default function StaffGuestOrders() {
                 <div className="text-center py-8 text-red-500">{error}</div>
               )}
               {!loading && !error && (
-                <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-[#213555]">
-                      <tr>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Customer
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Title
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Total
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Payment
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {filteredOrders.map((order) => (
-                        <tr
-                          key={order.id}
-                          className="hover:bg-gray-50 transition-colors"
-                        >
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div className="text-sm font-medium text-gray-900">
-                              {order.first_name} {order.last_name}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {order.email}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 text-center">
-                            {order.title}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600 text-center">
-                            ₱{order.order_total}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div className="text-sm font-medium text-gray-900">
-                              {order.payment_method}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {order.payment_reference}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                            {order.created_at && new Date(order.created_at).toLocaleString('en-US', {
-                              month: 'long',
-                              day: 'numeric',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: true
-                            })}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <button
-                              onClick={() => openModal(order)}
-                              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#213555] hover:bg-[#213555]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555] transition-colors duration-200"
-                            >
-                              View Details
-                            </button>
-                          </td>
+                <div>
+                  {/* Tabs for Active/Done Orders */}
+                  <div className="flex gap-2 mb-4">
+                    <button
+                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                        activeTab === "active"
+                          ? "border-[#213555] text-[#213555] bg-white"
+                          : "border-transparent text-gray-500 bg-gray-100"
+                      }`}
+                      onClick={() => setActiveTab("active")}
+                    >
+                      Active Orders
+                    </button>
+                    <button
+                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                        activeTab === "done"
+                          ? "border-[#213555] text-[#213555] bg-white"
+                          : "border-transparent text-gray-500 bg-gray-100"
+                      }`}
+                      onClick={() => setActiveTab("done")}
+                    >
+                      Done Orders
+                    </button>
+                  </div>
+
+                  {/* Main Orders Table */}
+                  <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-[#213555]">
+                        <tr>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Customer
+                          </th>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Title
+                          </th>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Total
+                          </th>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Payment
+                          </th>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Date
+                          </th>
+                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                            Actions
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {displayedOrders.map((order) => (
+                          <tr
+                            key={order.id}
+                            className={`hover:bg-gray-50 transition-colors ${order.is_done ? "bg-gray-100" : "bg-white"}`}
+                          >
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
+                                {order.first_name} {order.last_name}
+                              </div>
+                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
+                                {order.email}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                              <span className={order.is_done ? 'text-gray-500' : 'text-gray-900'}>
+                                {order.title}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                              <span className={order.is_done ? 'text-gray-500' : 'text-green-600'}>
+                                ₱{Number(order.order_total).toLocaleString()}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
+                                {order.payment_method}
+                              </div>
+                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
+                                {order.payment_reference}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                              <span className={order.is_done ? 'text-gray-400' : 'text-gray-500'}>
+                                {order.created_at &&
+                                  new Date(order.created_at).toLocaleString(
+                                    "en-US",
+                                    {
+                                      month: "long",
+                                      day: "numeric",
+                                      year: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: true,
+                                    }
+                                  )}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div className="flex items-center justify-center space-x-2">
+                                <button
+                                  onClick={() => openModal(order)}
+                                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
+                                >
+                                  View Details
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
           </main>
-
-          {/* Modal */}
           {selectedOrder && (
             <div className="fixed inset-0 z-50 overflow-hidden">
               <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
@@ -362,7 +425,10 @@ export default function StaffGuestOrders() {
                         <div>
                           <div className="bg-[#213555] px-4 py-3 rounded-[5px] mb-6 flex items-center justify-between sticky top-0 z-10">
                             <h3 className="text-xl font-semibold text-white flex items-center">
-                              Order Details <span className="bg-white/20 text-white px-2 py-1 rounded ml-2 text-sm">#{selectedOrder.id}</span>
+                              Order Details{" "}
+                              <span className="bg-white/20 text-white px-2 py-1 rounded ml-2 text-sm">
+                                #{selectedOrder.id}
+                              </span>
                             </h3>
                           </div>
 
@@ -370,33 +436,53 @@ export default function StaffGuestOrders() {
                           <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">
                             <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
                               <span className="bg-indigo-100 p-2 rounded-lg mr-3">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="h-5 w-5 text-indigo-600"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                                  />
                                 </svg>
                               </span>
                               Customer Information
                             </h4>
                             <div className="grid grid-cols-2 gap-6">
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Name</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Name
+                                </p>
                                 <p className="font-semibold text-gray-800">
-                                  {orderDetails.first_name} {orderDetails.last_name}
+                                  {orderDetails.first_name}{" "}
+                                  {orderDetails.last_name}
                                 </p>
                               </div>
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Email</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Email
+                                </p>
                                 <p className="font-semibold text-gray-800 break-all">
                                   {orderDetails.email}
                                 </p>
                               </div>
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Phone</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Phone
+                                </p>
                                 <p className="font-semibold text-gray-800">
                                   {orderDetails.phone}
                                 </p>
                               </div>
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Company</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Company
+                                </p>
                                 <p className="font-semibold text-gray-800">
                                   {orderDetails.company || "N/A"}
                                 </p>
@@ -408,27 +494,44 @@ export default function StaffGuestOrders() {
                           <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">
                             <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
                               <span className="bg-green-100 p-2 rounded-lg mr-3">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="h-5 w-5 text-green-600"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+                                  />
                                 </svg>
                               </span>
                               Payment Information
                             </h4>
                             <div className="grid grid-cols-2 gap-6">
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Method</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Method
+                                </p>
                                 <p className="font-semibold text-gray-800 uppercase">
                                   {orderDetails.payment_method}
                                 </p>
                               </div>
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Reference</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Reference
+                                </p>
                                 <p className="font-semibold text-gray-800">
                                   {orderDetails.payment_reference}
                                 </p>
                               </div>
                               <div className="bg-white p-4 rounded-lg shadow-sm">
-                                <p className="text-sm font-medium text-gray-500 mb-1">Total Amount</p>
+                                <p className="text-sm font-medium text-gray-500 mb-1">
+                                  Total Amount
+                                </p>
                                 <p className="font-semibold text-green-600 text-lg">
                                   ₱{orderDetails.order_total}
                                 </p>
@@ -436,14 +539,21 @@ export default function StaffGuestOrders() {
                               {orderDetails.payment_proof && (
                                 <div className="col-span-2">
                                   <p className="text-sm font-medium text-gray-500 mb-2">
-                                    Payment Proof <span className="text-gray-400">(click to view)</span>
+                                    Payment Proof{" "}
+                                    <span className="text-gray-400">
+                                      (click to view)
+                                    </span>
                                   </p>
                                   <div className="bg-white p-2 rounded-lg shadow-sm">
                                     <img
                                       src={orderDetails.payment_proof}
                                       alt="Payment Proof"
                                       className="w-full max-h-60 object-contain rounded-lg cursor-pointer hover:opacity-90 transition-opacity duration-200"
-                                      onClick={() => setFullscreenImage(orderDetails.payment_proof)}
+                                      onClick={() =>
+                                        setFullscreenImage(
+                                          orderDetails.payment_proof
+                                        )
+                                      }
                                     />
                                   </div>
                                 </div>
@@ -455,8 +565,19 @@ export default function StaffGuestOrders() {
                           <div className="bg-gray-50 p-6 rounded-xl hover:bg-gray-100 transition-colors duration-200">
                             <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
                               <span className="bg-blue-100 p-2 rounded-lg mr-3">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="h-5 w-5 text-blue-600"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"
+                                  />
                                 </svg>
                               </span>
                               Templates
@@ -506,7 +627,9 @@ export default function StaffGuestOrders() {
                       <div className="flex justify-center items-center h-60">
                         <div className="flex flex-col items-center space-y-4">
                           <div className="animate-spin rounded-full h-12 w-12 border-4 border-indigo-600 border-t-transparent"></div>
-                          <p className="text-gray-500 font-medium">Loading order details...</p>
+                          <p className="text-gray-500 font-medium">
+                            Loading order details...
+                          </p>
                         </div>
                       </div>
                     )}
@@ -521,14 +644,31 @@ export default function StaffGuestOrders() {
                     >
                       {sending[selectedOrder.id] ? (
                         <>
-                          <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          <svg
+                            className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            ></circle>
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
                           </svg>
                           Sending...
                         </>
                       ) : (
-                        'Send Files'
+                        "Send Files"
                       )}
                     </button>
                     <button
@@ -572,7 +712,7 @@ export default function StaffGuestOrders() {
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeWidth={2}
+                    strokeWidth="2"
                     d="M6 18L18 6M6 6l12 12"
                   />
                 </svg>
@@ -624,40 +764,60 @@ export default function StaffGuestOrders() {
       {/* Notification Modal */}
       {showNotifModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
-          <div className={`bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 ${
-            notifType === 'success' ? 'border-green-500' : 'border-red-500'
-          }`}>
+          <div
+            className={`bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 ${
+              notifType === "success" ? "border-green-500" : "border-red-500"
+            }`}
+          >
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center">
-                {notifType === 'success' ? (
+                {notifType === "success" ? (
                   <div className="bg-green-100 p-2 rounded-full">
-                    <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"></path>
+                    <svg
+                      className="w-6 h-6 text-green-500"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                   </div>
                 ) : (
                   <div className="bg-red-100 p-2 rounded-full">
-                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"></path>
+                    <svg
+                      className="w-6 h-6 text-red-500"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M6 18L18 6M6 6l12 12"
+                      />
                     </svg>
                   </div>
                 )}
                 <h3 className="text-xl font-semibold ml-3 text-gray-800">
-                  {notifType === 'success' ? 'Success' : 'Error'}
+                  {notifType === "success" ? "Success" : "Error"}
                 </h3>
               </div>
             </div>
             <div className="space-y-6">
-              <p className="text-gray-600 text-center">
-                {notifMessage}
-              </p>
+              <p className="text-gray-600 text-center">{notifMessage}</p>
               <div className="flex justify-end">
                 <button
                   onClick={() => setShowNotifModal(false)}
                   className={`px-6 py-2 rounded-lg text-white ${
-                    notifType === 'success' 
-                      ? 'bg-green-500 hover:bg-green-600' 
-                      : 'bg-red-500 hover:bg-red-600'
+                    notifType === "success"
+                      ? "bg-green-500 hover:bg-green-600"
+                      : "bg-red-500 hover:bg-red-600"
                   } transition-colors`}
                 >
                   Close

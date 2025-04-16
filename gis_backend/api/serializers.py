@@ -543,6 +543,6 @@ class GuestOrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'first_name', 'last_name', 'email', 'phone', 'company',
             'address', 'notes', 'payment_method', 'payment_reference',
-            'payment_proof', 'order_total', 'templates', 'created_at', 'updated_at'
+            'payment_proof', 'order_total', 'is_done', 'templates', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
