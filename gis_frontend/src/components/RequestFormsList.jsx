@@ -891,9 +891,10 @@ const RequestFormsList = ({
                     <tr
                       key={form.id}
                       onClick={() => handleViewDetails(form)}
-                      className={`border-b hover:bg-gray-50 ${
-                        form.is_read ? "" : "font-semibold bg-blue-100"
-                      } ${selectedForm?.id === form.id ? "bg-blue-100" : ""}`}
+                      // Add cursor-pointer to make the cursor a pointer on hover
+                      className={`border-b hover:bg-gray-50 cursor-pointer ${
+                        form.is_read ? "" : "font-semibold bg-gray-100"
+                      } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
                     >
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center space-x-2">
