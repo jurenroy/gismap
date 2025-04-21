@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
@@ -324,6 +325,15 @@ export default function LoginPage() {
                   Please enter your password
                 </p>
               )}
+            </div>
+            {/* Forgot Password Link */}
+            <div className="flex justify-end mb-2">
+              <Link
+                to="/reset-password"
+                className="text-sm text-[#213555] hover:underline font-semibold"
+              >
+                Forgot password?
+              </Link>
             </div>
 
             {/* Show loading indicator if loading */}
