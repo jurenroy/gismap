@@ -5,10 +5,11 @@ import {
   FaFileAlt,
   FaTimesCircle,
   FaDownload,
-  FaUser
+  FaUser,
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
+import DownloadAllPDFsButton from "./DownloadAllPDFsButton";
 import "leaflet/dist/leaflet.css";
 import ConfirmationModal from "./ConfirmationModal";
 import L from "leaflet";
@@ -17,10 +18,7 @@ const ShapefileDetailPopupHeader = () => {
   return (
     <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-50">
       <h2 className="text-xl font-semibold">Details</h2>
-      <button
-        onClick={handleClose}
-        className="text-white hover:text-red-300"
-      >
+      <button onClick={handleClose} className="text-white hover:text-red-300">
         <FaTimesCircle size={20} />
       </button>
     </div>
@@ -137,46 +135,56 @@ const ShapefileDetailPopup = ({
     }
   }, [isOpen, requestFormId]);
 
-  
   const fetchPolygonData = async () => {
-      setLoading(true);
-      setError(null);
-      console.log(`=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`);
-  
-      try {
-          // Fetch user data first
-          const userResponse = await api.get(`/api/request-forms/${requestFormId}/user/`, {
-              headers: {
-                  Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-              },
-          });
-  
-          console.log("User data response:", userResponse.data); // Log the user response
-  
-          // Fetch polygon data
-          const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`, {
-              headers: {
-                  Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-              },
-          });
-  
-          console.log("Polygon data response:", response.data);
-  
-          // If we have user data, add it to the polygon properties
-          if (userResponse.data && response.data?.features?.[0]) {
-              response.data.features[0].properties.user_name = userResponse.data.user_name; // Ensure the name is set
-              response.data.features[0].properties.user_email = userResponse.data.email || "N/A"; // Set email
-              response.data.features[0].properties.user_phone_number = userResponse.data.phone_number || "N/A"; // Set phone number
-          }
-  
-          setPolygonData(response.data);
-          console.log("Updated polygon data:", response.data); // Log the updated polygon data
-      } catch (error) {
-          console.error("Error fetching polygon data:", error);
-          setError("Failed to fetch polygon data. Please try again later.");
-      } finally {
-          setLoading(false);
+    setLoading(true);
+    setError(null);
+    console.log(
+      `=== FETCHING POLYGON DATA FOR REQUEST FORM ID: ${requestFormId} ===`
+    );
+
+    try {
+      // Fetch user data first
+      const userResponse = await api.get(
+        `/api/request-forms/${requestFormId}/user/`,
+        {
+          headers: {
+            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
+      console.log("User data response:", userResponse.data); // Log the user response
+
+      // Fetch polygon data
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/polygons/`,
+        {
+          headers: {
+            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
+      console.log("Polygon data response:", response.data);
+
+      // If we have user data, add it to the polygon properties
+      if (userResponse.data && response.data?.features?.[0]) {
+        response.data.features[0].properties.user_name =
+          userResponse.data.user_name; // Ensure the name is set
+        response.data.features[0].properties.user_email =
+          userResponse.data.email || "N/A"; // Set email
+        response.data.features[0].properties.user_phone_number =
+          userResponse.data.phone_number || "N/A"; // Set phone number
       }
+
+      setPolygonData(response.data);
+      console.log("Updated polygon data:", response.data); // Log the updated polygon data
+    } catch (error) {
+      console.error("Error fetching polygon data:", error);
+      setError("Failed to fetch polygon data. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Function to fetch files associated with the request form
@@ -245,8 +253,7 @@ const ShapefileDetailPopup = ({
 
       // Add base layer
       L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-        attribution:
-          'Google Maps &copy; Google',
+        attribution: "Google Maps &copy; Google",
       }).addTo(mapRef.current);
 
       // Add zoom control
@@ -310,13 +317,15 @@ const ShapefileDetailPopup = ({
           pointCount++;
           return L.marker(latlng, {
             icon: L.icon({
-              iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
-              shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+              iconUrl:
+                "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png",
+              shadowUrl:
+                "https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png",
               iconSize: [25, 41],
               iconAnchor: [12, 41],
               popupAnchor: [1, -34],
-              shadowSize: [41, 41]
-            })
+              shadowSize: [41, 41],
+            }),
           });
         },
         onEachFeature: (feature, layer) => {
@@ -601,7 +610,10 @@ const ShapefileDetailPopup = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-black opacity-50 z-0" onClick={handleClose}></div>
+      <div
+        className="fixed inset-0 bg-black opacity-50 z-0"
+        onClick={handleClose}
+      ></div>
       <div className="fixed inset-0 overflow-y-auto z-50">
         <div className="flex items-center justify-center min-h-screen">
           <div className="bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
@@ -644,31 +656,44 @@ const ShapefileDetailPopup = ({
                       <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">Name:</span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_name || "N/A"
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.user_name ||
+                              "N/A"
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Email:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Email:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_email || "N/A"
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.user_email ||
+                              "N/A"
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Phone Number:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Phone Number:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_phone_number || "N/A"
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .user_phone_number || "N/A"
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Index Code:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Index Code:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.index_code
                             : "N/A"}
                         </span>
@@ -676,42 +701,58 @@ const ShapefileDetailPopup = ({
                       <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">Type:</span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
-                            ? polygonData.features[0].properties.transaction_type
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .transaction_type
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium w-[180px]">Proponent:</span>
+                        <span className="font-medium w-[180px]">
+                          Proponent:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.proponent
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Status:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Status:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.status
                             : "N/A"}
                         </span>
                       </div>
-                      {polygonData?.features && 
-                       polygonData.features.length > 0 && 
-                       polygonData.features[0].properties.status === "rejected" && (
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px] text-red-500">Rejection Reason:</span>
-                          <span className="text-red-500">
-                            {polygonData.features[0].properties.rejection_message || "No reason provided"}
-                          </span>
-                        </div>
-                      )}
+                      {polygonData?.features &&
+                        polygonData.features.length > 0 &&
+                        polygonData.features[0].properties.status ===
+                          "rejected" && (
+                          <div className="flex items-center">
+                            <span className="font-medium min-w-[180px] text-red-500">
+                              Rejection Reason:
+                            </span>
+                            <span className="text-red-500">
+                              {polygonData.features[0].properties
+                                .rejection_message || "No reason provided"}
+                            </span>
+                          </div>
+                        )}
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Other Remarks:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Other Remarks:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
-                            ? polygonData.features[0].properties.other_remarks || "N/A"
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .other_remarks || "N/A"
                             : "N/A"}
                         </span>
                       </div>
@@ -721,12 +762,16 @@ const ShapefileDetailPopup = ({
                         </span>
                         <span>
                           {polygonData &&
-                           polygonData.features &&
-                           polygonData.features.length > 0 &&
+                          polygonData.features &&
+                          polygonData.features.length > 0 &&
                           polygonData.features[0].properties.created_at
                             ? new Date(
                                 polygonData.features[0].properties.created_at
-                              ).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
+                              ).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                              })
                             : "N/A"}
                         </span>
                       </div>
@@ -740,33 +785,45 @@ const ShapefileDetailPopup = ({
                     </h3>
                     <div className="grid grid-cols-1 gap-1">
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Province:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Province:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.province
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Municipality:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Municipality:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.municipal
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Barangay:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Barangay:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.barangay
                             : "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center mb-1">
-                        <span className="font-medium min-w-[180px]">Sitio:</span>
+                        <span className="font-medium min-w-[180px]">
+                          Sitio:
+                        </span>
                         <span>
-                          {polygonData?.features && polygonData.features.length > 0
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
                             ? polygonData.features[0].properties.sitio
                             : "N/A"}
                         </span>
@@ -850,11 +907,11 @@ const ShapefileDetailPopup = ({
                         <div
                           className="flex-1 relative h-64 w-full rounded-lg border border-gray-300 shadow-inner"
                           ref={mapContainerRef}
-                          style={{ 
-                            minHeight: "500px", 
+                          style={{
+                            minHeight: "500px",
                             minWidth: "65%",
                             position: "relative",
-                            zIndex: 0
+                            zIndex: 0,
                           }}
                         >
                           <div className="h-full">
@@ -893,10 +950,13 @@ const ShapefileDetailPopup = ({
                               </h3>
                             </div>
 
-                            {polygonData && polygonData.features && polygonData.features.length > 0 ? (
+                            {polygonData &&
+                            polygonData.features &&
+                            polygonData.features.length > 0 ? (
                               <>
                                 <p className="text-sm text-gray-600 mb-4">
-                                  Download the polygon data in your preferred format:
+                                  Download the polygon data in your preferred
+                                  format:
                                 </p>
 
                                 <div className="space-y-4">
@@ -904,18 +964,26 @@ const ShapefileDetailPopup = ({
                                     <select
                                       className="flex-1 border border-gray-300 rounded px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#213555]"
                                       value={downloadFormat}
-                                      onChange={(e) => setDownloadFormat(e.target.value)}
+                                      onChange={(e) =>
+                                        setDownloadFormat(e.target.value)
+                                      }
                                     >
-                                      <option value="shp">Shapefile (.zip)</option>
+                                      <option value="shp">
+                                        Shapefile (.zip)
+                                      </option>
                                       <option value="kml">KML (.kml)</option>
                                       <option value="gpx">GPX (.gpx)</option>
-                                      <option value="geojson">GeoJSON (.geojson)</option>
+                                      <option value="geojson">
+                                        GeoJSON (.geojson)
+                                      </option>
                                     </select>
                                   </div>
 
                                   <div className="flex justify-center">
                                     <button
-                                      onClick={() => handleExportPolygon(downloadFormat)}
+                                      onClick={() =>
+                                        handleExportPolygon(downloadFormat)
+                                      }
                                       disabled={isDownloading}
                                       className="w-full sm:w-auto bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center justify-center"
                                     >
@@ -926,7 +994,8 @@ const ShapefileDetailPopup = ({
                                         </>
                                       ) : (
                                         <>
-                                          <FaDownload className="mr-2" /> Download
+                                          <FaDownload className="mr-2" />{" "}
+                                          Download
                                         </>
                                       )}
                                     </button>
@@ -939,23 +1008,45 @@ const ShapefileDetailPopup = ({
                                   )}
 
                                   <div className="text-xs text-gray-500">
-                                    <p className="font-semibold mb-2">Format descriptions:</p>
+                                    <p className="font-semibold mb-2">
+                                      Format descriptions:
+                                    </p>
                                     <div className="space-y-2">
                                       <div className="flex items-start gap-2">
-                                        <span className="font-medium">Shapefile (.zip)</span>
-                                        <span className="text-gray-500">Standard GIS format, compatible with most GIS software</span>
+                                        <span className="font-medium">
+                                          Shapefile (.zip)
+                                        </span>
+                                        <span className="text-gray-500">
+                                          Standard GIS format, compatible with
+                                          most GIS software
+                                        </span>
                                       </div>
                                       <div className="flex items-start gap-2">
-                                        <span className="font-medium">KML (.kml)</span>
-                                        <span className="text-gray-500">Google Earth/Maps format for displaying geographic data</span>
+                                        <span className="font-medium">
+                                          KML (.kml)
+                                        </span>
+                                        <span className="text-gray-500">
+                                          Google Earth/Maps format for
+                                          displaying geographic data
+                                        </span>
                                       </div>
                                       <div className="flex items-start gap-2">
-                                        <span className="font-medium">GPX (.gpx)</span>
-                                        <span className="text-gray-500">GPS Exchange Format, compatible with GPS devices</span>
+                                        <span className="font-medium">
+                                          GPX (.gpx)
+                                        </span>
+                                        <span className="text-gray-500">
+                                          GPS Exchange Format, compatible with
+                                          GPS devices
+                                        </span>
                                       </div>
                                       <div className="flex items-start gap-2">
-                                        <span className="font-medium">GeoJSON (.geojson)</span>
-                                        <span className="text-gray-500">Lightweight format for web mapping applications</span>
+                                        <span className="font-medium">
+                                          GeoJSON (.geojson)
+                                        </span>
+                                        <span className="text-gray-500">
+                                          Lightweight format for web mapping
+                                          applications
+                                        </span>
                                       </div>
                                     </div>
                                   </div>
@@ -973,10 +1064,36 @@ const ShapefileDetailPopup = ({
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-semibold text-[#213555] mb-1 flex items-center">
-                      <FaFileAlt className="mr-2" />
-                      Attached Files
-                    </h3>
+                    <div className="flex items-center justify-between mb-1">
+                      <h3 className="text-lg font-semibold text-[#213555] flex items-center m-0">
+                        <FaFileAlt className="mr-2" />
+                        Attached Files
+                      </h3>
+                      <DownloadAllPDFsButton
+                        files={files}
+                        firstName={
+                          polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.first_name ||
+                              polygonData.features[0].properties.user_name?.split(
+                                " "
+                              )[0] ||
+                              ""
+                            : ""
+                        }
+                        lastName={
+                          polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.last_name ||
+                              polygonData.features[0].properties.user_name
+                                ?.split(" ")
+                                .slice(1)
+                                .join(" ") ||
+                              ""
+                            : ""
+                        }
+                      />
+                    </div>
                     {files && files.length > 0 ? (
                       <ul className="divide-y divide-gray-200">
                         {files.map((file, index) => (
@@ -987,19 +1104,28 @@ const ShapefileDetailPopup = ({
                                   {file.file_name || file.name}
                                 </p>
                                 <p className="text-sm text-gray-500">
-                                  Type: {file.file_type?.toUpperCase() || "Unknown"}{" "}
-                                  | Uploaded: {" "}
+                                  Type:{" "}
+                                  {file.file_type?.toUpperCase() || "Unknown"} |
+                                  Uploaded:{" "}
                                   {file.uploaded_at
                                     ? new Date(
                                         file.uploaded_at
-                                      ).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
+                                      ).toLocaleDateString("en-US", {
+                                        year: "numeric",
+                                        month: "2-digit",
+                                        day: "2-digit",
+                                      })
                                     : "Unknown date"}
                                 </p>
                               </div>
                               <button
                                 onClick={() => {
-                                  const token = localStorage.getItem(ACCESS_TOKEN);
-                                  console.log("Token from localStorage:", token);
+                                  const token =
+                                    localStorage.getItem(ACCESS_TOKEN);
+                                  console.log(
+                                    "Token from localStorage:",
+                                    token
+                                  );
 
                                   // Method 1: Direct download with token in URL
                                   try {
@@ -1048,7 +1174,8 @@ const ShapefileDetailPopup = ({
                                           window.URL.createObjectURL(blob);
 
                                         // Create a download link
-                                        const link = document.createElement("a");
+                                        const link =
+                                          document.createElement("a");
                                         link.href = url;
                                         link.download =
                                           file.file_name ||
