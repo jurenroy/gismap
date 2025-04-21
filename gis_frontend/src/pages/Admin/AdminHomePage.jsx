@@ -384,54 +384,7 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#F5EFE7] p-4 rounded-lg">
-                <h4 className="text-lg font-semibold text-[#213555] mb-4">
-                  Grant Access
-                </h4>
-                <div className="space-y-3">
-                  {staffPermissions.map((permission) => (
-                    <div
-                      key={permission.key}
-                      className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100">
-                          {permission.icon}
-                        </div>
-                        <div>
-                          <p className="font-medium text-[#213555]">
-                            {permission.name}
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            {permission.description}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => handlePermissionToggle(permission.key)}
-                          className="relative w-12 h-6 rounded-full transition-colors cursor-pointer"
-                          style={{
-                            backgroundColor: permissions[permission.key]
-                              ? "#4CAF50"
-                              : "#ccc",
-                          }}
-                        >
-                          <span
-                            className="absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform"
-                            style={{
-                              transform: permissions[permission.key]
-                                ? "translateX(24px)"
-                                : "translateX(0)",
-                            }}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="bg-[#F5EFE7] p-4 rounded-lg">
+              <div className="bg-[#F5EFE7] p-4 rounded-lg w-full md:col-span-2">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
                   Account Approval
                 </h4>
