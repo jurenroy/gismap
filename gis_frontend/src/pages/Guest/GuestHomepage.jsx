@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoLogOut, IoMenu, IoCart } from "react-icons/io5";
 import { FaTimes, FaShoppingCart } from "react-icons/fa";
 import { getMapTemplates } from "../../services/mapTemplateService";
-import { BASE_URL } from "../../constants";
+import { BASE_URL, ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 
 // Create Cart Context
 const CartContext = createContext();
@@ -259,11 +259,39 @@ export default function GuestHomepage() {
           </div>
         </div>
         <div className="w-full h-[2px] bg-white mt-2 border-b border-[#213555]"></div>
+        {/* Navigation Buttons */}
+        <div className="flex flex-col gap-2 mb-4">
+          <button
+            onClick={() => {
+              const token = localStorage.getItem(ACCESS_TOKEN);
+              if (token) {
+                navigate("/user/homepage");
+              } else {
+                navigate("/");
+              }
+            }}
+            className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
+          >
+            Homepage
+          </button>
+          <button
+            onClick={() => navigate("/guest/profile")}
+            className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
+          >
+            Profile
+          </button>
+        </div>
         {/* Logout Button */}
         <div className="absolute bottom-5 left-5 right-5">
           <button
             className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-white text-[#213555] rounded-lg hover:bg-gray-800 hover:text-white transition-colors font-medium"
-            onClick={() => navigate("/")}
+            onClick={() => {
+              localStorage.removeItem(ACCESS_TOKEN);
+              localStorage.removeItem(REFRESH_TOKEN);
+              localStorage.removeItem("userData");
+              localStorage.removeItem("userPermissions");
+              navigate("/");
+            }}
           >
             <IoLogOut className="text-xl" />
             LOGOUT

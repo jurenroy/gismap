@@ -915,6 +915,12 @@ const handleSubmit = async (e) => {
             >
               Profile
             </button>
+            <button
+              onClick={() => navigate("/guest")}
+              className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
+            >
+              Map Templates
+            </button>
           </div>
         </div>
         {/* Logout Button */}
