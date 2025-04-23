@@ -1229,7 +1229,22 @@ const handleSubmit = async (e) => {
                     <input
                       type="file"
                       multiple
-                      onChange={handleFileChange}
+                      onChange={e => {
+                        const newFiles = Array.from(e.target.files);
+                        // Merge existing and new files, avoiding duplicates by name and size
+                        const filesArray = Array.from(fileUpload);
+                        newFiles.forEach(newFile => {
+                          if (!filesArray.some(f => f.name === newFile.name && f.size === newFile.size)) {
+                            filesArray.push(newFile);
+                          }
+                        });
+                        // Create a new FileList using DataTransfer
+                        const dataTransfer = new DataTransfer();
+                        filesArray.forEach(file => dataTransfer.items.add(file));
+                        setFileUpload(dataTransfer.files);
+                        // Reset input value so the same file can be uploaded again if needed
+                        e.target.value = '';
+                      }}
                       className="hidden"
                       id="file-upload"
                       disabled={isSubmitting}
@@ -1275,6 +1290,11 @@ const handleSubmit = async (e) => {
                         ))}
                         <p className="text-xs text-gray-500 mt-1">
                           Total files: {fileUpload.length}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Total size: {(
+                            Array.from(fileUpload).reduce((acc, file) => acc + file.size, 0) / 1024 / 1024
+                          ).toFixed(2)} MB
                         </p>
                       </div>
                     )}
