@@ -260,7 +260,7 @@ export default function GuestHomepage() {
         </div>
         <div className="w-full h-[2px] bg-white mt-2 border-b border-[#213555]"></div>
         {/* Navigation Buttons */}
-        <div className="flex flex-col gap-2 mb-4">
+        {/* <div className="flex flex-col gap-2 mb-4">
           <button
             onClick={() => {
               const token = localStorage.getItem(ACCESS_TOKEN);
@@ -280,7 +280,7 @@ export default function GuestHomepage() {
           >
             Profile
           </button>
-        </div>
+        </div> */}
         {/* Logout Button */}
         <div className="absolute bottom-5 left-5 right-5">
           <button
