@@ -15,6 +15,7 @@ import {
 import { FaUpload, FaFileAlt } from "react-icons/fa";
 
 export default function UserDashboard() {
+  const [showMapTemplatesConfirm, setShowMapTemplatesConfirm] = useState(false);
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -916,7 +917,7 @@ const handleSubmit = async (e) => {
               Profile
             </button>
             <button
-              onClick={() => navigate("/guest")}
+              onClick={() => setShowMapTemplatesConfirm(true)}
               className="flex items-center gap-3 w-full p-3 text-white hover:bg-gray-800 hover:text-white rounded-lg transition duration-300 text-left"
             >
               Map Templates
@@ -945,6 +946,47 @@ const handleSubmit = async (e) => {
         <h1 className="text-4xl font-bold mx-10 mt-5 text-[#213555]">
           Dashboard
         </h1>
+
+        {/* Map Templates Confirmation Modal */}
+        {showMapTemplatesConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-semibold text-[#213555]">
+                  Map Templates
+                </h3>
+                <button
+                  onClick={() => setShowMapTemplatesConfirm(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <FaTimes className="text-lg" />
+                </button>
+              </div>
+              <div className="space-y-6">
+                <p className="text-gray-600 text-center">
+                  Are you sure you want to proceed to the Map Templates? If so, you will be logged out from this page.
+                </p>
+                <div className="flex justify-end space-x-4">
+                  <button
+                    onClick={() => setShowMapTemplatesConfirm(false)}
+                    className="px-6 py-2 text-gray-600 hover:text-gray-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowMapTemplatesConfirm(false);
+                      navigate("/guest");
+                    }}
+                    className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                  >
+                    Proceed
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Logout Confirmation Modal */}
         {showLogoutConfirm && (
