@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { FaEye, FaUser, FaLock, FaEyeSlash } from "react-icons/fa"; // Importing FontAwesome icons
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants"; // Import constants
@@ -325,6 +326,15 @@ export default function LoginPage() {
                 </p>
               )}
             </div>
+            {/* Forgot Password Link */}
+            <div className="flex justify-end mb-2">
+              <Link
+                to="/reset-password"
+                className="text-sm text-[#213555] hover:underline font-semibold"
+              >
+                Forgot password?
+              </Link>
+            </div>
 
             {/* Show loading indicator if loading */}
             {loading && (
@@ -338,13 +348,25 @@ export default function LoginPage() {
               <p className="text-red-500 text-sm text-center mt-2">{error}</p>
             )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#213555] text-white py-3 rounded-lg hover:bg-[#395886] transition duration-300 flex items-center justify-center"
-            >
-              {loading ? <LoadingSpinner /> : "Login"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={loading || !formData.username || !formData.password}
+                className={`w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
+                  (loading || !formData.username || !formData.password) &&
+                  "opacity-50 cursor-not-allowed"
+                }`}
+              >
+                {loading ? <LoadingSpinner /> : "LOGIN"}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/guest')}
+                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gray-600 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+              >
+                Login as Guest
+              </button>
+            </div>
           </div>
         </form>
         <p className="mt-2 text-black">

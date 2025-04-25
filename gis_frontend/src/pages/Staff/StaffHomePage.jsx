@@ -15,6 +15,7 @@ import {
   FaUserCircle,
   FaCog,
   FaQuestionCircle,
+  FaShopify,
 } from "react-icons/fa";
 import api from "../../api";
 import RequestFormsList from "../../components/RequestFormsList";
@@ -194,21 +195,16 @@ const NavBar = () => {
                     </div>
                   </div>
                 </div>
-                {/* <div className="px-4 py-2 space-y-1">
-                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
-                    <FaUserCircle className="text-gray-500" />
-                    <span>Profile</span>
-                  </button>
-                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
-                    <FaCog className="text-gray-500" />
-                    <span>Settings</span>
-                  </button>
-                  <button className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2">
-                    <FaQuestionCircle className="text-gray-500" />
-                    <span>Help Center</span>
+                <div className="px-4 py-2 space-y-1">
+                  <button
+                    onClick={() => navigate('/staff/map-templates')}
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaShopify className="text-gray-500" />
+                    <span>Map Templates</span>
                   </button>
                 </div>
-                <hr className="my-2 border-t border-gray-100" /> */}
+                <hr className="my-2 border-t border-gray-100" />
                 <div className="px-4 py-2">
                   <button
                     onClick={handleLogout}

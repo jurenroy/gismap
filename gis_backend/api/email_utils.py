@@ -14,29 +14,29 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
     """
     Send an email notification about request form status change.
     """
+    # First, test SMTP connection
     try:
         logger.info(f"Starting email send process for request {request_form_id}")
         logger.info(f"Email details - To: {user_email}, Status: {status}")
         logger.info(f"Email settings: HOST={settings.EMAIL_HOST}, PORT={settings.EMAIL_PORT}, USER={settings.EMAIL_HOST_USER}")
         
-        # First, test SMTP connection
-        try:
-            logger.info("Testing SMTP connection...")
-            smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
-            smtp.ehlo()
-            smtp.starttls()
-            logger.info("TLS started successfully")
-            smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
-            logger.info("SMTP login successful")
-            smtp.quit()
-            logger.info("SMTP connection test successful")
-        except Exception as e:
-            logger.error(f"SMTP connection test failed: {str(e)}")
-            return False
-        
-        subject = f'Request Form for {request_form_transaction_type} Status Update'
-        
-        # Create the email content
+        logger.info("Testing SMTP connection...")
+        smtp = smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT)
+        smtp.ehlo()
+        smtp.starttls()
+        logger.info("TLS started successfully")
+        smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+        logger.info("SMTP login successful")
+        smtp.quit()
+        logger.info("SMTP connection test successful")
+    except Exception as e:
+        logger.error(f"SMTP connection test failed: {str(e)}")
+        return False
+
+    subject = f'Request Form for {request_form_transaction_type} Status Update'
+    
+    try:
+        # Create email content based on status
         if status.lower() == 'approved':
             message = f"""
             <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
@@ -49,7 +49,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 </p>
                 
                 <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 24px;">
-                    You can now download your file or proceed to the MGB Office for your hard copy.
+                    You can now download your file from the website or proceed to the DENR - MGB X Office for your hard copy.
                 </p>
                 
                 <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
@@ -85,6 +85,41 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                     <p style="margin: 0; color: #374151;">
                         <span style="font-weight: 600;">Reason for rejection:</span><br>
                         <span style="color: #6b7280;">{remarks if remarks else 'No specific reason provided'}</span>
+                    </p>
+                </div>
+                
+                <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px;">
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Need assistance?</p>
+                    <p style="color: #6b7280; margin: 0 0 16px;">If you have any questions, please contact our support team.</p>
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Mines and Geosciences Bureau Region X</p>
+                    <p style="margin: 0 0 4px;"><a href="mailto:region10@mgb.gov.ph" style="color: #2563eb; text-decoration: none;">region10@mgb.gov.ph</a></p>
+                    <p style="color: #6b7280; margin: 0;">(088) 856-2110 / (088) 856-1331</p>
+                </div>
+                
+                <div style="margin: 24px 0 0; text-align: left;">
+                    <p style="color: #374151; font-size: 16px; margin: 0;">
+                        <span style="font-weight: 600;">Best regards,</span><br>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                    </p>
+                </div>
+            </div>
+            """
+        elif status.lower() == 'on_review':
+            message = f"""
+            <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+                <div style="background-color: #dbeafe; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #1e40af; font-size: 24px; font-weight: 600; margin: 0;">Under Review</h2>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
+                    The status of your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been updated to: <span style="color: #1e40af; font-weight: 600;">On Review</span>
+                </p>
+                
+                <div style="background-color: #dbeafe; border-left: 4px solid #1e40af; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
+                    <p style="margin: 0; color: #1e40af;">
+                        <span style="font-weight: 600;">Reviewed By:</span> {remarks.replace('Your request is being reviewed by ', '')}
                     </p>
                 </div>
                 
@@ -145,20 +180,19 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
         logger.info(f"From: {settings.DEFAULT_FROM_EMAIL}")
         logger.info(f"To: {user_email}")
         logger.info(f"Message: {message}")
-
-        # Send the email using the same settings as test_email
+        
+        # Send the email
         send_mail(
             subject=subject,
             message=strip_tags(message),  # Plain text fallback
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user_email],
-            html_message=message,  # HTML version
-            fail_silently=False
+            html_message=message
         )
         
         logger.info("Email sent successfully")
         return True
-        
     except Exception as e:
         logger.error(f"Failed to send email: {str(e)}", exc_info=True)
         return False
+

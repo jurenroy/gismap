@@ -208,13 +208,16 @@ class RequestForm(models.Model):
 
 
 def upload_to(instance, filename):
-    """Organizes file uploads into folders based on request ID"""
-    # Ensure transaction_id exists and is not None
-    if hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
+    """Organizes file uploads into folders based on request ID or template ID"""
+    # For MapTemplate files
+    if isinstance(instance, MapTemplate):
+        return f"map_templates/{instance.id if instance.id else 'new'}/{filename}"
+    # For request files
+    elif hasattr(instance, 'request_form') and instance.request_form and hasattr(instance.request_form, 'transaction_id'):
         return f"request_files/{instance.request_form.transaction_id}/{filename}"
+    # Fallback
     else:
-        # Fallback to a generic folder if transaction_id is not available
-        return f"request_files/general/{filename}"
+        return f"uploads/{filename}"
 
 
 class RequestFile(models.Model):
@@ -324,6 +327,51 @@ class ActivityLog(models.Model):
             return self.action.replace(str(self.request_form.id), self.request_form.index_code)
         return self.action
 
+class MapTemplate(models.Model):
+    title = models.CharField(max_length=255)
+    description = models.TextField()
+    price = models.DecimalField(max_digits=12, decimal_places=2)  # Increased to 12 digits to support up to 999,999,999.99
+    map_file = models.FileField(upload_to=upload_to)
+    preview_image = models.ImageField(upload_to=upload_to, null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='created_templates')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title
+
+class TemplateReceipt(models.Model):
+    PENDING = 'pending'
+    APPROVED = 'approved'
+    REJECTED = 'rejected'
+
+    STATUS_CHOICES = [
+        (PENDING, 'Pending'),
+        (APPROVED, 'Approved'),
+        (REJECTED, 'Rejected'),
+    ]
+
+    template = models.ForeignKey(MapTemplate, on_delete=models.CASCADE, related_name='receipts')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='template_purchases')
+    receipt_image = models.ImageField(upload_to=upload_to)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_receipts'
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ['template', 'user']
+
+    def __str__(self):
+        return f"Receipt for {self.template.title} by {self.user.username}"
+
 class GeoHazardCertificates(models.Model):
     request_form = models.ForeignKey(RequestForm, on_delete=models.CASCADE, related_name="geo_hazard_certificates")
     file = models.FileField(upload_to=upload_to)
@@ -334,3 +382,39 @@ class GeoHazardCertificates(models.Model):
 
     def __str__(self):
         return f"{self.document_type} document for {self.request_form}"
+    
+    
+    
+class GuestOrder(models.Model):
+    PAYMENT_METHOD_CHOICES = [
+        ('gcash', 'GCash'),
+        ('bank', 'Bank Transfer'),
+    ]
+
+    # Customer Info
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30)
+    company = models.CharField(max_length=255, blank=True, null=True)
+    address = models.TextField()
+    notes = models.TextField(blank=True, null=True)
+
+    # Payment Info
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES)
+    payment_reference = models.CharField(max_length=100)
+    payment_proof = models.ImageField(upload_to='order_payment_proofs/')
+    order_total = models.DecimalField(max_digits=16, decimal_places=2)  # Increased to 16 digits to allow larger amounts
+
+    is_done = models.BooleanField(default=False)
+
+    # Connection to MapTemplate
+    templates = models.ManyToManyField('MapTemplate', related_name='guest_orders')
+
+    # Order Meta
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # Optionally, you can add a status field for order tracking
+
+    def __str__(self):
+        return f"Order #{self.id} by {self.first_name} {self.last_name}"

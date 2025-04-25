@@ -1,6 +1,6 @@
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers, generics
-from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile
+from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile, MapTemplate, TemplateReceipt, GuestOrder
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer, UserSerializer as BaseUserSerializer
 from rest_framework.serializers import ModelSerializer, SerializerMethodField
@@ -12,6 +12,11 @@ from django.contrib.auth.hashers import make_password
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
+
+class SimpleUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'first_name', 'last_name', 'role_id']
 
 class CustomUserCreateSerializer(BaseUserCreateSerializer):
     class Meta(BaseUserCreateSerializer.Meta):
@@ -302,6 +307,16 @@ class PolygonsSerializer(serializers.ModelSerializer):
         model = Polygons
         fields = '__all__'
 
+class GuestOrderSerializer(serializers.ModelSerializer):
+    templates = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GuestOrder
+        fields = ['id', 'first_name', 'last_name', 'email', 'order_total', 'payment_method', 'payment_reference', 'created_at', 'templates']
+
+    def get_templates(self, obj):
+        return [template.name for template in obj.templates.all()]
+
     def to_representation(self, instance):
         """Convert model instance to GeoJSON feature format"""
         data = super().to_representation(instance)
@@ -454,3 +469,80 @@ class ActivityLogSerializer(ModelSerializer):
 class ActivityLogListView(generics.ListAPIView):
     queryset = ActivityLog.objects.all().order_by('-timestamp')
     serializer_class = ActivityLogSerializer
+
+class MapTemplateSerializer(serializers.ModelSerializer):
+    is_purchased = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    created_by = SimpleUserSerializer(read_only=True)  # Use nested serializer
+    guest_orders_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MapTemplate
+        fields = [
+            'id', 'title', 'description', 'price', 'map_file',
+            'preview_image', 'created_by', 'created_by_name', 
+            'created_at', 'is_purchased', 'guest_orders_count'
+        ]
+        read_only_fields = ['created_by', 'created_at', 'is_purchased', 'guest_orders_count']
+
+    def get_is_purchased(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return TemplateReceipt.objects.filter(
+                template=obj,
+                user=request.user,
+                status=TemplateReceipt.APPROVED
+            ).exists()
+        return False
+
+    def get_created_by_name(self, obj):
+        return f"{obj.created_by.first_name} {obj.created_by.last_name}"
+
+    def get_guest_orders_count(self, obj):
+        return obj.guest_orders.count()
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        request = self.context.get('request')
+        if instance.preview_image and request:
+            # Get the base URL without /api
+            base_url = request.build_absolute_uri('/').rstrip('/')
+            representation['preview_image'] = f'{base_url}/media/{instance.preview_image}'
+        if instance.map_file and request:
+            base_url = request.build_absolute_uri('/').rstrip('/')
+            representation['map_file'] = f'{base_url}/media/{instance.map_file}'
+        return representation
+
+class TemplateReceiptSerializer(serializers.ModelSerializer):
+    template_title = serializers.CharField(source='template.title', read_only=True)
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+
+    class Meta:
+        model = TemplateReceipt
+        fields = [
+            'id', 'template', 'template_title', 'user', 'user_name',
+            'receipt_image', 'status', 'created_at', 'approved_by', 
+            'approved_at'
+        ]
+        read_only_fields = ['user', 'status', 'approved_by', 'approved_at']
+
+    def create(self, validated_data):
+        validated_data['user'] = self.context['request'].user
+        return super().create(validated_data)
+    
+   
+# Guest Order Serializer 
+class GuestOrderSerializer(serializers.ModelSerializer):
+    templates = serializers.PrimaryKeyRelatedField(
+        queryset=MapTemplate.objects.all(),
+        many=True
+    )
+
+    class Meta:
+        model = GuestOrder
+        fields = [
+            'id', 'first_name', 'last_name', 'email', 'phone', 'company',
+            'address', 'notes', 'payment_method', 'payment_reference',
+            'payment_proof', 'order_total', 'is_done', 'templates', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']

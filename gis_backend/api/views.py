@@ -25,7 +25,10 @@ from gis.models import (
     RequestFile,
     Polygons,
     ActivityLog,
-    GeoHazardCertificates
+    GeoHazardCertificates,
+    MapTemplate,
+    TemplateReceipt,
+    GuestOrder
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -50,10 +53,15 @@ from django.shortcuts import get_object_or_404
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenObtainPairView
 from djoser.views import UserViewSet
+
+
 from .serializers import (
+    MapTemplateSerializer,
+    TemplateReceiptSerializer,
     CustomUserCreateSerializer,
     UserSerializer,
-    StaffSerializer, 
+    StaffSerializer,
+    GuestOrderSerializer, 
     StaffLoginSerializer,
     CustomTokenObtainPairSerializer,
     PolygonsSerializer,
@@ -61,6 +69,7 @@ from .serializers import (
     ActivityLogSerializer,
     RequestFormSerializer,  # Add this line
     GeoHazardDocumentSerializer,  # Add this line
+    GuestOrder,
 )
 from gis.models import User, Staff, Polygons, RequestForm, RequestFile, Role, generate_index_code, ActivityLog, GeoHazardCertificates
 import datetime
@@ -79,6 +88,7 @@ import time
 from rest_framework import viewsets
 import jwt
 from .email_utils import send_request_status_email
+from .guest_order_emails import send_guest_order_files
 
 logger = logging.getLogger(__name__)
 
@@ -1386,7 +1396,8 @@ class CreatePolygonView(APIView):
                             "municipal": request_form.municipal,
                             "barangay": request_form.barangay,
                             "sitio": request_form.sitio,
-                            "proponent": request_form.proponent
+                            "proponent": request_form.proponent,
+                            "other_remarks": request_form.other_remarks or "N/A"
                         }
                     }
                     features.append(feature)
@@ -1434,6 +1445,7 @@ class CreatePolygonView(APIView):
                         "barangay": request_form.barangay,
                         "sitio": request_form.sitio,
                         "proponent": request_form.proponent,
+                        "other_remarks": request_form.other_remarks or "N/A",
                         "files": file_data
                     }
                 })
@@ -1861,6 +1873,17 @@ class AdminRequestFormsView(APIView):
                 # Get the staff's full name for the response
                 staff_name = staff.get_full_name() or staff.username
                 logger.info(f"Form {form_id} marked for review by {staff_name}")
+
+                # Send review email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='on_review',
+                    remarks=f"Your request is being reviewed by {staff_name}."
+                )
+                logger.info(f"Review email sent: {email_sent}")
 
                 return Response({
                     "message": "Request form marked for review successfully",
@@ -3038,6 +3061,73 @@ def send_test_notification(request):
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+class MapTemplateViewSet(viewsets.ModelViewSet):
+    queryset = MapTemplate.objects.all()
+    serializer_class = MapTemplateSerializer
+    permission_classes = [AllowAny]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def get_queryset(self):
+        # For unauthenticated users or non-staff users, show all templates
+        if not self.request.user.is_authenticated or not hasattr(self.request.user, 'role') or not self.request.user.role:
+            return MapTemplate.objects.all()
+        # For staff users, show all templates
+        if self.request.user.role.name == 'staff':
+            return MapTemplate.objects.all()
+        # For authenticated non-staff users, show only their templates
+        return MapTemplate.objects.filter(created_by=self.request.user)
+
+class TemplateReceiptViewSet(viewsets.ModelViewSet):
+    queryset = TemplateReceipt.objects.all()
+    serializer_class = TemplateReceiptSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        user = self.request.user
+        if hasattr(user, 'role') and user.role and user.role.name == 'staff':
+            return TemplateReceipt.objects.all()
+        return TemplateReceipt.objects.filter(user=user)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        if not hasattr(request.user, 'role') or not request.user.role or request.user.role.name != 'staff':
+            return Response(
+                {"error": "Only staff members can approve receipts"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        receipt = self.get_object()
+        receipt.status = TemplateReceipt.APPROVED
+        receipt.approved_by = request.user
+        receipt.approved_at = timezone.now()
+        receipt.save()
+
+        serializer = self.get_serializer(receipt)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        if not hasattr(request.user, 'role') or not request.user.role or request.user.role.name != 'staff':
+            return Response(
+                {"error": "Only staff members can reject receipts"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        receipt = self.get_object()
+        receipt.status = TemplateReceipt.REJECTED
+        receipt.approved_by = request.user
+        receipt.approved_at = timezone.now()
+        receipt.save()
+
+        serializer = self.get_serializer(receipt)
+        return Response(serializer.data)
+
 class TestNotificationView(APIView):
     permission_classes = [AllowAny]
     parser_classes = [JSONParser]
@@ -3104,3 +3194,143 @@ class TestNotificationView(APIView):
             return Response({
                 'error': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+
+
+class GuestOrderCreateView(generics.CreateAPIView):
+    queryset = GuestOrder.objects.all()
+    serializer_class = GuestOrderSerializer
+    permission_classes = [AllowAny]
+
+
+class GuestOrderViewSet(viewsets.ModelViewSet):
+    queryset = GuestOrder.objects.all().order_by('-created_at')
+    serializer_class = GuestOrderSerializer
+    permission_classes = [IsAuthenticated]
+
+    @action(detail=True, methods=['post'], url_path='reopen')
+    def reopen(self, request, pk=None):
+        print("=== REOPEN METHOD CALLED ===")
+        try:
+            order = self.get_object()
+            print(f"[REOPEN] Starting reopen for order {pk}")
+            print(f"[REOPEN] Current status: is_done={order.is_done}")
+            
+            if not order.is_done:
+                return Response({
+                    'error': 'Order is already active'
+                }, status=400)
+            
+            # Update the order
+            order.is_done = False
+            order.save()
+            
+            # Verify the update
+            order.refresh_from_db()
+            print(f"[REOPEN] Updated status: is_done={order.is_done}")
+            
+            # Return minimal data needed by frontend
+            return Response({
+                'id': order.id,
+                'is_done': order.is_done
+            })
+            
+        except Exception as e:
+            print(f"[REOPEN] Error: {str(e)}")
+            return Response({
+                'error': f'Failed to reopen order: {str(e)}'
+            }, status=400)
+
+    def list(self, request):
+        orders = self.queryset.prefetch_related('templates')
+        data = [{
+            'id': order.id,
+            'first_name': order.first_name,
+            'last_name': order.last_name,
+            'email': order.email,
+            'order_total': order.order_total,
+            'payment_method': order.payment_method,
+            'payment_reference': order.payment_reference,
+            'created_at': order.created_at,
+            'title': ', '.join([template.title for template in order.templates.all()]) if order.templates.exists() else 'No template',
+            'is_done': order.is_done
+        } for order in orders]
+        return Response(data)
+
+    @action(detail=True, methods=['get'])
+    def details(self, request, pk=None):
+        """Get detailed information about an order"""
+        order = self.get_object()
+        templates = order.templates.all()
+        
+        data = {
+            'id': order.id,
+            'first_name': order.first_name,
+            'last_name': order.last_name,
+            'email': order.email,
+            'phone': order.phone,
+            'company': order.company,
+            'address': order.address,
+            'notes': order.notes,
+            'order_total': order.order_total,
+            'payment_method': order.payment_method,
+            'payment_reference': order.payment_reference,
+            'payment_proof': request.build_absolute_uri(order.payment_proof.url) if order.payment_proof else None,
+            'created_at': order.created_at,
+            'templates': [{
+                'id': template.id,
+                'title': template.title,
+                'description': template.description,
+                'price': template.price,
+                'map_file': request.build_absolute_uri(template.map_file.url) if template.map_file else None,
+                'preview_image': request.build_absolute_uri(template.preview_image.url) if template.preview_image else None,
+            } for template in templates]
+        }
+        
+        return Response(data)
+
+
+class SendGuestOrderEmailView(APIView):
+    """
+    API endpoint to send guest order files via email to the customer.
+    POST /api/guest-order/<order_id>/send_email/
+    """
+    def post(self, request, order_id):
+        logger.info(f"[SendGuestOrderEmailView] Attempting to send files for order {order_id}")
+        try:
+            order = GuestOrder.objects.get(id=order_id)
+            logger.info(f"[SendGuestOrderEmailView] Found order: {order.id} ({order.email})")
+        except GuestOrder.DoesNotExist:
+            logger.error(f"[SendGuestOrderEmailView] Order {order_id} not found")
+            return Response({
+                'success': False,
+                'message': 'Order not found'
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Get templates using the reverse relationship from the order
+        templates = order.templates.all()
+        template_count = templates.count()
+        logger.info(f"[SendGuestOrderEmailView] Found {template_count} templates for order {order.id}")
+
+
+        if template_count == 0:
+            return Response({
+                'success': False,
+                'message': 'No templates found for this order'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            success, message = send_guest_order_files(order, templates)
+            logger.info(f"[SendGuestOrderEmailView] Send result: success={success}, message={message}")
+            if success:
+                order.is_done = True
+                order.save()
+            return Response({'success': success, 'message': message, 'is_done': order.is_done})
+        except Exception as e:
+            logger.error(f"[SendGuestOrderEmailView] Unexpected error: {str(e)}", exc_info=True)
+            return Response({
+                'success': False,
+                'message': f'Failed to send email: {str(e)}'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            
