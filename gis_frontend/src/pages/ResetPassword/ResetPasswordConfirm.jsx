@@ -38,7 +38,7 @@ const ResetPasswordConfirm = () => {
 
       setMessage("Password has been reset successfully!");
       setTimeout(() => {
-        navigate("/user/login");
+        navigate("/");
       }, 3000);
     } catch (err) {
       setError(

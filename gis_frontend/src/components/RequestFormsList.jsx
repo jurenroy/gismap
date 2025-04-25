@@ -1,19 +1,38 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import {
   FaDownload,
+  FaFileAlt,
   FaCheck,
   FaTimes,
   FaSpinner,
   FaEye,
   FaSearchPlus,
   FaCheckCircle,
+  FaSearch,
+  FaFilePdf,
+  FaTimesCircle,
+  FaUpload,
+  FaEllipsisV,
+  FaEnvelope,
+  FaEnvelopeOpen,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
+import { toast, Toaster } from "react-hot-toast";
 import ConfirmationModal from "./ConfirmationModal";
 
-const RequestFormsList = ({ filter = "Pending" }) => {
+const RequestFormsList = ({
+  filter = "Pending",
+  showSuccessModal,
+  setShowSuccessModal,
+  successMessage,
+  setSuccessMessage,
+  activityLogs,
+  setActivityLogs,
+  addActivityLog,
+  onStatusChange,
+}) => {
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,13 +41,25 @@ const RequestFormsList = ({ filter = "Pending" }) => {
   const [selectedForm, setSelectedForm] = useState(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState(null);
   const [modalConfig, setModalConfig] = useState({
     title: "",
     message: "",
     action: null,
+    showTextInput: false,
+    textInputLabel: "",
+    showFileUpload: false,
   });
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [pdfModalConfig, setPdfModalConfig] = useState({
+    title: "",
+    message: "",
+    type: "success",
+  });
+  const [rejectionMessage, setRejectionMessage] = useState("");
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const dropdownPosition = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const token =
@@ -40,26 +71,36 @@ const RequestFormsList = ({ filter = "Pending" }) => {
       return;
     }
 
+    // Get current user ID from token
+    const decodedToken = JSON.parse(atob(token.split(".")[1]));
+    setCurrentUserId(decodedToken.user_id);
+
     fetchRequestForms();
   }, []);
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredForms(requestForms);
-    } else {
-      const status = filter.toLowerCase().replace(" ", "_");
-      setFilteredForms(requestForms.filter((form) => form.status === status));
-    }
-  }, [filter]);
+    // First filter by status
+    const statusFiltered = requestForms.filter(
+      (form) =>
+        form.status === filter.toLowerCase().replace(" ", "_") ||
+        filter === "All"
+    );
+
+    // Then filter by search query
+    const searchFiltered = statusFiltered.filter(
+      (form) =>
+        form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    setFilteredForms(searchFiltered);
+  }, [searchQuery, requestForms, filter]);
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredForms(requestForms);
-    } else {
-      const status = filter.toLowerCase().replace(" ", "_");
-      setFilteredForms(requestForms.filter((form) => form.status === status));
-    }
-  }, [requestForms]);
+    setShowSuccessModal(false);
+    setSuccessMessage("");
+  }, [filter]);
 
   const fetchRequestForms = async () => {
     setLoading(true);
@@ -67,9 +108,6 @@ const RequestFormsList = ({ filter = "Pending" }) => {
       const token =
         localStorage.getItem("staffAccessToken") ||
         localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
 
       const response = await axios.get(`${API_URL}/admin/request-forms/`, {
         headers: {
@@ -77,28 +115,198 @@ const RequestFormsList = ({ filter = "Pending" }) => {
         },
       });
 
-      console.log("Raw response data:", response.data.request_forms);
+      console.log("Fetch response:", response.data); // Debug log
 
-      // Transform the data to include reviewer and approver information
-      const formsWithInfo = response.data.request_forms.map((form) => {
-        console.log("Form data:", form);
-        console.log(`Form ${form.id} approval info:`, {
-          status: form.status,
-          approved_by: form.approved_by,
-          approved_by_id: form.approved_by_id,
-          approved_by_name: form.approved_by_name,
-          approved_by_username: form.approved_by_username,
-          reviewed_by: form.reviewed_by,
-          reviewing_staff_id: form.reviewing_staff_id,
-          reviewing_staff_name: form.reviewing_staff_name,
-          reviewing_staff_username: form.reviewing_staff_username,
-          rejected_by: form.rejected_by,
-          rejected_by_id: form.rejected_by_id,
-          rejected_by_name: form.rejected_by_name,
-          rejected_by_username: form.rejected_by_username,
+      // Map the response data to include review_documents and read status
+      const mappedForms = response.data.request_forms.map((form) => ({
+        ...form,
+        reviewer:
+          form.status === "on_review"
+            ? {
+                id: form.reviewing_staff_id,
+                name: form.reviewing_staff_name || "Unknown Staff",
+                username: form.reviewing_staff_username,
+              }
+            : null,
+        approver:
+          form.status === "approved"
+            ? {
+                id: form.approved_by_id,
+                name: form.approved_by_name || "Unknown Staff",
+                username: form.approved_by_username,
+              }
+            : null,
+        rejected_by:
+          form.status === "rejected"
+            ? {
+                id: form.rejected_by_id,
+                name: form.rejected_by_name || "Unknown Staff",
+                username: form.rejected_by_username,
+              }
+            : null,
+        review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
+        is_read: form.is_read || false, // Use is_read from backend
+        read_by: form.read_by || [], // Use read_by from backend
+        status_just_changed: false, // Add status_just_changed flag
+      }));
+
+      setRequestForms(mappedForms);
+      console.log("Mapped forms:", mappedForms); // Debug log
+    } catch (error) {
+      console.error("Error fetching request forms:", error);
+      toast.error("Failed to fetch request forms");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleActionSuccess = (message) => {
+    setSuccessMessage(message);
+    setShowSuccessModal(true);
+    setTimeout(() => {
+      setShowSuccessModal(false);
+      setSuccessMessage("");
+    }, 2000);
+  };
+
+  const handleAction = (action, formId) => {
+    switch (action) {
+      case "review":
+        setModalConfig({
+          title: "Confirm Review",
+          message: "Are you sure you want to review this request?",
+          action: () => handleReview(formId),
+          showTextInput: false,
+          textInputLabel: "",
         });
+        setShowConfirmModal(true);
+        break;
+      case "approve":
+        setModalConfig({
+          title: "Upload Geohazard Certificate",
+          message:
+            "Please select the Geohazard Certificate PDF files to approve this request.",
+          action: async (_, files) => {
+            console.log("Action callback called with files:", files);
 
-        return {
+            if (!files || files.length === 0) {
+              toast.error("Please select at least one PDF file");
+              return;
+            }
+
+            try {
+              setProcessingId(formId);
+              const token =
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken");
+
+              // Upload all selected PDFs
+              const formData = new FormData();
+              for (const file of files) {
+                console.log("Uploading file:", file.name);
+                formData.append("files[]", file);
+              }
+              formData.append("document_type", "geohazard_certificate");
+
+              const response = await axios.post(
+                `${API_URL}/request-forms/${formId}/review-document/`,
+                formData,
+                {
+                  headers: {
+                    Authorization: `JWT ${token}`,
+                    "Content-Type": "multipart/form-data",
+                  },
+                }
+              );
+              console.log("PDF upload response:", response.data);
+
+              // Then approve the request
+              await handleApprove(formId);
+              toast.success(
+                `Successfully uploaded ${files.length} file(s) and approved request`
+              );
+              setShowConfirmModal(false); // Close the modal after success
+
+              // Refresh the request forms to show new certificates
+              fetchRequestForms();
+            } catch (error) {
+              console.error("Error uploading PDF:", error);
+              const errorMessage =
+                error.response?.data?.error ||
+                error.response?.data?.detail ||
+                "Failed to upload PDF. Please try again.";
+              toast.error(errorMessage);
+            } finally {
+              setProcessingId(null);
+            }
+          },
+          showTextInput: false,
+          showFileUpload: true,
+          confirmButtonLabel: "Upload & Approve",
+        });
+        setShowConfirmModal(true);
+        break;
+      case "reject":
+        setModalConfig({
+          title: "Confirm Rejection",
+          message: "Please provide a reason for rejection:",
+          action: (message) => handleReject(formId, message),
+          showTextInput: true,
+          textInputLabel: "Rejection Message",
+        });
+        setShowConfirmModal(true);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleCloseModal = () => {
+    setShowConfirmModal(false);
+    setModalConfig({
+      title: "",
+      message: "",
+      action: null,
+      showTextInput: false,
+      textInputLabel: "",
+      showFileUpload: false,
+      confirmButtonLabel: "Confirm",
+    });
+  };
+
+  const handleReview = async (requestId) => {
+    setProcessingId(requestId);
+    try {
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+      const response = await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/review/`,
+        {},
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      if (response.status === 200) {
+        const reviewer = response.data.reviewer;
+
+        // First mark the form as having just changed status
+        setRequestForms((prevForms) =>
+          prevForms.map((form) =>
+            form.id === requestId
+              ? { ...form, status_just_changed: true }
+              : form
+          )
+        );
+
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
           ...form,
           reviewer:
             form.status === "on_review"
@@ -124,78 +332,31 @@ const RequestFormsList = ({ filter = "Pending" }) => {
                   username: form.rejected_by_username,
                 }
               : null,
-        };
-      });
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
 
-      console.log("Transformed forms:", formsWithInfo);
-      setRequestForms(formsWithInfo);
-    } catch (error) {
-      console.error("Error fetching request forms:", error);
-      if (error.response) {
-        console.log("Error response:", error.response);
-        console.log("Error status:", error.response.status);
-        console.log("Error data:", error.response.data);
-      }
-      setError("Failed to load request forms. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
+        setRequestForms(mappedForms);
 
-  const handleReview = async (requestId) => {
-    setProcessingId(requestId);
-    try {
-      const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
+        handleActionSuccess("Request form marked for review successfully");
 
-      console.log("Sending review request:", {
-        url: `${API_URL}/admin/request-forms/${requestId}/review/`,
-      });
-
-      const response = await axios.post(
-        `${API_URL}/admin/request-forms/${requestId}/review/`,
-        {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
+        // Call onStatusChange multiple times to ensure counts update
+        if (onStatusChange) {
+          await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
         }
-      );
 
-      console.log("Review response:", response.data);
-
-      if (response.status === 200) {
-        const reviewer = response.data.reviewer;
-        console.log("Setting reviewer info:", reviewer);
-
-        // Update the local state with the reviewer information from the response
-        setRequestForms((prevForms) =>
-          prevForms.map((form) =>
-            form.id === requestId
-              ? {
-                  ...form,
-                  status: "on_review",
-                  reviewer: {
-                    id: reviewer.staff_id,
-                    name: reviewer.staff_name,
-                    username: reviewer.staff_username,
-                  },
-                }
-              : form
-          )
-        );
-        setSuccessMessage("Request form marked for review successfully");
-        setShowSuccessModal(true);
+        // Close the modal after successful review
+        setShowConfirmModal(false);
       }
     } catch (error) {
-      console.error("Error marking request for review:", error);
-      if (error.response?.data) {
-        console.log("Error details:", error.response.data);
-      }
+      console.error("Error reviewing request form:", error);
+      toast.error("Failed to review request form. Please try again.");
     } finally {
       setProcessingId(null);
     }
@@ -207,109 +368,175 @@ const RequestFormsList = ({ filter = "Pending" }) => {
       const token =
         localStorage.getItem("staffAccessToken") ||
         localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
-
-      console.log("Sending approval request for form:", requestId);
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/approve/`,
         {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
+        { headers: { Authorization: `JWT ${token}` } }
       );
-
-      console.log("Approval response:", response.data);
-
       if (response.status === 200) {
-        const approver = response.data.approver;
-        console.log("Setting approver info:", approver);
-
-        // Update the local state with the approver information from the response
+        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "approved",
-                  approver: {
-                    id: approver.staff_id,
-                    name: approver.staff_name,
-                    username: approver.staff_username,
-                  },
-                }
+              ? { ...form, status_just_changed: true }
               : form
           )
         );
-        setSuccessMessage("Request form approved successfully");
-        setShowSuccessModal(true);
+
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
+
+        setRequestForms(mappedForms);
+
+        handleActionSuccess("Request form approved successfully");
+
+        // Call onStatusChange multiple times to ensure counts update
+        if (onStatusChange) {
+          await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
+        }
       }
     } catch (error) {
       console.error("Error approving request form:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
-      }
+      toast.error("Failed to approve request form");
     } finally {
       setProcessingId(null);
     }
   };
 
-  const handleReject = async (requestId) => {
+  const handleReject = async (requestId, message) => {
+    if (!message?.trim()) {
+      toast.error("Please provide a rejection message");
+      return;
+    }
+
     setProcessingId(requestId);
     try {
       const token =
         localStorage.getItem("staffAccessToken") ||
         localStorage.getItem("adminAccessToken");
-      if (!token) {
-        throw new Error("No staff/admin authentication token found");
-      }
-
-      console.log("Sending approval request for form:", requestId);
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
-        {},
-        {
-          headers: {
-            Authorization: `JWT ${token}`,
-          },
-        }
+        { rejection_message: message },
+        { headers: { Authorization: `JWT ${token}` } }
       );
 
-      console.log("Reject response:", response.data);
-
       if (response.status === 200) {
-        const rejecter = response.data.rejecter;
-        console.log("Setting rejecter info:", rejecter);
-
-        // Update the local state with the rejecter information from the response
+        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
-              ? {
-                  ...form,
-                  status: "rejected",
-                  rejected_by: {
-                    id: rejecter.staff_id,
-                    name: rejecter.staff_name,
-                    username: rejecter.staff_username,
-                  },
-                  rejected_by_id: rejecter.staff_id,
-                  rejected_by_name: rejecter.staff_name,
-                  rejected_by_username: rejecter.staff_username,
-                }
+              ? { ...form, status_just_changed: true }
               : form
           )
         );
-        setSuccessMessage("Request form rejected successfully");
-        setShowSuccessModal(true);
+
+        // Then refresh the request forms to get updated read status
+        const updatedForms = await axios.get(
+          `${API_URL}/admin/request-forms/`,
+          {
+            headers: { Authorization: `JWT ${token}` },
+          }
+        );
+
+        // Map the response data and preserve status_just_changed
+        const mappedForms = updatedForms.data.request_forms.map((form) => ({
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          review_documents: form.geo_hazard_certificates || [],
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: form.id === requestId ? true : false,
+        }));
+
+        setRequestForms(mappedForms);
+
+        handleActionSuccess("Request form rejected successfully");
+        handleCloseModal();
+
+        // Call onStatusChange multiple times to ensure counts update
+        if (onStatusChange) {
+          await onStatusChange();
+          // Call again after a short delay to ensure backend has updated
+          setTimeout(async () => {
+            await onStatusChange();
+          }, 500);
+        }
       }
     } catch (error) {
       console.error("Error rejecting request form:", error);
-      if (error.response) {
-        console.error("Error response:", error.response.data);
+      if (error.response?.status === 401) {
+        toast.error("Your session has expired. Please log in again.");
+      } else {
+        toast.error(
+          error.response?.data?.error ||
+            error.response?.data?.detail ||
+            "Failed to reject request form"
+        );
       }
     } finally {
       setProcessingId(null);
@@ -334,13 +561,81 @@ const RequestFormsList = ({ filter = "Pending" }) => {
     }
   };
 
-  const handleViewDetails = (form) => {
+  const handlePdfDownload = async (documentId) => {
+    try {
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+      const response = await axios.get(
+        `${API_URL}/geohazard-certificates/${documentId}/download/`,
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+          responseType: "blob",
+        }
+      );
+
+      // Create blob link to download
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "geohazard-certificate.pdf");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      // Clean up the URL
+      window.URL.revokeObjectURL(url);
+
+      // Refresh the request forms data to get updated opened_at status
+      fetchRequestForms();
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+      toast.error(
+        error.response?.data?.detail ||
+          "Failed to download PDF. Please try again."
+      );
+    }
+  };
+
+  const handleViewDetails = async (form) => {
     setSelectedForm(form);
     setIsPopupOpen(true);
+
+    // If the form is not read, mark it as read
+    if (!form.is_read) {
+      try {
+        const response = await axios.post(
+          `${API_URL}/unread-forms/${form.id}/`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken")
+              }`,
+            },
+          }
+        );
+
+        if (response.status === 200) {
+          // Update the form's read status in the local state
+          setRequestForms((prevForms) =>
+            prevForms.map((f) =>
+              f.id === form.id ? { ...f, is_read: true } : f
+            )
+          );
+        }
+      } catch (error) {
+        console.error("Error marking form as read:", error);
+      }
+    }
   };
 
   const closePopup = () => {
     setIsPopupOpen(false);
+    setSelectedForm(null);
   };
 
   const getStatusDisplay = (form) => {
@@ -350,7 +645,9 @@ const RequestFormsList = ({ filter = "Pending" }) => {
       case "on_review":
         return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
       case "approved":
-        return `Approved (By: ${form.approver?.name || "Unknown Staff"})`;
+        return `Approved (By: ${
+          form.approved_by?.name || form.approved_by_name || "Unknown Staff"
+        })`;
       case "rejected":
         return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`;
       default:
@@ -384,268 +681,422 @@ const RequestFormsList = ({ filter = "Pending" }) => {
     }
   };
 
-  const handleActionClick = (action, formId) => {
-    switch (action) {
-      case "review":
-        setModalConfig({
-          title: "Confirm Review",
-          message: "Are you sure you want to mark this request for review?",
-          action: () => handleReview(formId),
-        });
-        break;
-      case "approve":
-        setModalConfig({
-          title: "Confirm Approval",
-          message: "Are you sure you want to approve this request?",
-          action: () => handleApprove(formId),
-        });
-        break;
-      case "reject":
-        setModalConfig({
-          title: "Confirm Rejection",
-          message: "Are you sure you want to reject this request?",
-          action: () => handleReject(formId),
-        });
-        break;
-      default:
-        return;
-    }
-    setShowConfirmModal(true);
+  const handleActionClick = async (formId, action) => {
+    console.log(
+      "handleActionClick called with formId:",
+      formId,
+      "and action:",
+      action
+    );
+    handleAction(action, formId);
   };
 
-  const confirmAction = () => {
-    if (modalConfig.action) {
-      modalConfig.action();
-    }
-    setShowConfirmModal(false);
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <FaSpinner className="animate-spin text-4xl text-[#213555]" />
-      </div>
-    );
-  }
+  const handleReadUnread = async (formId, currentReadStatus) => {
+    try {
+      const response = await axios.post(
+        `${API_URL}/unread-forms/${formId}/`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${
+              localStorage.getItem("staffAccessToken") ||
+              localStorage.getItem("adminAccessToken")
+            }`,
+          },
+        }
+      );
 
-  if (error) {
-    return (
-      <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
-    );
-  }
+      if (response.status === 200) {
+        // Update the form's read status in the local state
+        setRequestForms((prevForms) =>
+          prevForms.map((form) =>
+            form.id === formId ? { ...form, is_read: !currentReadStatus } : form
+          )
+        );
 
-  if (filteredForms.length === 0) {
-    return (
-      <div className="bg-gray-100 p-6 rounded-md text-center">
-        <p className="text-gray-600">
-          No {filter.toLowerCase()} request forms found.
-        </p>
-      </div>
-    );
-  }
+        toast.success(
+          currentReadStatus ? "Marked as unread" : "Marked as read"
+        );
+      }
+    } catch (error) {
+      console.error("Error updating read status:", error);
+      toast.error("Failed to update read status");
+    }
+  };
+
+  const handleDropdownClick = (formId, event) => {
+    const rect = event.target.getBoundingClientRect();
+    dropdownPosition.current = {
+      x: rect.left + rect.width,
+      y: rect.top + rect.height,
+    };
+    setActiveDropdown(activeDropdown === formId ? null : formId);
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        !event.target.closest(".dropdown-menu") &&
+        !event.target.closest(".dropdown-trigger")
+      ) {
+        setActiveDropdown(null);
+      }
+    };
+
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
 
   return (
-    <>
-      {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 ease-in-out">
-          <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-lg transform transition-all duration-300 ease-in-out relative">
-            <button
-              onClick={() => {
-                setShowSuccessModal(false);
-                setSuccessMessage("");
-              }}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-500 transition-colors"
-            >
-              <FaTimes className="text-xl" />
-            </button>
-            <div className="mb-4">
-              <FaCheckCircle className="text-green-500 text-6xl mx-auto" />
+    <div className="relative mx-auto px-4 py-8">
+      <Toaster position="top-right" />
+      <div className="flex flex-col">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center space-x-2">
+            <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
+              Request Forms
+            </h2>
+          </div>
+          <div className="flex items-center space-x-4">
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search by name, email, or index code"
+                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
-            <div className="">
-              <p className="text-center text-gray-700 font-medium text-lg leading-relaxed">
+          </div>
+        </div>
+        {activeDropdown !== null && (
+          <div
+            className="fixed z-50"
+            style={{
+              top: dropdownPosition.current.y,
+              left: dropdownPosition.current.x,
+            }}
+          >
+            <div className="dropdown-menu bg-white rounded-md shadow-lg py-1 w-48">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const form = filteredForms.find(
+                    (f) => f.id === activeDropdown
+                  );
+                  if (form) {
+                    handleReadUnread(form.id, form.is_read);
+                  }
+                  setActiveDropdown(null);
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
+              >
+                {filteredForms.find((f) => f.id === activeDropdown)?.is_read ? (
+                  <>
+                    <FaEnvelope className="mr-2" />
+                    Mark as Unread
+                  </>
+                ) : (
+                  <>
+                    <FaEnvelopeOpen className="mr-2" />
+                    Mark as Read
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+        {/* Confirmation Modal */}
+        <ConfirmationModal
+          isOpen={showConfirmModal}
+          onClose={() => {
+            setShowConfirmModal(false);
+          }}
+          onConfirm={modalConfig.action}
+          title={modalConfig.title}
+          message={modalConfig.message}
+          showTextInput={modalConfig.showTextInput}
+          textInputLabel={modalConfig.textInputLabel}
+          showFileUpload={modalConfig.showFileUpload}
+          confirmButtonLabel={modalConfig.confirmButtonLabel}
+        />
+
+        {/* Success Modal */}
+        {showSuccessModal && (
+          <div className="fixed inset-0 flex items-center justify-center z-[60]">
+            <div className="fixed inset-0 bg-black opacity-30"></div>
+            <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
+              <div className="flex items-center justify-center mb-4 text-green-600">
+                <FaCheckCircle className="text-4xl" />
+              </div>
+              <h3 className="text-lg font-medium text-center mb-4">
                 {successMessage}
-              </p>
+              </h3>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <FaSpinner className="animate-spin text-4xl text-[#213555]" />
-        </div>
-      ) : error ? (
-        <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
-      ) : filteredForms.length === 0 ? (
-        <div className="bg-gray-100 p-6 rounded-md text-center">
-          <p className="text-gray-600">
-            No {filter.toLowerCase()} request forms found.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow-md overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Index Code
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Client Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Transaction Type
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Date Submitted
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredForms.map((form) => (
-                  <tr
-                    key={form.id}
-                    className="hover:bg-gray-50 cursor-pointer"
-                    onClick={() => handleViewDetails(form)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div
-                        className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                          form.status
-                        )}`}
-                      >
-                        {getStatusDisplay(form)}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm font-medium text-gray-900">
-                        {form.index_code}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
-                        {form.user_name || "Unknown User"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
-                        {form.user_email || "Not specified"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
-                        {form.transaction_type || "Not specified"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="text-sm text-gray-900">
-                        {new Date(form.created_at).toLocaleDateString()}{" "}
-                        {new Date(form.created_at).toLocaleTimeString()}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="flex justify-center space-x-2">
-                        {form.status === "pending" && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation(); // Prevent row click event
-                              handleActionClick("review", form.id);
-                            }}
-                            disabled={processingId === form.id}
-                            className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
-                            title="Mark for Review"
-                          >
-                            {processingId === form.id ? (
-                              <FaSpinner className="animate-spin" />
-                            ) : (
-                              <FaSearchPlus />
-                            )}
-                          </button>
-                        )}
-
-                        {form.status === "on_review" && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation(); // Prevent row click event
-                              handleActionClick("approve", form.id);
-                            }}
-                            disabled={processingId === form.id}
-                            className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                            title="Approve"
-                          >
-                            {processingId === form.id ? (
-                              <FaSpinner className="animate-spin" />
-                            ) : (
-                              <FaCheck />
-                            )}
-                          </button>
-                        )}
-
-                        {(form.status === "pending" ||
-                          form.status === "on_review") && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation(); // Prevent row click event
-                              handleActionClick("reject", form.id);
-                            }}
-                            disabled={processingId === form.id}
-                            className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                            title="Reject"
-                          >
-                            {processingId === form.id ? (
-                              <FaSpinner className="animate-spin" />
-                            ) : (
-                              <FaTimes />
-                            )}
-                          </button>
-                        )}
-
-                        {form.status === "approved" && (
-                          <span className="text-gray-400">
-                            Approved
-                          </span>
-                        )}
-
-                        {form.status === "rejected" && (
-                          <span className="text-gray-400">Rejected</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {loading ? (
+          <div className="flex justify-center items-center h-64">
+            <FaSpinner className="animate-spin text-4xl text-[#213555]" />
           </div>
+        ) : error ? (
+          <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
+        ) : filteredForms.length === 0 ? (
+          <div className="bg-gray-100 p-6 rounded-md text-center">
+            <p className="text-gray-600">
+              No {filter.toLowerCase()} request forms found.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg shadow-md overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Index Code
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Client Name
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Email
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Transaction Type
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Date Submitted
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredForms.map((form) => (
+                    <tr
+                      key={form.id}
+                      onClick={() => handleViewDetails(form)}
+                      // Add cursor-pointer to make the cursor a pointer on hover
+                      className={`border-b hover:bg-gray-50 cursor-pointer ${
+                        form.is_read ? "" : "font-semibold bg-gray-100"
+                      } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center space-x-2">
+                          <span
+                            className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                              form.status
+                            )}`}
+                          >
+                            {getStatusDisplay(form)}
+                          </span>
+                          {!form.is_read && (
+                            <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">
+                              New
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.index_code}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.user_name || "Unknown User"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.user_email || "Not specified"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.transaction_type || "Not specified"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {new Date(form.created_at).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div className="flex justify-center space-x-2">
+                          {form.status === "pending" && (
+                            <button
+                              key={`review-${form.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation(); // Prevent row click event
+                                handleActionClick(form.id, "review");
+                              }}
+                              disabled={processingId === form.id}
+                              className="text-blue-600 hover:text-blue-900 disabled:opacity-50"
+                              title="Mark for Review"
+                            >
+                              {processingId === form.id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaSearchPlus />
+                              )}
+                            </button>
+                          )}
 
-          {/* Shapefile Detail Popup */}
-          <ShapefileDetailPopup
-            isOpen={isPopupOpen}
-            onClose={closePopup}
-            requestFormId={selectedForm?.id}
-            onDownload={handleDownload}
-          />
-        </div>
-      )}
+                          {form.status === "on_review" && (
+                            <>
+                              <button
+                                key={`approve-${form.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation(); // Prevent row click event
+                                  handleActionClick(form.id, "approve");
+                                }}
+                                disabled={processingId === form.id}
+                                className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
+                                title="Approve"
+                              >
+                                {processingId === form.id ? (
+                                  <FaSpinner className="animate-spin" />
+                                ) : (
+                                  <FaCheck />
+                                )}
+                              </button>
+                              <button
+                                key={`reject-${form.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation(); // Prevent row click event
+                                  handleActionClick(form.id, "reject");
+                                }}
+                                disabled={processingId === form.id}
+                                className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                                title="Reject"
+                              >
+                                {processingId === form.id ? (
+                                  <FaSpinner className="animate-spin" />
+                                ) : (
+                                  <FaTimes />
+                                )}
+                              </button>
+                            </>
+                          )}
 
-      {/* Confirmation Modal */}
-      <ConfirmationModal
-        isOpen={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
-        onConfirm={confirmAction}
-        title={modalConfig.title}
-        message={modalConfig.message}
-      />
-    </>
+                          {form.status === "approved" && (
+                            <span className="text-gray-400">
+                              {form.geo_hazard_certificates?.length > 0
+                                ? form.geo_hazard_certificates[0].opened_at
+                                  ? `Opened: ${new Date(
+                                      form.geo_hazard_certificates[0].opened_at
+                                    ).toLocaleString("en-US", {
+                                      year: "numeric",
+                                      month: "long",
+                                      day: "2-digit",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}`
+                                  : "Not Yet Opened"
+                                : "Pending Certificate"}
+                            </span>
+                          )}
+
+                          {form.status === "rejected" && (
+                            <div className="mt-2">
+                              <p className="text-sm text-red-500 font-semibold">
+                                Rejected
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div className="flex justify-center space-x-2">
+                          {form.review_documents?.map((doc) => (
+                            <button
+                              key={`download-${doc.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePdfDownload(doc.id);
+                              }}
+                              className="mx-1"
+                              title={`Download ${
+                                doc.document_type === "geohazard_certificate"
+                                  ? "Geohazard Certificate"
+                                  : "Rejection"
+                              } PDF`}
+                            ></button>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div className="flex justify-center">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDropdownClick(form.id, e);
+                            }}
+                            className="dropdown-trigger text-gray-600 hover:text-gray-800 p-1 rounded-full hover:bg-gray-100"
+                          >
+                            <FaEllipsisV size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Shapefile Detail Popup */}
+            <ShapefileDetailPopup
+              isOpen={isPopupOpen}
+              onClose={closePopup}
+              requestFormId={selectedForm?.id}
+              onDownload={handleDownload}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 

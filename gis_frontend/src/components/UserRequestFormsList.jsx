@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { API_URL, ACCESS_TOKEN } from "../constants";
-import { FaDownload, FaSpinner, FaExclamationCircle } from "react-icons/fa";
+import { FaDownload, FaSpinner, FaExclamationCircle, FaFilePdf } from "react-icons/fa";
 import UserShapefileDetailPopup from "./UserShapefileDetailPopup";
 import { usePermissions } from "../context/PermissionContext";
+import { toast } from "react-hot-toast";
 
 const UserRequestFormsList = ({ userId }) => {
   const [requestForms, setRequestForms] = useState([]);
@@ -14,7 +15,7 @@ const UserRequestFormsList = ({ userId }) => {
   const { hasPermission, isAdmin, isStaff } = usePermissions();
 
   useEffect(() => {
-    if (hasPermission('view_requests')) {
+    if (hasPermission("view_requests")) {
       fetchRequestForms();
     } else {
       setError("You don't have permission to view request forms");
@@ -63,41 +64,69 @@ const UserRequestFormsList = ({ userId }) => {
     }
   };
 
-  const handleDownload = async (requestId) => {
-    if (!hasPermission('approve_requests') && !isAdmin) {
-      alert("You don't have permission to download request forms");
-      return;
-    }
-
+  const handlePdfDownload = async (requestForm) => {
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
       if (!token) {
-        throw new Error("Authentication token not found");
+        toast.error("Please log in to download PDFs");
+        return;
+      }
+
+      // Get the latest geohazard certificate document
+      const geohazardDocs = requestForm.geohazard_documents || [];
+      const latestDoc = geohazardDocs[geohazardDocs.length - 1];
+      
+      if (!latestDoc) {
+        toast.error("No geohazard certificate found");
+        return;
       }
 
       const response = await axios.get(
-        `${API_URL}/export-polygons/${requestId}/shapefile/`,
+        `${API_URL}/review-documents/${latestDoc.id}/download/`,
         {
           headers: {
             Authorization: `JWT ${token}`,
           },
-          responseType: "blob",
+          responseType: 'blob',
         }
       );
 
-      // Create a blob URL for the downloaded file
-      const blob = new Blob([response.data], { type: "application/zip" });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
+      // Get the filename from the Content-Disposition header if available
+      let filename;
+      if (latestDoc.file) {
+        // Extract just the filename from the URL/path
+        filename = latestDoc.file.split('/').pop().replace(/^http___[^_]+_/, '');
+      } else {
+        filename = `${requestForm.index_code}.pdf`;
+      }
+      
+      const contentDisposition = response.headers['content-disposition'];
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (filenameMatch && filenameMatch[1]) {
+          // Clean up the filename by removing quotes and get just the filename
+          filename = filenameMatch[1].replace(/['"]/g, '').split('/').pop();
+        }
+      }
+
+      // Create a URL for the blob and trigger download
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
       link.href = url;
-      link.setAttribute("download", `request_form_${requestId}_polygons.zip`);
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       link.remove();
+
+      // Clean up the URL
       window.URL.revokeObjectURL(url);
+
+      // Refresh the request forms data to get updated opened_at status
+      fetchRequestForms();
+      
     } catch (error) {
-      console.error("Error downloading shapefile:", error);
-      alert("Failed to download shapefile. Please try again.");
+      console.error('Error downloading PDF:', error);
+      toast.error("Failed to download PDF. Please try again.");
     }
   };
 
@@ -116,7 +145,7 @@ const UserRequestFormsList = ({ userId }) => {
       pending: "Pending",
       approved: "Approved",
       rejected: "Rejected",
-      on_review: "On Review",
+      on_review: "Under Review",
     };
     return statusMap[status] || status;
   };
@@ -164,100 +193,105 @@ const UserRequestFormsList = ({ userId }) => {
 
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
-          <tr>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Status
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Index Code
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Assessor
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Date Submitted
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Actions
-            </th>
-            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-              
-            </th>
-          </tr>
-        </thead>
-        <tbody className="bg-white divide-y divide-gray-200">
-          {requestForms.map((form) => (
-            <tr key={form.id} className="hover:bg-gray-50">
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div
-                  className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                    form.status
-                  )}`}
-                >
-                  {getStatusText(form.status)}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm font-medium text-gray-900">
-                  {form.index_code}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm text-gray-900">
-                  {form.assessor || "Not assigned"}
-                </div>
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-center">
-                <div className="text-sm text-gray-900">
-                  {form.date_submitted || (form.created_at ? new Date(form.created_at).toLocaleString() : 'N/A')}
-                </div>
-              </td>
-
-
-              {/* If approved na sa admin, mahimo dapat ni siya og download PDF */}
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                {form.status === "approved" && form.pdf_file ? (
-                  <button
-                    onClick={() => handleDownload(form.id)}
-                    className="text-blue-600 hover:text-blue-900 mr-3 flex items-center"
-                  >
-                    <FaDownload className="mr-1" /> Download
-                  </button>
-                ) : (
-                  <span className="text-gray-400">
-                    {form.status === "pending" ? "Waiting for Review" : "Processing"}
-                  </span>
-                )}
-              </td>
-
-
-
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                <div className="flex justify-center space-x-4 items-center">
-                  <button
-                    onClick={() => handleViewDetails(form)}
-                    className="text-blue-600 hover:text-blue-900 hover:underline"
-                  >
-                    See Details
-                  </button>
-                  
-                  {form.status === "approved" && (
-                    <button
-                      onClick={() => handleDownload(form.id)}
-                      className="text-blue-600 hover:text-blue-900"
-                      title="Download"
-                    >
-                      <FaDownload />
-                    </button>
-                  )}
-                </div>
-              </td>
+      <div className="overflow-y-auto max-h-[330px]">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50 sticky top-0">
+            <tr>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Status
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Index Code
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Assessor
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Date Submitted
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Actions
+              </th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {requestForms.map((form) => (
+              <tr key={form.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div
+                    className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                      form.status
+                    )}`}
+                  >
+                    {getStatusText(form.status)}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm font-medium text-gray-900">
+                    {form.index_code}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  <div className="text-sm text-gray-900">
+                    {form.reviewing_staff_name || form.approved_by_name || "--"}
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-center">
+                  {form.date_submitted ? (
+                    <>
+                      {new Date(form.date_submitted).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </>
+                  ) : (
+                    <div className="text-sm text-gray-900">N/A</div>
+                  )}
+                </td>
+
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 flex items-center justify-center">
+                  {form.status === "approved" ? (
+                    form.geohazard_documents?.length > 0 ? (
+                      <button
+                        onClick={() => handlePdfDownload(form)}
+                        className="text-blue-600 hover:text-blue-900 flex items-center"
+                        title="Download Geohazard Certificate"
+                      >
+                        <FaFilePdf className="mr-1" /> Download PDF
+                      </button>
+                    ) : (
+                      <span className="text-gray-400">Pending Certificate</span>
+                    )
+                  ) : (
+                    <span className="text-gray-400">
+                      {form.status === "pending"
+                        ? "Waiting for Review"
+                        : form.status === "rejected"
+                        ? "Rejected"
+                        : form.status === "on_review"
+                        ? "Under Review"
+                        : "Processing"}
+                    </span>
+                  )}
+                </td>
+
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                  <div className="flex justify-center space-x-4 items-center">
+                    <button
+                      onClick={() => handleViewDetails(form)}
+                      className="text-blue-600 hover:text-blue-900 hover:underline"
+                    >
+                      See Details
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {isPopupOpen && selectedFormId && (
         <UserShapefileDetailPopup

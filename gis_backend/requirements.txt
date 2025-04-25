@@ -1,12 +1,12 @@
 asgiref
-django==4.2.5
-django-cors-headers==4.2.0
-djangorestframework==3.14.0
-djangorestframework-simplejwt==5.3.0
+django
+django-cors-headers
+djangorestframework
+djangorestframework-simplejwt
 PyJWT
 pytz
 sqlparse
-psycopg2-binary==2.9.7
+psycopg2-binary
 python-dotenv
 djoser
 django-environ
@@ -15,12 +15,12 @@ python-decouple
 django-leaflet
 django-geojson
 djangorestframework-gis
-shapely==2.0.1
-requests==2.31.0
-geopandas==0.13.2
-fiona==1.9.4
-pyproj>=3.0.0
-pyogrio>=0.5.0
+shapely
+requests
+geopandas
+fiona
+pyproj
+pyogrio
 drf_yasg
 # For KML/KMZ support
 # fastkml>=0.11.0

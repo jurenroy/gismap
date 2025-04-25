@@ -46,6 +46,7 @@ function ProtectedRoute({ children, requiredPermission }) {
 
   // Function to check token validity
   const isTokenValid = (token) => {
+    if (!token) return false;
     try {
       const decoded = jwtDecode(token);
       const now = Date.now() / 1000;
@@ -55,39 +56,40 @@ function ProtectedRoute({ children, requiredPermission }) {
     }
   };
 
+  const checkAuth = async () => {
+    let accessToken = localStorage.getItem(ACCESS_TOKEN);
+
+    // If no access token or token is invalid, try refresh token
+    if (!accessToken || !isTokenValid(accessToken)) {
+      const refreshed = await refreshToken();
+      if (!refreshed) {
+        setIsAuthorized(false);
+        setIsLoading(false);
+        return;
+      }
+      accessToken = localStorage.getItem(ACCESS_TOKEN);
+    }
+
+    // At this point we have a valid access token
+    setIsAuthorized(true);
+    setIsLoading(false);
+  };
+
   useEffect(() => {
-    const checkAuth = async () => {
-      let accessToken = localStorage.getItem(ACCESS_TOKEN);
-
-      // If no access token, try refresh token
-      if (!accessToken) {
-        const refreshed = await refreshToken();
-        if (!refreshed) {
-          setIsAuthorized(false);
-          setIsLoading(false);
-          return;
-        }
-        accessToken = localStorage.getItem(ACCESS_TOKEN);
-      }
-
-      // Check if access token is expired
-      if (!isTokenValid(accessToken)) {
-        const refreshed = await refreshToken();
-        if (!refreshed) {
-          setIsAuthorized(false);
-          setIsLoading(false);
-          return;
-        }
-        accessToken = localStorage.getItem(ACCESS_TOKEN);
-      }
-
-      // At this point we have a valid access token
-      setIsAuthorized(true);
-      setIsLoading(false);
-    };
-
     checkAuth();
-  }, []);
+    
+    // Set up interval to periodically check token validity
+    const intervalId = setInterval(checkAuth, 60000); // Check every minute
+    
+    // Clean up interval on unmount
+    return () => clearInterval(intervalId);
+  }, [localStorage.getItem(ACCESS_TOKEN), localStorage.getItem(REFRESH_TOKEN)]);
+
+  // Immediate token validation before rendering
+  const currentAccessToken = localStorage.getItem(ACCESS_TOKEN);
+  if (!isLoading && !isTokenValid(currentAccessToken)) {
+    return <Navigate to="/" />;
+  }
 
   // Show loading spinner while checking auth or permissions
   if (isLoading || permissionsLoading) {

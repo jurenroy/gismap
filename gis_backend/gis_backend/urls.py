@@ -16,6 +16,8 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 from rest_framework_simplejwt.views import TokenRefreshView
 from api.views import (
     CustomTokenObtainPairView, 
@@ -25,7 +27,10 @@ from api.views import (
     StaffDashboardView,
     StaffRegistrationView,
     StaffApprovalView,
-    ApprovedStaffView
+    ApprovedStaffView,
+    UnreadFormsView,
+    MapTemplateViewSet,
+    TemplateReceiptViewSet
 )
 from rest_framework.routers import DefaultRouter
 from rest_framework import permissions
@@ -48,6 +53,8 @@ schema_view = get_schema_view(
 
 router = DefaultRouter()
 router.register("users", CustomUserViewSet, basename="users")
+router.register("map-templates", MapTemplateViewSet, basename="map-templates")
+router.register("template-receipts", TemplateReceiptViewSet, basename="template-receipts")
 router.register(r'polygons', PolygonViewSet)
 
 urlpatterns = [
@@ -76,8 +83,12 @@ urlpatterns = [
     path('staff/approved/', ApprovedStaffView.as_view(), name='staff-approved'),
     path('staff/approved/<int:user_id>/', ApprovedStaffView.as_view(), name='staff-toggle-status'),
 
+    # Unread forms routes
+    path('api/unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
+    path('api/unread-forms/<uuid:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
+
     # API Documentation
     path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
-]
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

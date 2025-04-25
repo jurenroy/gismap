@@ -62,7 +62,7 @@ api.interceptors.request.use(
         if (!isPublicEndpoint) {
             const token = getAuthToken(config);
             if (token) {
-                config.headers.Authorization = `Bearer ${token}`;
+                config.headers.Authorization = `JWT ${token}`;
             }
         }
 
@@ -104,7 +104,7 @@ api.interceptors.response.use(
                         }
                         
                         // Update the failed request's Authorization header
-                        originalRequest.headers.Authorization = `Bearer ${response.data.access}`;
+                        originalRequest.headers.Authorization = `JWT ${response.data.access}`;
                         
                         // Retry the original request
                         return api(originalRequest);

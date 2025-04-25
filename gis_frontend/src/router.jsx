@@ -1,4 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import GuestHomepage from "./pages/Guest/GuestHomepage.jsx";
+import GuestMapTemplates from "./pages/Guest/MapTemplates/GuestMapTemplates.jsx";
+import StaffMapTemplates from "./pages/Staff/MapTemplates/StaffMapTemplates.jsx";
 import UserMapPage from "./pages/User/UserMapPage.jsx";
 import Dashboard from "./pages/User/UserDashboard.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
@@ -15,6 +18,7 @@ import ActivationPending from "./waitingPages/ActivationPending.jsx";
 import ActivateAccountPage from "./waitingPages/ActivateAccountPage.jsx";
 import ResetPassword from "./pages/ResetPassword/ResetPassword.jsx";
 import ResetPasswordConfirm from "./pages/ResetPassword/ResetPasswordConfirm.jsx";
+import StaffGuestOrders from "./pages/Staff/MapTemplates/StaffGuestOrders.jsx";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
 function Logout() {
@@ -51,6 +55,36 @@ function RegisterAndLogout() {
 }
 
 const router = createBrowserRouter([
+
+  // GUEST ROUTINGS
+  {
+    path: "/guest",
+    element: <GuestHomepage />,
+  },
+  {
+    path: "/guest/map-templates",
+    element: <GuestMapTemplates />,
+  },
+
+  // STAFF MAP TEMPLATES
+  {
+    path: "/staff/map-templates",
+    element: (
+      <AdminProtectedRoute>
+        <StaffMapTemplates />
+      </AdminProtectedRoute>
+    ),
+  },
+  // STAFF GUEST ORDERS
+  {
+    path: "/staff/guest-orders",
+    element: (
+      <AdminProtectedRoute>
+        <StaffGuestOrders />
+      </AdminProtectedRoute>
+    ),
+  },
+
   // USER ROUTINGS
   {
     path: "/",

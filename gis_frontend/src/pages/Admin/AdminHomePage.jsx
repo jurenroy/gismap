@@ -16,18 +16,15 @@ import {
   FaTimesCircle,
   FaCog,
   FaTimes,
-  FaToggleOn,
-  FaToggleOff,
   FaCalendar,
   FaCalendarDay,
   FaChartBar,
-  FaUserCheck,
-  FaLock,
-  FaLockOpen,
+  FaSearch,
+  FaUserCircle,
+  FaQuestionCircle,
 } from "react-icons/fa";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
-import RequestFormsList from "../../components/RequestFormsList";
 import Switch from "react-switch";
 
 // Navigation Bar Component
@@ -42,26 +39,78 @@ const NavBar = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-
-  useEffect(() => {
-    const name = localStorage.getItem("admin_name") || "Admin";
-    setAdminName(name);
-  }, []);
-
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const profileRef = React.createRef(null);
 
   const handleLogout = () => {
-    // Clear all auth data
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
     localStorage.removeItem("adminAccessToken");
     localStorage.removeItem("adminRefreshToken");
     localStorage.removeItem("adminAuthData");
     navigate("/");
   };
 
+  const cancelLogout = () => {
+    setShowLogoutConfirm(false);
+  };
+
+  const handleProfileClick = (e) => {
+    e.stopPropagation();
+    setShowProfile(!showProfile);
+  };
+
+  const closeProfile = () => {
+    setShowProfile(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        closeProfile();
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem(ACCESS_TOKEN);
+    if (token) {
+      try {
+        // Extract the user_id from the JWT token
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(window.atob(base64));
+        const userId = payload.user_id;
+
+        // Fetch user details from the API
+        api
+          .get(`/auth/users/${userId}/`)
+          .then((response) => {
+            setAdminName(response.data.username || "Admin");
+          })
+          .catch((error) => {
+            console.error("Error fetching admin details:", error);
+            setAdminName("Admin");
+          });
+      } catch (error) {
+        console.error("Error parsing JWT token:", error);
+        setAdminName("Admin");
+      }
+    }
+  }, []);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
   return (
-    <nav className="bg-[#D8C4B6] shadow-md px-2 sm:px-4 py-1">
+    <nav className="bg-[#D8C4B6] shadow-md px-2 sm:px-4 py-1 sticky top-0 z-50">
       <div className="flex justify-between items-center">
-        {/* Logo */}
         <div className="flex items-center">
           <img
             src="../src/assets/logofinal.png"
@@ -69,16 +118,12 @@ const NavBar = () => {
             className="ml-2 h-[40px] sm:h-[50px] w-auto"
           />
         </div>
-
-        {/* Mobile Menu Button */}
         <button
           className="md:hidden p-2"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
         >
           <FaBars className="text-[#213555] text-xl" />
         </button>
-
-        {/* Right Side Items */}
         <div
           className={`${
             showMobileMenu
@@ -86,8 +131,7 @@ const NavBar = () => {
               : "hidden"
           } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
         >
-          {/* Notifications */}
-          <div className="relative p-2 md:p-0">
+          {/* <div className="relative p-2 md:p-0">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               className="p-2 w-10 h-10 hover:bg-gray-100 rounded-full relative"
@@ -99,8 +143,6 @@ const NavBar = () => {
                 </span>
               )}
             </button>
-
-            {/* Notifications Dropdown */}
             {showNotifications && (
               <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg py-2 z-50">
                 {notifications.map((notification) => (
@@ -121,13 +163,11 @@ const NavBar = () => {
                 ))}
               </div>
             )}
-          </div>
-
-          {/* Admin Profile */}
+          </div> */}
           <div className="relative p-2 md:p-0">
-            <button
-              onClick={() => setShowProfile(!showProfile)}
-              className="flex items-center space-x-3 p-2 hover:bg-gray-100 rounded-lg w-full"
+            <div
+              onClick={handleProfileClick}
+              className="flex items-center space-x-3 p-2 hover:bg-gray-100 rounded-lg w-full cursor-pointer"
             >
               <img
                 src="../src/assets/pedro-racoon.gif"
@@ -135,39 +175,113 @@ const NavBar = () => {
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full"
               />
               <div className="text-left">
-                <p className="text-sm font-bold text-[#213555]">{adminName}</p>
+                <p className="text-sm font-bold text-[#213555] truncate">
+                  {adminName}
+                </p>
                 <p className="text-xs text-[#213555]">Administrator</p>
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
-            </button>
-
-            {/* Profile Dropdown */}
+            </div>
             {showProfile && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-50">
-                <button className="w-full px-4 py-2 text-left text-[#213555] hover:bg-gray-50">
-                  Profile
-                </button>
-                <button className="w-full px-4 py-2 text-left text-[#213555] hover:bg-gray-50">
-                  Settings
-                </button>
-                <hr className="my-2" />
-                <button
-                  onClick={handleLogout}
-                  className="w-full px-4 py-2 text-left text-red-500 hover:bg-gray-50 flex items-center space-x-2"
-                >
-                  <FaSignOutAlt />
-                  <span>Logout</span>
-                </button>
+              <div
+                className="absolute right-0 mt-2 w-[240px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
+                ref={profileRef}
+              >
+                <div className="p-4 border-b">
+                  <div className="flex items-center space-x-3">
+                    <img
+                      src="../src/assets/pedro-racoon.gif"
+                      alt="Admin"
+                      className="w-12 h-12 rounded-full"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-[#213555]">
+                        {adminName}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* <div className="px-4 py-2 space-y-1">
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaUserCircle className="text-gray-500" />
+                    <span>Profile</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaCog className="text-gray-500" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaQuestionCircle className="text-gray-500" />
+                    <span>Help Center</span>
+                  </button>
+                </div>
+
+                <hr className="my-2 border-t border-gray-100" /> */}
+
+                <div className="px-4 py-2">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full px-3 py-2.5 text-left text-red-500 hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaSignOutAlt className="text-red-500" />
+                    <span>Logout</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-[#213555]">
+                Confirm Logout
+              </h3>
+              <button
+                onClick={cancelLogout}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <FaTimes className="text-lg" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <p className="text-gray-600 text-center">
+                Are you sure you want to logout? You'll be redirected to the
+                login page.
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={cancelLogout}
+                  className="px-4 py-2 text-gray-600 hover:text-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmLogout}
+                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 };
 
-// Modal Component
+// AdminDetailsModal Component
 const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
   const [permissions, setPermissions] = useState({
     certificates: false,
@@ -182,6 +296,17 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
       [permission]: !prev[permission],
     }));
   };
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
 
   if (!isOpen) return null;
 
@@ -228,7 +353,6 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
         </div>
         <div className="p-6">
           <div className="space-y-6">
-            {/* Account Details (Full Width) */}
             <div>
               <div className="flex items-center space-x-4 mb-6">
                 <img
@@ -259,60 +383,8 @@ const AdminDetailsModal = ({ isOpen, onClose, staff, onStaffAction }) => {
                 </div>
               </div>
             </div>
-
-            {/* Grid Layout for Staff Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Grant Access Section */}
-              <div className="bg-[#F5EFE7] p-4 rounded-lg">
-                <h4 className="text-lg font-semibold text-[#213555] mb-4">
-                  Grant Access
-                </h4>
-                <div className="space-y-3">
-                  {staffPermissions.map((permission) => (
-                    <div
-                      key={permission.key}
-                      className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-gray-100">
-                          {permission.icon}
-                        </div>
-                        <div>
-                          <p className="font-medium text-[#213555]">
-                            {permission.name}
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            {permission.description}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => handlePermissionToggle(permission.key)}
-                          className="relative w-12 h-6 rounded-full transition-colors cursor-pointer"
-                          style={{
-                            backgroundColor: permissions[permission.key]
-                              ? "#4CAF50"
-                              : "#ccc",
-                          }}
-                        >
-                          <span
-                            className="absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform"
-                            style={{
-                              transform: permissions[permission.key]
-                                ? "translateX(24px)"
-                                : "translateX(0)",
-                            }}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="bg-[#F5EFE7] p-4 rounded-lg">
+              <div className="bg-[#F5EFE7] p-4 rounded-lg w-full md:col-span-2">
                 <h4 className="text-lg font-semibold text-[#213555] mb-4">
                   Account Approval
                 </h4>
@@ -363,16 +435,79 @@ const AdminHomePage = () => {
   const [pendingStaff, setPendingStaff] = useState([]);
   const [approvedStaff, setApprovedStaff] = useState([]);
   const [stats, setStats] = useState({
-    totalUsers: 40689,
-    totalCertificates: 10293,
-    pendingCertificates: 9000,
-    finishedOrders: 2040,
+    totalUsers: 0,
+    totalStaffs: 0,
+    pendingCertificates: 0,
+    finishedCertificates: 0,
   });
+  const [statsLoading, setStatsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [selectedLog, setSelectedLog] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [approvedStaffSearchQuery, setApprovedStaffSearchQuery] = useState("");
+  const [activityLogs, setActivityLogs] = useState([]);
+  const [activityLogsSearchQuery, setActivityLogsSearchQuery] = useState("");
+
+  // Fetch activity logs from the backend
+  const fetchActivityLogs = async () => {
+    try {
+      const response = await api.get("/api/activity-logs/");
+      console.log("Fetched logs:", response.data);
+      setActivityLogs(response.data);
+    } catch (error) {
+      console.error(
+        "Error fetching activity logs:",
+        error.response?.data || error.message
+      );
+    }
+  };
+
+  // Filter logs based on the active filter and search query
+  const filterActivityLogs = () => {
+    const today = new Date();
+    const last7Days = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const last30Days = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    return activityLogs.filter((log) => {
+      const logDate = new Date(log.timestamp);
+      const matchesFilter = () => {
+        switch (activeFilter) {
+          case "Today":
+            return (
+              logDate.getFullYear() === today.getFullYear() &&
+              logDate.getMonth() === today.getMonth() &&
+              logDate.getDate() === today.getDate()
+            );
+          case "Last 7 Days":
+            return logDate >= last7Days;
+          case "Last 30 Days":
+            return logDate >= last30Days;
+          default:
+            return true;
+        }
+      };
+
+      const matchesSearch = activityLogsSearchQuery
+        ? (log.staff_first_name || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.staff_last_name || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.action || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase()) ||
+          (log.timestamp || "")
+            .toLowerCase()
+            .includes(activityLogsSearchQuery.toLowerCase())
+        : true;
+
+      return matchesFilter() && matchesSearch;
+    });
+  };
 
   // Fetch pending staff registrations
   const fetchPendingStaff = async () => {
@@ -394,16 +529,49 @@ const AdminHomePage = () => {
     }
   };
 
+  // Fetch system statistics
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const token = localStorage.getItem("adminAccessToken");
+      console.log(`Fetching stats with token: ${token}`); // Replaced logger.info
+      const response = await api.get("/api/admin/stats/", {
+        // Changed to /api/admin/stats/
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      console.log("Stats API Response:", response.data);
+      setStats(response.data);
+    } catch (error) {
+      console.error("Error fetching statistics:", error);
+      if (error.response) {
+        console.error("API Error Response:", error.response.data);
+      }
+      // Set default values if fetch fails
+      setStats({
+        totalUsers: 0,
+        totalStaffs: 0,
+        pendingCertificates: 0,
+        finishedCertificates: 0,
+      });
+    } finally {
+      setStatsLoading(false);
+    }
+  };
+
   // Handle staff action (approve/deny)
   const handleStaffAction = async (userId, action, permissions = {}) => {
     try {
       await api.post(`/staff/approve/${userId}/`, { action, permissions });
-      // Refresh both lists after action
       fetchPendingStaff();
       fetchApprovedStaff();
-      setSuccessMessage(`Staff registration ${
-        action === "approve" ? "approved" : "denied"
-      } successfully`);
+      fetchActivityLogs(); // Refresh logs after action
+      setSuccessMessage(
+        `Staff registration ${
+          action === "approve" ? "approved" : "denied"
+        } successfully`
+      );
       setShowSuccessModal(true);
     } catch (error) {
       console.error("Error processing staff action:", error);
@@ -416,8 +584,8 @@ const AdminHomePage = () => {
   const handleStaffLockToggle = async (userId, action) => {
     try {
       await api.post(`/staff/approved/${userId}/`, { action });
-      // Only refresh approved staff list since this doesn't affect pending staff
       fetchApprovedStaff();
+      fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
     } catch (error) {
@@ -439,10 +607,23 @@ const AdminHomePage = () => {
 
     setIsAuthorized(true);
     setIsLoading(false);
-    // Fetch both pending and approved staff
+    // Fetch both pending and approved staff, and system stats
     fetchPendingStaff();
     fetchApprovedStaff();
+    fetchStats();
+    fetchActivityLogs(); // Fetch logs on mount
   }, [navigate]);
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape" && showSuccessModal) {
+        setShowSuccessModal(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showSuccessModal]);
 
   if (isLoading) {
     return (
@@ -461,133 +642,38 @@ const AdminHomePage = () => {
     setIsModalOpen(true);
   };
 
-  const handleLogRowClick = (admin) => {
-    setSelectedLog(admin);
+  const handleLogRowClick = (log) => {
+    setSelectedLog(log);
   };
 
-  // TEST
-  const admins = [
-    {
-      id: 1,
-      name: "John Doe",
-      email: "john.doe@example.com",
-      requestedDate: "2025-03-21 14:28",
-      role: "Senior Admin",
-      department: "Certificates Department",
-      location: "Manila",
-      contact: "+63 912 345 6789",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Reports",
-          description: "Access to all system reports",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-21 14:28",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-21 14:29",
-          details:
-            "Requested additional permissions for certificate management",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-21 14:35",
-          details: "Successful login from IP: 192.168.1.100",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-21 14:40",
-          details: "Certificates permission granted by superadmin",
-        },
-        {
-          action: "Certificate Request",
-          timestamp: "2025-03-21 14:45",
-          details: "Requested certificate for user ID: 12345",
-        },
-      ],
-    },
-    {
-      id: 2,
-      name: "Jane Smith",
-      email: "jane.smith@example.com",
-      requestedDate: "2025-03-20 09:45",
-      role: "Junior Admin",
-      department: "User Management",
-      location: "Cebu",
-      contact: "+63 998 765 4321",
-      access: [
-        {
-          name: "Certificates",
-          description: "Full access to certificate management",
-          granted: false,
-        },
-        {
-          name: "Users",
-          description: "Can manage user accounts",
-          granted: false,
-        },
-        {
-          name: "Settings",
-          description: "Access to system settings",
-          granted: false,
-        },
-      ],
-      activityLog: [
-        {
-          action: "Account Created",
-          timestamp: "2025-03-20 09:45",
-          details: "Admin account created with basic access",
-        },
-        {
-          action: "Access Requested",
-          timestamp: "2025-03-20 09:46",
-          details: "Requested user management permissions",
-        },
-        {
-          action: "Login Attempt",
-          timestamp: "2025-03-20 09:50",
-          details: "Successful login from IP: 192.168.1.101",
-        },
-        {
-          action: "Permission Changed",
-          timestamp: "2025-03-20 09:55",
-          details: "Users permission granted by superadmin",
-        },
-        {
-          action: "User Management",
-          timestamp: "2025-03-20 10:00",
-          details: "Reviewed user accounts for department: User Management",
-        },
-      ],
-    },
-  ];
+  const filteredStaff = pendingStaff.filter(
+    (staff) =>
+      staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const filteredApprovedStaff = approvedStaff.filter(
+    (staff) =>
+      staff.first_name
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.last_name
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.email
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase()) ||
+      staff.phone_number
+        .toLowerCase()
+        .includes(approvedStaffSearchQuery.toLowerCase())
+  );
 
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
       <NavBar />
       <div className="mx-4 sm:mx-8 md:mx-12 lg:mx-20 pb-8">
-        {/* Header */}
         <div className="flex justify-between items-center mx-1 mb-4">
           <div className="flex items-center space-x-4">
             <h1 className="mt-10 text-xl sm:text-2xl font-bold text-[#213555]">
@@ -596,43 +682,57 @@ const AdminHomePage = () => {
           </div>
         </div>
 
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <StatCard
-            title="Total User"
-            value={stats.totalUsers.toLocaleString()}
+            title="Total User Account"
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.totalUsers || 0).toLocaleString()
+            }
             icon={<FaUsers className="text-4xl sm:text-5xl" />}
-            change="8.5% Up from yesterday"
+            // change="8.5% Up from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Total Certificate Order"
-            value={stats.totalCertificates.toLocaleString()}
+            title="Total Staff Account"
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.totalStaffs || 0).toLocaleString()
+            }
             icon={<FaBox className="text-4xl sm:text-5xl" />}
-            change="1.3% Up from past week"
+            // change="1.3% Up from past week"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Pending Certificates"
-            value={stats.pendingCertificates.toLocaleString()}
+            title="Pending Requests"
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.pendingCertificates || 0).toLocaleString()
+            }
             icon={<FaClock className="text-4xl sm:text-5xl" />}
-            change="4.3% Down from yesterday"
+            // change="4.3% Down from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
           <StatCard
-            title="Finished Order"
-            value={stats.finishedOrders.toLocaleString()}
+            title="Completed Requests"
+            value={
+              statsLoading
+                ? "Loading..."
+                : (stats.finishedCertificates || 0).toLocaleString()
+            }
             icon={<FaCheckCircle className="text-4xl sm:text-5xl" />}
-            change="1.8% Up from yesterday"
+            // change="1.8% Up from yesterday"
             color="bg-[#F5EFE7]"
             textColor="text-[#213555]"
           />
         </div>
 
-        {/* Pending Staff Registrations Section */}
         <div className="mt-12 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
@@ -641,93 +741,118 @@ const AdminHomePage = () => {
                 Pending Staff Registrations
               </h2>
             </div>
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, email, or phone"
+                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+            </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-[#213555]">
-                <tr>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Date Joined
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {pendingStaff.map((staff) => (
-                  <tr
-                    key={staff.id}
-                    className="hover:bg-gray-50 cursor-pointer"
-                    onClick={() => {
-                      setSelectedAdmin(staff);
-                      setIsModalOpen(true);
-                    }}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.first_name} {staff.last_name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.phone_number}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}{" "}
-                      ||{" "}
-                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="flex space-x-2 justify-center">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedAdmin(staff);
-                            setIsModalOpen(true);
-                          }}
-                          className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[365px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
+                    <tr>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Name
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Email
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Phone
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Date Joined
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredStaff.length === 0 && searchQuery ? (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="px-6 py-4 text-center text-gray-500"
                         >
-                          View Details
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {pendingStaff.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan="5"
-                      className="px-6 py-4 text-center text-gray-500"
-                    >
-                      No pending staff registrations
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                          No staff found matching "{searchQuery}"
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredStaff.map((staff) => (
+                        <tr
+                          key={staff.id}
+                          className="hover:bg-gray-50 cursor-pointer"
+                          onClick={() => handleRowClick(staff)}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.first_name} {staff.last_name}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.email}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.phone_number}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(staff.date_joined).toLocaleString(
+                              "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }
+                            )}{" "}
+                            ||{" "}
+                            {new Date(staff.date_joined).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              }
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedAdmin(staff);
+                                setIsModalOpen(true);
+                              }}
+                              className="bg-[#213555] text-white text-center px-3 py-1 rounded-md hover:bg-[#1a2a44] transition-colors"
+                            >
+                              View Details
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                    {filteredStaff.length === 0 && !searchQuery && (
+                      <tr>
+                        <td
+                          colSpan="5"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No pending staff registrations
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Approved Staff Accounts Section */}
-        <div className="mt-12 mb-8">
+        <div className="mt-20 mb-8">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
               <FaUsers className="text-2xl text-[#213555]" />
@@ -735,104 +860,137 @@ const AdminHomePage = () => {
                 Approved Staff Accounts
               </h2>
             </div>
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={approvedStaffSearchQuery}
+                onChange={(e) => setApprovedStaffSearchQuery(e.target.value)}
+                placeholder="Search by name, email, or phone"
+                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+            </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-[#213555]">
-                <tr>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Date Joined
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {approvedStaff.map((staff) => (
-                  <tr key={staff.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.first_name} {staff.last_name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {staff.phone_number}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      {new Date(staff.date_joined).toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}{" "}
-                      ||{" "}
-                      {new Date(staff.date_joined).toLocaleTimeString("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          staff.is_locked
-                            ? "bg-red-100 text-red-800"
-                            : "bg-green-100 text-green-800"
-                        }`}
-                      >
-                        {staff.is_locked ? "Locked" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap flex justify-center">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          checked={!staff.is_locked}
-                          onChange={() =>
-                            handleStaffLockToggle(
-                              staff.id,
-                              staff.is_locked ? "unlock" : "lock"
-                            )
-                          }
-                          onColor="#34C759"
-                          offColor="#dc3545"
-                          handleDiameter={20}
-                          className="react-switch"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {approvedStaff.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan="6"
-                      className="px-6 py-4 text-center text-white"
-                    >
-                      No approved staff accounts
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[345px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
+                    <tr>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Name
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Email
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Phone
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Date Joined
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredApprovedStaff.length === 0 &&
+                    approvedStaffSearchQuery ? (
+                      <tr>
+                        <td
+                          colSpan="6"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No staff found matching "{approvedStaffSearchQuery}"
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredApprovedStaff.map((staff) => (
+                        <tr key={staff.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.first_name} {staff.last_name}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.email}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {staff.phone_number}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(staff.date_joined).toLocaleString(
+                              "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }
+                            )}{" "}
+                            ||{" "}
+                            {new Date(staff.date_joined).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              }
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <span
+                              className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                staff.is_locked
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-green-100 text-green-800"
+                              }`}
+                            >
+                              {staff.is_locked ? "Locked" : "Active"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap flex justify-center">
+                            <div className="flex items-center space-x-2">
+                              <Switch
+                                checked={!staff.is_locked}
+                                onChange={() =>
+                                  handleStaffLockToggle(
+                                    staff.id,
+                                    staff.is_locked ? "unlock" : "lock"
+                                  )
+                                }
+                                onColor="#34C759"
+                                offColor="#dc3545"
+                                handleDiameter={20}
+                                className="react-switch"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                    {filteredApprovedStaff.length === 0 &&
+                      !approvedStaffSearchQuery && (
+                        <tr>
+                          <td
+                            colSpan="6"
+                            className="px-6 py-4 text-center text-gray-500"
+                          >
+                            No approved staff accounts
+                          </td>
+                        </tr>
+                      )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Logs Section */}
         <div>
-          <div className="flex justify-between items-center mt-10 mb-4">
+          <div className="flex justify-between items-center mt-20 mb-4">
             <div className="flex items-center space-x-2">
               <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
               <h2 className="text-2xl font-bold text-[#213555]">
@@ -840,6 +998,16 @@ const AdminHomePage = () => {
               </h2>
             </div>
             <div className="flex items-center space-x-2">
+              <div className="relative transition-all duration-300">
+                <input
+                  type="text"
+                  value={activityLogsSearchQuery}
+                  onChange={(e) => setActivityLogsSearchQuery(e.target.value)}
+                  placeholder="Search by user or action"
+                  className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                />
+                <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
+              </div>
               <button
                 onClick={() => setActiveFilter("Today")}
                 className={`px-4 py-2 rounded-lg transition-all duration-200 ${
@@ -882,125 +1050,86 @@ const AdminHomePage = () => {
             </div>
           </div>
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    User
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Action
-                  </th>
-                  <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {/*admins.map((admin) => (
-                  <tr
-                    key={admin.id}
-                    className="hover:bg-gray-50 transition-colors cursor-pointer"
-                    onClick={() => handleLogRowClick(admin)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">
-                        {admin.activityLog[0]?.timestamp || "No logs yet"}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm font-medium text-[#213555]">
-                        {admin.name}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-700">
-                        {admin.activityLog[0]?.action || "No actions yet"}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                      <p className="text-sm text-gray-600">
-                        {admin.activityLog[0]?.details || "No additional details"}
-                      </p>
-                    </td>
-                  </tr>
-                ))*/}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Activity Log Modal */}
-        {selectedLog && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
-              <div className="p-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-xl font-bold text-[#213555]">
-                    Activity History for {selectedLog.name}
-                  </h3>
-                  <button
-                    onClick={() => setSelectedLog(null)}
-                    className="text-gray-400 hover:text-gray-500"
-                  >
-                    <FaTimes className="h-6 w-6" />
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+            <div className="overflow-x-auto">
+              <div className="overflow-y-auto max-h-[330px]">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-[#213555] sticky top-0 z-10">
+                    <tr>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Staff
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Action
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Details
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filterActivityLogs().length === 0 ? (
                       <tr>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Action
-                        </th>
-                        <th className="px-6 py-3 border-b border-gray-200 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Details
-                        </th>
+                        <td
+                          colSpan="4"
+                          className="px-6 py-4 text-center text-gray-500"
+                        >
+                          No activity logs available.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {/*selectedLog.activityLog.map((log, index) => (
-                        <tr key={index} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm text-gray-700">
-                              {log.timestamp}
-                            </p>
+                    ) : (
+                      filterActivityLogs().map((log) => (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-gray-50"
+                          onClick={() => handleLogRowClick(log)}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {log.staff_first_name} {log.staff_last_name}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm font-medium text-[#213555]">
-                              {log.action}
-                            </p>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {new Date(log.timestamp).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              timeZone: "Asia/Singapore",
+                            })}{" "}
+                            ||{" "}
+                            {new Date(log.timestamp).toLocaleTimeString(
+                              "en-US",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                                timeZone: "Asia/Singapore",
+                              }
+                            )}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap border-b border-gray-200 text-center">
-                            <p className="text-sm text-gray-600">
-                              {log.details || "No additional details"}
-                            </p>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {log.action}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            {log.details}
                           </td>
                         </tr>
-                      ))*/}
-                    </tbody>
-                  </table>
-                </div>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
-        )}
+        </div>
       </div>
-      {/* Admin Details Modal */}
+
       <AdminDetailsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         staff={selectedAdmin}
         onStaffAction={handleStaffAction}
       />
-      {/* Success Modal */}
       {showSuccessModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-300 ease-in-out">
           <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-lg transform transition-all duration-300 ease-in-out relative">
@@ -1025,7 +1154,7 @@ const AdminHomePage = () => {
   );
 };
 
-// Stat Card Component
+// StatCard Component (unchanged)
 const StatCard = ({ title, value, icon, change, color, textColor }) => (
   <div className={`${color} p-4 sm:p-6 rounded-lg shadow-lg`}>
     <div className="flex justify-between items-start mb-4">
