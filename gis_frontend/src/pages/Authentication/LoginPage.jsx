@@ -17,6 +17,7 @@ import gd10 from "../../assets/carousel-pics/gd10.jpg";
 import gd11 from "../../assets/carousel-pics/gd11.jpg";
 import gd12 from "../../assets/carousel-pics/gd12.jpg";
 import gd13 from "../../assets/carousel-pics/gd13.jpg";
+import PicLang from "../../assets/carousel-pics/PicLang.png";
 
 // Simple loading spinner component
 const LoadingSpinner = () => (
@@ -24,6 +25,7 @@ const LoadingSpinner = () => (
 );
 
 const carouselImages = [
+  { image: PicLang, name: "" },
   { image: gd13, name: "MGB - X" },
   { image: gd11, name: "MGB - X" },
   { image: gd12, name: "MGB - X" },

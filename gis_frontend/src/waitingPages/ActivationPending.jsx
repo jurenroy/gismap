@@ -45,6 +45,7 @@ export default function ActivationPending() {
         <p className="text-gray-600 mb-8">
           We've sent you an activation link. Please check your email and click the link to activate your account.
         </p>
+        <p className="text-gray-600 mb-8">This link will expire in the next 15 minutes.</p>
 
         <div className="border-t border-gray-200 pt-6">
           <h2 className="text-lg font-semibold text-[#213555] mb-4">Didn't receive the email?</h2>
