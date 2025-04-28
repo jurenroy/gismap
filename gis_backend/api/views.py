@@ -3333,4 +3333,30 @@ class SendGuestOrderEmailView(APIView):
                 'message': f'Failed to send email: {str(e)}'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-            
+
+class TogglePdfDownloadView(APIView):
+    """API endpoint to toggle the PDF download feature for a request form.
+    POST /api/admin/request-forms/<form_id>/toggle-pdf-download/
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request, form_id):
+        try:
+            print("DEBUG request.data:", request.data)  # Add this line for debugging
+            request_form = get_object_or_404(RequestForm, id=form_id)
+            pdf_download_enabled = request.data.get('pdf_download_enabled', False)
+            if isinstance(pdf_download_enabled, str):
+                pdf_download_enabled = pdf_download_enabled.lower() == 'true'
+            request_form.pdf_download_enabled = pdf_download_enabled
+            request_form.save()
+            return Response({
+                'status': 'success',
+                'message': f"PDF download {'enabled' if pdf_download_enabled else 'disabled'} for request form {request_form.index_code}",
+                'pdf_download_enabled': request_form.pdf_download_enabled
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({
+                'status': 'error',
+                'message': str(e)
+            }, status=status.HTTP_400_BAD_REQUEST)
+

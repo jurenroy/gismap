@@ -254,13 +254,18 @@ const UserRequestFormsList = ({ userId }) => {
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 flex items-center justify-center">
                   {form.status === "approved" ? (
                     form.geohazard_documents?.length > 0 ? (
-                      <button
-                        onClick={() => handlePdfDownload(form)}
-                        className="text-blue-600 hover:text-blue-900 flex items-center"
-                        title="Download Geohazard Certificate"
-                      >
-                        <FaFilePdf className="mr-1" /> Download PDF
-                      </button>
+                      // Check if it's a GIR transaction type and pdf_download_enabled is false
+                      form.transaction_type === "GIR" && form.pdf_download_enabled === false ? (
+                        <span className="text-gray-400">Download Disabled</span>
+                      ) : (
+                        <button
+                          onClick={() => handlePdfDownload(form)}
+                          className="text-blue-600 hover:text-blue-900 flex items-center"
+                          title="Download Geohazard Certificate"
+                        >
+                          <FaFilePdf className="mr-1" /> Download PDF
+                        </button>
+                      )
                     ) : (
                       <span className="text-gray-400">Pending Certificate</span>
                     )

@@ -728,6 +728,42 @@ const RequestFormsList = ({
     }
   };
 
+  const handlePdfDownloadToggle = async (formId) => {
+    try {
+      setProcessingId(formId);
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+
+      console.log("Toggling PDF Download for form", formId, "to", true);
+
+      const response = await axios.post(
+        `${API_URL}/admin/request-forms/${formId}/toggle-pdf-download/`,
+        { pdf_download_enabled: true }, // Always send true
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+
+      if (response.status === 200) {
+        setRequestForms((prevForms) =>
+          prevForms.map((form) =>
+            form.id === formId ? { ...form, pdf_download_enabled: true } : form
+          )
+        );
+        toast.success("PDF download enabled for this request");
+      }
+    } catch (error) {
+      console.error("Error toggling PDF download status:", error);
+      toast.error("Failed to update PDF download status");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   const handleDropdownClick = (formId, event) => {
     const rect = event.target.getBoundingClientRect();
     dropdownPosition.current = {
@@ -1022,21 +1058,43 @@ const RequestFormsList = ({
                           )}
 
                           {form.status === "approved" && (
-                            <span className="text-gray-400">
-                              {form.geo_hazard_certificates?.length > 0
-                                ? form.geo_hazard_certificates[0].opened_at
-                                  ? `Opened: ${new Date(
-                                      form.geo_hazard_certificates[0].opened_at
-                                    ).toLocaleString("en-US", {
-                                      year: "numeric",
-                                      month: "long",
-                                      day: "2-digit",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}`
-                                  : "Not Yet Opened"
-                                : "Pending Certificate"}
-                            </span>
+                            <div className="flex items-center space-x-2">
+                              <span className="text-gray-400">
+                                {form.geo_hazard_certificates?.length > 0
+                                  ? form.geo_hazard_certificates[0].opened_at
+                                    ? `Opened: ${new Date(
+                                        form.geo_hazard_certificates[0].opened_at
+                                      ).toLocaleString("en-US", {
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "2-digit",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}`
+                                    : "Not Yet Opened"
+                                  : "Pending Certificate"}
+                              </span>
+                              {/* Only show toggle for GIR transaction types */}
+                              {form.transaction_type === "GIR" && (
+                                <div className="flex items-center" onClick={e => e.stopPropagation()}>
+                                  <label className="inline-flex items-center cursor-pointer">
+                                    <span className="mr-2 text-xs text-gray-600">PDF Download:</span>
+                                    <div className="relative">
+                                      <input 
+                                         type="checkbox" 
+                                         className="sr-only peer" 
+                                         checked={!!form.pdf_download_enabled}
+                                         onChange={e => {
+                                           e.stopPropagation();
+                                           handlePdfDownloadToggle(form.id);
+                                         }}
+                                       />
+                                      <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                                    </div>
+                                  </label>
+                                </div>
+                              )}
+                            </div>
                           )}
 
                           {form.status === "rejected" && (

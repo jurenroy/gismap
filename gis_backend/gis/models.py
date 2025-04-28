@@ -178,6 +178,7 @@ class RequestForm(models.Model):
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
     last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
+    pdf_download_enabled = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
