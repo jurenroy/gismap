@@ -6,16 +6,14 @@ logger = logging.getLogger(__name__)
 
 def send_guest_order_files(order, templates):
     """Send ordered files to customer via email."""
-    logger.info(f"Starting send_guest_order_files for order {order.id}")
-    
-    if not templates.exists():
-        logger.warning(f"No templates found for order {order.id}")
-        return False, 'No templates found for this order'
-
     try:
-        subject = f'Map Template Order #{order.id}'
+        subject = "Map Template Order Confirmation"
+        
+        # Create template list
+        template_list = "\n".join([f"• {template.title}" for template in templates])
+        
         message = f"""
-        <!DOCTYPE html>
+         <!DOCTYPE html>
         <html>
         <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
