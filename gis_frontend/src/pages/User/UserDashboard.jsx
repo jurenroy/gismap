@@ -34,11 +34,11 @@ export default function UserDashboard() {
   const [municipality, setMunicipality] = useState("");
   const [availableMunicipalities, setAvailableMunicipalities] = useState([]);
   const [locationRemark, setLocationRemark] = useState("");
-  const [otherRemarks, setOtherRemarks] = useState("");  // Add state for other remarks
+  const [otherRemarks, setOtherRemarks] = useState(""); // Add state for other remarks
   const [fileUpload, setFileUpload] = useState([]);
-const [showFileOrPolygonError, setShowFileOrPolygonError] = useState(false);
-// Helper to check if file upload is empty
-const isFileUploadEmpty = fileUpload.length === 0;
+  const [showFileOrPolygonError, setShowFileOrPolygonError] = useState(false);
+  // Helper to check if file upload is empty
+  const isFileUploadEmpty = fileUpload.length === 0;
   const [fileError, setFileError] = useState("");
   const MAX_TOTAL_SIZE = 50 * 1024 * 1024; // 50MB in bytes
   const [proponent, setProponent] = useState("");
@@ -456,7 +456,7 @@ const isFileUploadEmpty = fileUpload.length === 0;
     setMunicipality("");
     setProvince("");
     setProponent("");
-    setOtherRemarks("");  // Reset other remarks
+    setOtherRemarks(""); // Reset other remarks
     setFileUpload([]);
     setFileError("");
     setPolygonReady(false);
@@ -546,172 +546,177 @@ const isFileUploadEmpty = fileUpload.length === 0;
   }, []);
 
   // Custom validation: require at least 1 file OR a polygon
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  const hasFiles = fileUpload.length > 0;
-  const hasPolygon = polygonStatus && polygonStatus.isComplete && polygonStatus.polygonCount > 0;
-  if (!hasFiles || !hasPolygon) {
-    // Show a toast notification
-    toast.error("Please upload at least one file AND draw a polygon to proceed.");
-    return;
-  } else {
-    setShowFileOrPolygonError(false);
-  }
-
-  try {
-    setIsSubmitting(true);
-    setError("");
-
-    console.log("=== FORM SUBMISSION STARTED ===");
-    console.log("Form data:", {
-      type,
-      province,
-      municipality,
-      barangay,
-      sitio,
-      proponent,
-    });
-
-    // Check if polygon is ready
-    const initialPolygonReadyStr = localStorage.getItem("polygon_ready");
-    const initialPolygonReady = initialPolygonReadyStr === "true";
-    console.log("Polygon ready check:", {
-      initialPolygonReadyStr,
-      initialPolygonReady,
-    });
-
-    // Check for drawn polygons
-    const initialDrawnPolygonsStr = localStorage.getItem("drawn_polygons");
-    console.log(
-      "Drawn polygons in localStorage:",
-      initialDrawnPolygonsStr ? "Found" : "Not found"
-    );
-    if (initialDrawnPolygonsStr) {
-      try {
-        const parsed = JSON.parse(initialDrawnPolygonsStr);
-        console.log("Parsed drawn polygons:", parsed);
-      } catch (e) {
-        console.error("Error parsing drawn polygons:", e);
-      }
-    }
-
-    // Check for other polygon data
-    console.log(
-      "Polygon geometry:",
-      localStorage.getItem("polygon_geometry")
-    );
-    console.log("Shape area:", localStorage.getItem("shape_area"));
-    console.log("Shape length:", localStorage.getItem("shape_length"));
-    console.log("Latitude:", localStorage.getItem("latitude"));
-    console.log("Longitude:", localStorage.getItem("longitude"));
-
-    // Validate form fields
-    const validationErrors = validateForm();
-    if (validationErrors.length > 0) {
-      setError(validationErrors.join("\n"));
-      setIsSubmitting(false);
+    const hasFiles = fileUpload.length > 0;
+    const hasPolygon =
+      polygonStatus &&
+      polygonStatus.isComplete &&
+      polygonStatus.polygonCount > 0;
+    if (!hasFiles || !hasPolygon) {
+      // Show a toast notification
+      toast.error(
+        "Please upload at least one file AND draw a polygon to proceed."
+      );
       return;
+    } else {
+      setShowFileOrPolygonError(false);
     }
 
-    // Create form data
-    const formData = new FormData();
-    formData.append("transaction_type", type);
-    formData.append("province", province);
-    formData.append("municipal", municipality);
-    formData.append("barangay", barangay);
-    formData.append("sitio", sitio);
-    formData.append("proponent", proponent);
-    formData.append("other_remarks", otherRemarks);  // Add other remarks to form data
+    try {
+      setIsSubmitting(true);
+      setError("");
 
-    // Add files if any
-    if (fileUpload.length > 0) {
-      for (let i = 0; i < fileUpload.length; i++) {
-        formData.append("files", fileUpload[i]);
+      console.log("=== FORM SUBMISSION STARTED ===");
+      console.log("Form data:", {
+        type,
+        province,
+        municipality,
+        barangay,
+        sitio,
+        proponent,
+      });
+
+      // Check if polygon is ready
+      const initialPolygonReadyStr = localStorage.getItem("polygon_ready");
+      const initialPolygonReady = initialPolygonReadyStr === "true";
+      console.log("Polygon ready check:", {
+        initialPolygonReadyStr,
+        initialPolygonReady,
+      });
+
+      // Check for drawn polygons
+      const initialDrawnPolygonsStr = localStorage.getItem("drawn_polygons");
+      console.log(
+        "Drawn polygons in localStorage:",
+        initialDrawnPolygonsStr ? "Found" : "Not found"
+      );
+      if (initialDrawnPolygonsStr) {
+        try {
+          const parsed = JSON.parse(initialDrawnPolygonsStr);
+          console.log("Parsed drawn polygons:", parsed);
+        } catch (e) {
+          console.error("Error parsing drawn polygons:", e);
+        }
       }
-    }
 
-    console.log("Submitting form data:", {
-      transaction_type: type,
-      province,
-      municipal: municipality,
-      barangay,
-      sitio,
-      proponent,
-      files: fileUpload,
-    });
+      // Check for other polygon data
+      console.log(
+        "Polygon geometry:",
+        localStorage.getItem("polygon_geometry")
+      );
+      console.log("Shape area:", localStorage.getItem("shape_area"));
+      console.log("Shape length:", localStorage.getItem("shape_length"));
+      console.log("Latitude:", localStorage.getItem("latitude"));
+      console.log("Longitude:", localStorage.getItem("longitude"));
 
-    // Submit the form data to create a request form
-    const response = await api.post("/api/request-forms/create/", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-        Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-      },
-    });
+      // Validate form fields
+      const validationErrors = validateForm();
+      if (validationErrors.length > 0) {
+        setError(validationErrors.join("\n"));
+        setIsSubmitting(false);
+        return;
+      }
 
-    console.log("Request form created:", response.data);
+      // Create form data
+      const formData = new FormData();
+      formData.append("transaction_type", type);
+      formData.append("province", province);
+      formData.append("municipal", municipality);
+      formData.append("barangay", barangay);
+      formData.append("sitio", sitio);
+      formData.append("proponent", proponent);
+      formData.append("other_remarks", otherRemarks); // Add other remarks to form data
 
-    // Get the request form ID
-    const requestFormId = response.data.id;
-    console.log("Request form ID:", requestFormId);
+      // Add files if any
+      if (fileUpload.length > 0) {
+        for (let i = 0; i < fileUpload.length; i++) {
+          formData.append("files", fileUpload[i]);
+        }
+      }
 
-    // Save the request form ID to localStorage for polygon submission
-    localStorage.setItem("request_form_id", requestFormId);
-    console.log("Saved request form ID to localStorage:", requestFormId);
+      console.log("Submitting form data:", {
+        transaction_type: type,
+        province,
+        municipal: municipality,
+        barangay,
+        sitio,
+        proponent,
+        files: fileUpload,
+      });
 
-    // Submit polygons if they exist
-    if (polygonStatus.isComplete) {
-      try {
-        console.log("Submitting polygons...");
+      // Submit the form data to create a request form
+      const response = await api.post("/api/request-forms/create/", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
+        },
+      });
 
-        // Get drawn polygons from localStorage
-        const drawnPolygons = JSON.parse(
-          localStorage.getItem("drawn_polygons") || "[]"
-        );
-        console.log("Found drawn polygons:", drawnPolygons);
+      console.log("Request form created:", response.data);
 
-        // Submit each polygon
-        for (let item of drawnPolygons) {
-          console.log("Processing shape:", item);
+      // Get the request form ID
+      const requestFormId = response.data.id;
+      console.log("Request form ID:", requestFormId);
 
-          // Convert coordinates to WKT format based on geometry type
-          let geometryWKT;
-          if (item.geometry_type === "Polygon") {
-            geometryWKT = `POLYGON((${item.coordinates
-              .map((coord) => `${coord[0]} ${coord[1]}`)
-              .join(", ")}))`;
-          } else if (item.geometry_type === "LineString") {
-            geometryWKT = `LINESTRING(${item.coordinates
-              .map((coord) => `${coord[0]} ${coord[1]}`)
-              .join(", ")})`;
-          } else if (item.geometry_type === "Point") {
-            geometryWKT = `POINT(${item.coordinates[0][0]} ${item.coordinates[0][1]})`;
-          }
+      // Save the request form ID to localStorage for polygon submission
+      localStorage.setItem("request_form_id", requestFormId);
+      console.log("Saved request form ID to localStorage:", requestFormId);
 
-          const polygonData = {
-            geometry: geometryWKT,
-            geometry_type: item.geometry_type,
-            request_form_id: requestFormId,
-          };
+      // Submit polygons if they exist
+      if (polygonStatus.isComplete) {
+        try {
+          console.log("Submitting polygons...");
 
-          // Add shape-specific properties
-          if (item.geometry_type === "Polygon") {
-            polygonData.shape_area = item.properties.area || 0;
-            polygonData.shape_length = item.properties.length || 0;
-            if (item.properties.centroid) {
-              polygonData.latitude = item.properties.centroid[1];
-              polygonData.longitude = item.properties.centroid[0];
+          // Get drawn polygons from localStorage
+          const drawnPolygons = JSON.parse(
+            localStorage.getItem("drawn_polygons") || "[]"
+          );
+          console.log("Found drawn polygons:", drawnPolygons);
+
+          // Submit each polygon
+          for (let item of drawnPolygons) {
+            console.log("Processing shape:", item);
+
+            // Convert coordinates to WKT format based on geometry type
+            let geometryWKT;
+            if (item.geometry_type === "Polygon") {
+              geometryWKT = `POLYGON((${item.coordinates
+                .map((coord) => `${coord[0]} ${coord[1]}`)
+                .join(", ")}))`;
+            } else if (item.geometry_type === "LineString") {
+              geometryWKT = `LINESTRING(${item.coordinates
+                .map((coord) => `${coord[0]} ${coord[1]}`)
+                .join(", ")})`;
+            } else if (item.geometry_type === "Point") {
+              geometryWKT = `POINT(${item.coordinates[0][0]} ${item.coordinates[0][1]})`;
             }
-          } else if (item.geometry_type === "LineString") {
+
+            const polygonData = {
+              geometry: geometryWKT,
+              geometry_type: item.geometry_type,
+              request_form_id: requestFormId,
+            };
+
+            // Add shape-specific properties
+            if (item.geometry_type === "Polygon") {
+              polygonData.shape_area = item.properties.area || 0;
+              polygonData.shape_length = item.properties.length || 0;
+              if (item.properties.centroid) {
+                polygonData.latitude = item.properties.centroid[1];
+                polygonData.longitude = item.properties.centroid[0];
+              }
+            } else if (item.geometry_type === "LineString") {
               polygonData.shape_length = item.properties.length || 0;
               if (item.coordinates && item.coordinates.length > 0) {
                 polygonData.latitude = item.coordinates[0][1];
                 polygonData.longitude = item.coordinates[0][0];
               }
-          } else if (item.geometry_type === "Point") {
-            polygonData.latitude = item.coordinates[0][1];
-            polygonData.longitude = item.coordinates[0][0];
-          }
+            } else if (item.geometry_type === "Point") {
+              polygonData.latitude = item.coordinates[0][1];
+              polygonData.longitude = item.coordinates[0][0];
+            }
 
             console.log("Submitting polygon data:", polygonData);
 
@@ -826,11 +831,10 @@ const handleSubmit = async (e) => {
     }
   };
 
-
   const handleFileChange = (e) => {
     const files = e.target.files;
     let totalSize = 0;
-    
+
     // Calculate total size of all files
     for (let i = 0; i < files.length; i++) {
       totalSize += files[i].size;
@@ -838,7 +842,9 @@ const handleSubmit = async (e) => {
 
     // Check if total size exceeds limit
     if (totalSize > MAX_TOTAL_SIZE) {
-      setFileError("Total file size exceeds 50MB limit. Please reduce the size of your files.");
+      setFileError(
+        "Total file size exceeds 50MB limit. Please reduce the size of your files."
+      );
       e.target.value = null; // Clear the file input
       return;
     }
@@ -866,7 +872,7 @@ const handleSubmit = async (e) => {
         </div>
       </div>
     );
-}
+  };
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -936,7 +942,17 @@ const handleSubmit = async (e) => {
         </div>
       </aside>
 
-      <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop={false} closeOnClick rtl={false} pauseOnFocusLoss draggable pauseOnHover />
+      <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+      />
       {/* Right Panel with Table and Form */}
       <div
         className={`flex-1 flex flex-col p-6 overflow-y-auto bg-white transition-all duration-300 ${
@@ -964,7 +980,8 @@ const handleSubmit = async (e) => {
               </div>
               <div className="space-y-6">
                 <p className="text-gray-600 text-center">
-                  Are you sure you want to proceed to the Map Templates? If so, you will be logged out from this page.
+                  Are you sure you want to proceed to the Map Templates? If so,
+                  you will be logged out from this page.
                 </p>
                 <div className="flex justify-end space-x-4">
                   <button
@@ -1072,17 +1089,12 @@ const handleSubmit = async (e) => {
               >
                 <input
                   type="text"
-                  className={`w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg ${
-                    formSubmitted && !sitio
-                      ? "placeholder-red-400"
-                      : "placeholder-gray-400"
-                  }`}
+                  className="w-full px-3 py-2 text-gray-700 bg-white outline-none rounded-lg placeholder-gray-400"
                   id="sitio"
                   name="sitio"
                   value={sitio}
                   onChange={(e) => setSitio(e.target.value)}
                   placeholder="Sitio"
-                  required
                   disabled={!isDropdownOpen}
                 />
               </div>
@@ -1247,17 +1259,23 @@ const handleSubmit = async (e) => {
               </div>
               <div className="mt-4">
                 <div className="flex items-start">
-                  <span className="font-medium min-w-[180px] mt-2">Upload Files:</span>
+                  <span className="font-medium min-w-[180px] mt-2">
+                    Upload Files:
+                  </span>
                   <div className="flex-1">
                     {/* Required attachments note */}
                     <div className="mb-4 text-sm text-gray-700">
-                      <p className="font-semibold mb-2">Required Attachments:</p>
+                      <p className="font-semibold mb-2">
+                        Required Attachments:
+                      </p>
                       <ul className="list-disc pl-5 space-y-1">
                         <li>Request Letter</li>
                         <li>Sketch Map - v-37</li>
                         <li>
                           Lot Title & Subdivision plan/site development plan
-                          <span className="italic">(Optional. Only for housing and subdivisions)</span>
+                          <span className="italic">
+                            (Optional. Only for housing and subdivisions)
+                          </span>
                         </li>
                         <li className="text-gray-500">File Limit size: 50MB</li>
                       </ul>
@@ -1266,8 +1284,16 @@ const handleSubmit = async (e) => {
                     {fileError && (
                       <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
                         <p className="text-sm flex items-center">
-                          <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                          <svg
+                            className="w-4 h-4 mr-2"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                              clipRule="evenodd"
+                            />
                           </svg>
                           {fileError}
                         </p>
@@ -1277,21 +1303,29 @@ const handleSubmit = async (e) => {
                     <input
                       type="file"
                       multiple
-                      onChange={e => {
+                      onChange={(e) => {
                         const newFiles = Array.from(e.target.files);
                         // Merge existing and new files, avoiding duplicates by name and size
                         const filesArray = Array.from(fileUpload);
-                        newFiles.forEach(newFile => {
-                          if (!filesArray.some(f => f.name === newFile.name && f.size === newFile.size)) {
+                        newFiles.forEach((newFile) => {
+                          if (
+                            !filesArray.some(
+                              (f) =>
+                                f.name === newFile.name &&
+                                f.size === newFile.size
+                            )
+                          ) {
                             filesArray.push(newFile);
                           }
                         });
                         // Create a new FileList using DataTransfer
                         const dataTransfer = new DataTransfer();
-                        filesArray.forEach(file => dataTransfer.items.add(file));
+                        filesArray.forEach((file) =>
+                          dataTransfer.items.add(file)
+                        );
                         setFileUpload(dataTransfer.files);
                         // Reset input value so the same file can be uploaded again if needed
-                        e.target.value = '';
+                        e.target.value = "";
                       }}
                       className="hidden"
                       id="file-upload"
@@ -1301,19 +1335,22 @@ const handleSubmit = async (e) => {
                       htmlFor="file-upload"
                       className={`inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium ${
                         isSubmitting
-                          ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
-                          : 'text-gray-700 bg-white hover:bg-gray-50 cursor-pointer'
+                          ? "bg-gray-100 text-gray-500 cursor-not-allowed"
+                          : "text-gray-700 bg-white hover:bg-gray-50 cursor-pointer"
                       } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555]`}
                     >
                       <FaUpload className="mr-2" />
                       Choose Files
                     </label>
-                    
+
                     {/* Display selected files */}
                     {fileUpload.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {Array.from(fileUpload).map((file, index) => (
-                          <div key={index} className="flex items-center text-sm text-gray-600">
+                          <div
+                            key={index}
+                            className="flex items-center text-sm text-gray-600"
+                          >
                             <FaFileAlt className="mr-2" />
                             <span className="truncate flex-1">{file.name}</span>
                             <span className="text-xs text-gray-500 mx-2">
@@ -1324,12 +1361,16 @@ const handleSubmit = async (e) => {
                                 const newFiles = Array.from(fileUpload);
                                 newFiles.splice(index, 1);
                                 const dataTransfer = new DataTransfer();
-                                newFiles.forEach(file => dataTransfer.items.add(file));
+                                newFiles.forEach((file) =>
+                                  dataTransfer.items.add(file)
+                                );
                                 setFileUpload(dataTransfer.files);
                               }}
                               disabled={isSubmitting}
                               className={`ml-2 text-red-500 hover:text-red-700 ${
-                                isSubmitting ? 'cursor-not-allowed opacity-50' : ''
+                                isSubmitting
+                                  ? "cursor-not-allowed opacity-50"
+                                  : ""
                               }`}
                             >
                               <FaTimes />
@@ -1340,9 +1381,16 @@ const handleSubmit = async (e) => {
                           Total files: {fileUpload.length}
                         </p>
                         <p className="text-xs text-gray-500">
-                          Total size: {(
-                            Array.from(fileUpload).reduce((acc, file) => acc + file.size, 0) / 1024 / 1024
-                          ).toFixed(2)} MB
+                          Total size:{" "}
+                          {(
+                            Array.from(fileUpload).reduce(
+                              (acc, file) => acc + file.size,
+                              0
+                            ) /
+                            1024 /
+                            1024
+                          ).toFixed(2)}{" "}
+                          MB
                         </p>
                       </div>
                     )}
@@ -1396,7 +1444,9 @@ const handleSubmit = async (e) => {
                 type="submit"
                 disabled={isSubmitting}
                 className={`px-4 py-2 text-white rounded ${
-                  isSubmitting ? "bg-blue-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+                  isSubmitting
+                    ? "bg-blue-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
                 }`}
               >
                 {isSubmitting ? (
@@ -1427,7 +1477,6 @@ const handleSubmit = async (e) => {
                   "Submit"
                 )}
               </button>
-
             </div>
             {error && (
               <div className="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
