@@ -1183,7 +1183,7 @@ const handleSubmit = async (e) => {
                   name="proponent"
                   value={proponent}
                   onChange={(e) => setProponent(e.target.value)}
-                  placeholder="Proponent"
+                  placeholder="Proponent Name/Company Name"
                   required
                   disabled={!isDropdownOpen}
                 />

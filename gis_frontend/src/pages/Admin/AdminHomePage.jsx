@@ -490,19 +490,28 @@ const AdminHomePage = () => {
         }
       };
 
+      // Add formatted date and ISO date string for search
+      const formattedDate = logDate
+        .toLocaleString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+        .toLowerCase();
+      const isoDateString = logDate.toISOString().slice(0, 10);
+
+      const query = activityLogsSearchQuery.toLowerCase();
+
       const matchesSearch = activityLogsSearchQuery
-        ? (log.staff_first_name || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.staff_last_name || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.action || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.timestamp || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase())
+        ? (log.staff_first_name || "").toLowerCase().includes(query) ||
+          (log.staff_last_name || "").toLowerCase().includes(query) ||
+          (log.action || "").toLowerCase().includes(query) ||
+          (log.timestamp || "").toLowerCase().includes(query) ||
+          formattedDate.includes(query) ||
+          isoDateString.includes(query)
         : true;
 
       return matchesFilter() && matchesSearch;
@@ -646,29 +655,59 @@ const AdminHomePage = () => {
     setSelectedLog(log);
   };
 
-  const filteredStaff = pendingStaff.filter(
-    (staff) =>
-      staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredStaff = pendingStaff.filter((staff) => {
+    const query = searchQuery.toLowerCase();
 
-  const filteredApprovedStaff = approvedStaff.filter(
-    (staff) =>
-      staff.first_name
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.last_name
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.email
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.phone_number
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase())
-  );
+    // Add date/time search
+    const joinedDate = new Date(staff.date_joined);
+    const joinedDateString = joinedDate
+      .toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+      .toLowerCase();
+    const isoDateString = joinedDate.toISOString().slice(0, 10);
+
+    return (
+      staff.first_name.toLowerCase().includes(query) ||
+      staff.last_name.toLowerCase().includes(query) ||
+      staff.email.toLowerCase().includes(query) ||
+      staff.phone_number.toLowerCase().includes(query) ||
+      joinedDateString.includes(query) ||
+      isoDateString.includes(query)
+    );
+  });
+
+  const filteredApprovedStaff = approvedStaff.filter((staff) => {
+    const query = approvedStaffSearchQuery.toLowerCase();
+
+    // Add date/time search
+    const joinedDate = new Date(staff.date_joined);
+    const joinedDateString = joinedDate
+      .toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+      .toLowerCase();
+    const isoDateString = joinedDate.toISOString().slice(0, 10);
+
+    return (
+      staff.first_name.toLowerCase().includes(query) ||
+      staff.last_name.toLowerCase().includes(query) ||
+      staff.email.toLowerCase().includes(query) ||
+      staff.phone_number.toLowerCase().includes(query) ||
+      joinedDateString.includes(query) ||
+      isoDateString.includes(query)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
@@ -746,8 +785,8 @@ const AdminHomePage = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, email, or phone"
-                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                placeholder="Search by name, email, phone, and date and time"
+                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
@@ -865,8 +904,8 @@ const AdminHomePage = () => {
                 type="text"
                 value={approvedStaffSearchQuery}
                 onChange={(e) => setApprovedStaffSearchQuery(e.target.value)}
-                placeholder="Search by name, email, or phone"
-                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                placeholder="Search by name, email, phone, and date and time"
+                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
@@ -1003,8 +1042,8 @@ const AdminHomePage = () => {
                   type="text"
                   value={activityLogsSearchQuery}
                   onChange={(e) => setActivityLogsSearchQuery(e.target.value)}
-                  placeholder="Search by user or action"
-                  className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                  placeholder="Search by user, action, or date and time"
+                  className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
                 />
                 <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
               </div>
