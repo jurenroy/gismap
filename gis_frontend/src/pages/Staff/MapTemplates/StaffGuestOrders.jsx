@@ -16,6 +16,7 @@ export default function StaffGuestOrders() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [orders, setOrders] = useState([]);
+  const [selectedTemplates, setSelectedTemplates] = useState({});
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -54,6 +55,7 @@ export default function StaffGuestOrders() {
   const closeModal = () => {
     setSelectedOrder(null);
     setOrderDetails(null);
+    setSelectedTemplates({}); // Reset selected templates
   };
 
   useEffect(() => {
@@ -91,6 +93,18 @@ export default function StaffGuestOrders() {
   const handleSendFiles = async (orderId) => {
     setSending((prev) => ({ ...prev, [orderId]: true }));
     try {
+      const selectedTemplateIds = Object.entries(selectedTemplates)
+        .filter(([_, isSelected]) => isSelected)
+        .map(([id]) => parseInt(id));
+
+      if (selectedTemplateIds.length === 0) {
+        setNotifType("error");
+        setNotifMessage("Please select at least one template to send");
+        setShowNotifModal(true);
+        setSending((prev) => ({ ...prev, [orderId]: false }));
+        return;
+      }
+
       const res = await fetch(
         `${BASE_URL}/api/guest-orders/${orderId}/send_email/`,
         {
@@ -99,6 +113,9 @@ export default function StaffGuestOrders() {
             Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
             "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            template_ids: selectedTemplateIds
+          }),
         }
       );
 
@@ -116,8 +133,6 @@ export default function StaffGuestOrders() {
         setNotifType("success");
         setNotifMessage(data.message || "Files sent successfully!");
         setShowNotifModal(true);
-        // Mark the order as finished in the orders state
-
         fetchOrders();
         closeModal();
       } else {
@@ -588,9 +603,31 @@ export default function StaffGuestOrders() {
                                   key={template.id}
                                   className="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow duration-200"
                                 >
-                                  <h5 className="font-semibold text-lg mb-4 text-gray-800">
-                                    {template.title}
-                                  </h5>
+                                  <div className="flex items-center justify-between mb-4">
+                                    <h5 className="font-semibold text-lg text-gray-800">
+                                      {template.title}
+                                    </h5>
+                                    <div className="flex items-center">
+                                      <input
+                                        type="checkbox"
+                                        id={`template-${template.id}`}
+                                        checked={selectedTemplates[template.id] || false}
+                                        onChange={(e) => {
+                                          setSelectedTemplates(prev => ({
+                                            ...prev,
+                                            [template.id]: e.target.checked
+                                          }));
+                                        }}
+                                        className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                      />
+                                      <label
+                                        htmlFor={`template-${template.id}`}
+                                        className="ml-2 text-sm text-gray-600"
+                                      >
+                                        Select for sending
+                                      </label>
+                                    </div>
+                                  </div>
                                   <div className="grid grid-cols-2 gap-6">
                                     {template.preview_image && (
                                       <div>
