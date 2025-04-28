@@ -24,10 +24,17 @@ def send_guest_order_files(order, templates):
                 </div>
                 
                 <div style="background-color: #ffffff; padding: 30px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
-                    <p style="margin-bottom: 20px;">Dear {order.first_name} {order.last_name},</p>
+                    <p style="margin-bottom: 20px; font-weight: bold;">Dear {order.first_name} {order.last_name},</p>
                     
                     <p style="margin-bottom: 20px;">Thank you for your order. Your map templates are attached to this email.</p>
-                    
+
+                    <p style="margin-bottom: 20px;">It is advised that digital files (shapefile format) of geohazard maps be provided as long as a formal request (letter or email) is submitted to us, with the purpose of the use of data clearly stated. Upon provision of the file to the requesting party, the following conditions should be in our official response:</p>
+                    <ul style="margin-bottom: 20px; font-weight: bold;">
+                        <li style="margin-bottom: 10px;">acknowledge and attribute MGB as the data source.</li>
+                        <li style="margin-bottom: 10px;">use the data for the purpose indicated in the request, and.</li>
+                        <li style="margin-bottom: 10px;">not alter or modify the data in any way.</li>
+                    </ul>
+
                     <div style="background-color: #f3f4f6; padding: 20px; border-radius: 6px; margin-bottom: 25px;">
                         <h2 style="margin: 0 0 15px 0; color: #1f2937; font-size: 18px;">Order Details</h2>
                         <p style="margin: 5px 0;"><strong>Order ID:</strong> #{order.id}</p>
