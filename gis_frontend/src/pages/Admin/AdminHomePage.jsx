@@ -1246,7 +1246,7 @@ const AdminHomePage = () => {
 
                   // Create CSV content
                   const csvContent = [
-                    ["Staff", "Date", "Action", "Details"],
+                    ["Staff Name", "Date and Time", " ", "Action", "Details"],
                     ...formattedLogs.map(log => [log.Staff, log.Date, log.Action, log.Details])
                   ].map(row => row.join(",")).join("\n");
 
