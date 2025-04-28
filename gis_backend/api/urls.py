@@ -94,7 +94,7 @@ urlpatterns = [
     path('admin/request-forms/<int:form_id>/toggle-pdf-download/', TogglePdfDownloadView.as_view(), name='toggle-pdf-download'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
-
+    
     # Upload request file (PDF, SHP, KML, GPX, etc.)
     path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
     
