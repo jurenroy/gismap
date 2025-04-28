@@ -108,6 +108,7 @@ export default function StaffGuestOrders() {
         return;
       }
 
+      // Send the files
       const res = await fetch(
         `${BASE_URL}/api/guest-orders/${orderId}/send_email/`,
         {
@@ -132,6 +133,18 @@ export default function StaffGuestOrders() {
       }
 
       if (data.success) {
+        // Mark the order as done
+        await fetch(`${BASE_URL}/api/guest-orders/${orderId}/`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            is_done: true
+          }),
+        });
+
         setModalMessage(data.message || "Files sent successfully!");
         setShowSuccessModal(true);
         fetchOrders();
