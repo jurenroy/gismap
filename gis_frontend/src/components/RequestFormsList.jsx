@@ -1208,7 +1208,7 @@ const RequestFormsList = ({
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <div className="flex justify-center items-center space-x-4">
-                          {form.transaction_type === 'GIR' && form.geo_hazard_certificates?.length > 0 && (
+                          {form.geo_hazard_certificates?.length > 0 && (
                             <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
                               <Switch
                                 checked={
