@@ -3157,10 +3157,10 @@ class GeoHazardCertificateToggleView(APIView):
         try:
             certificate = GeoHazardCertificates.objects.get(id=certificate_id)
             
-            # Only allow enabling/disabling for GIR certificates
-            if certificate.request_form.transaction_type != 'GIR':
+            # Allow enabling/disabling for GIR, SLF, and CRT certificates
+            if certificate.request_form.transaction_type not in ['GIR', 'SLF', 'CRT']:
                 return Response(
-                    {"error": "Certificate toggling is only available for GIR transactions"}, 
+                    {"error": "Certificate toggling is only available for GIR, SLF, and CRT transactions"}, 
                     status=status.HTTP_400_BAD_REQUEST
                 )
 

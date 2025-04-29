@@ -1206,10 +1206,10 @@ const RequestFormsList = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <div className="flex justify-center items-center space-x-4">
+                      <td className="whitespace-nowrap text-center">
+                        <div className="flex justify-center items-center">
                           {form.geo_hazard_certificates?.length > 0 && (
-                            <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex" onClick={(e) => e.stopPropagation()}>
                               <Switch
                                 checked={
                                   localStorage.getItem(`certificate_${form.geo_hazard_certificates[0]?.id}_enabled`) === 'true'
@@ -1220,12 +1220,10 @@ const RequestFormsList = ({
                                 handleDiameter={20}
                                 className="react-switch"
                               />
-                              <span className="ml-2 text-sm text-gray-500">
-                                {form.geo_hazard_certificates[0].is_enabled ? 'Enabled' : 'Disabled'}
-                              </span>
                             </div>
                           )}
-                          <div className="flex space-x-2">
+                          {/* IDK UNSA NI NGA CODE BELOW BUT I-COMMENT SA NAKO SINCE WAKO KABALO SA FUNCTION ANI */}
+                          {/* <div className="flex space-x-2">
                             {form.review_documents?.map((doc) => (
                               <button
                                 key={`download-${doc.id}`}
@@ -1233,7 +1231,7 @@ const RequestFormsList = ({
                                   e.stopPropagation();
                                   handlePdfDownload(doc.id);
                                 }}
-                                className="mx-1"
+                                className=""
                                 title={`Download ${
                                   doc.document_type === "geohazard_certificate"
                                     ? "Geohazard Certificate"
@@ -1241,7 +1239,7 @@ const RequestFormsList = ({
                                 } PDF`}
                               ></button>
                             ))}
-                          </div>
+                          </div> */}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">

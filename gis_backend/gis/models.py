@@ -387,8 +387,8 @@ class GeoHazardCertificates(models.Model):
         return f"{self.document_type} document for {self.request_form}"
 
     def save(self, *args, **kwargs):
-        # For GIR transactions, default is_enabled to False
-        if not self.pk and self.request_form.transaction_type == 'GIR':
+        # For GIR, SLF, and CRT transactions, default is_enabled to False
+        if not self.pk and self.request_form.transaction_type in ['GIR', 'SLF', 'CRT']:
             self.is_enabled = False
         super().save(*args, **kwargs)
     
