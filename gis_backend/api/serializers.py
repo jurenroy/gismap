@@ -1,3 +1,4 @@
+import pytz
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers, generics
 from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile, MapTemplate, TemplateReceipt, GuestOrder
@@ -8,6 +9,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 import logging
 from django.contrib.auth.hashers import make_password
+import pytz
 
 logger = logging.getLogger(__name__)
 
@@ -349,15 +351,28 @@ class GuestOrderSerializer(serializers.ModelSerializer):
         return polygon
 
 class GeoHazardDocumentSerializer(serializers.ModelSerializer):
+    is_enabled = serializers.BooleanField()
+    
     class Meta:
         model = GeoHazardCertificates
-        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at']
+        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at', 
+                 'is_enabled', 'enabled_at', 'enabled_by']
 
     def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        if instance.file:
-            representation['file'] = instance.file.url
-        return representation
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if instance.file and request:
+            data['file'] = request.build_absolute_uri(instance.file.url)
+        if instance.enabled_by:
+            data['enabled_by_name'] = instance.enabled_by.get_full_name()
+        if instance.opened_at:
+            ph_tz = pytz.timezone('Asia/Manila')
+            data['opened_at'] = instance.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
+        if instance.uploaded_by:
+            data['uploaded_by'] = instance.uploaded_by.username
+        # Explicitly include is_enabled
+        data['is_enabled'] = instance.is_enabled
+        return data
 
 class RequestFileSerializer(serializers.ModelSerializer):
     class Meta:
@@ -405,7 +420,10 @@ class RequestFormSerializer(serializers.ModelSerializer):
         return obj.user.phone_number if hasattr(obj.user, 'phone_number') else ""
         
     def get_date_submitted(self, obj):
-        return obj.created_at.strftime("%Y-%m-%d %H:%M:%S") if obj.created_at else None
+        if obj.created_at:
+            ph_tz = pytz.timezone('Asia/Manila')
+            return obj.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
+        return None
         
     def get_reviewing_staff_name(self, obj):
         if obj.reviewed_by:

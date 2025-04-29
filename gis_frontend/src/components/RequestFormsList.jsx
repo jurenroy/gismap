@@ -21,6 +21,7 @@ import {
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import { toast, Toaster } from "react-hot-toast";
 import ConfirmationModal from "./ConfirmationModal";
+import Switch from "react-switch";
 
 const RequestFormsList = ({
   filter = "Pending",
@@ -138,40 +139,57 @@ const RequestFormsList = ({
       console.log("Fetch response:", response.data); // Debug log
 
       // Map the response data to include review_documents and read status
-      const mappedForms = response.data.request_forms.map((form) => ({
-        ...form,
-        reviewer:
-          form.status === "on_review"
-            ? {
-                id: form.reviewing_staff_id,
-                name: form.reviewing_staff_name || "Unknown Staff",
-                username: form.reviewing_staff_username,
-              }
-            : null,
-        approver:
-          form.status === "approved"
-            ? {
-                id: form.approved_by_id,
-                name: form.approved_by_name || "Unknown Staff",
-                username: form.approved_by_username,
-              }
-            : null,
-        rejected_by:
-          form.status === "rejected"
-            ? {
-                id: form.rejected_by_id,
-                name: form.rejected_by_name || "Unknown Staff",
-                username: form.rejected_by_username,
-              }
-            : null,
-        review_documents: form.geo_hazard_certificates || [], // Use geo_hazard_certificates as review_documents
-        is_read: form.is_read || false, // Use is_read from backend
-        read_by: form.read_by || [], // Use read_by from backend
-        status_just_changed: false, // Add status_just_changed flag
-      }));
+      const mappedForms = response.data.request_forms.map((form) => {
+        // First, ensure geo_hazard_certificates have correct boolean values
+        const processedCertificates = form.geo_hazard_certificates?.map((cert) => {
+          // Check localStorage for saved state
+          const savedState = localStorage.getItem(`certificate_${cert.id}_enabled`);
+          console.log(`Saved state for certificate ${cert.id}:`, savedState);
+          
+          return {
+            ...cert,
+            // Use saved state if available, otherwise use server state
+            is_enabled: savedState !== null ? savedState === 'true' : cert.is_enabled === true,
+          };
+        }) || [];
 
+        return {
+          ...form,
+          reviewer:
+            form.status === "on_review"
+              ? {
+                  id: form.reviewing_staff_id,
+                  name: form.reviewing_staff_name || "Unknown Staff",
+                  username: form.reviewing_staff_username,
+                }
+              : null,
+          approver:
+            form.status === "approved"
+              ? {
+                  id: form.approved_by_id,
+                  name: form.approved_by_name || "Unknown Staff",
+                  username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name || "Unknown Staff",
+                  username: form.rejected_by_username,
+                }
+              : null,
+          geo_hazard_certificates: processedCertificates,
+          review_documents: processedCertificates,
+          is_read: form.is_read || false,
+          read_by: form.read_by || [],
+          status_just_changed: false,
+        };
+      });
+
+      console.log("Processed certificates:", mappedForms.map((f) => f.geo_hazard_certificates)); // Debug log
       setRequestForms(mappedForms);
-      console.log("Mapped forms:", mappedForms); // Debug log
+      console.log("Mapped forms:", mappedForms);
     } catch (error) {
       console.error("Error fetching request forms:", error);
       toast.error("Failed to fetch request forms");
@@ -772,6 +790,94 @@ const RequestFormsList = ({
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
+  const handleCertificateToggle = async (documentId) => {
+    try {
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+
+      // Get current state from localStorage or default to false
+      const currentState = localStorage.getItem(`certificate_${documentId}_enabled`) === 'true';
+      console.log('Current state from localStorage:', currentState);
+      
+      // New state is opposite of current
+      const newState = !currentState;
+      console.log('New state to set:', newState);
+
+      // Update localStorage and UI immediately
+      localStorage.setItem(`certificate_${documentId}_enabled`, newState);
+
+      const updateFormState = (prevForms) =>
+        prevForms.map((form) =>
+          form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
+            ? {
+                ...form,
+                geo_hazard_certificates: form.geo_hazard_certificates.map((cert) =>
+                  cert.id === documentId
+                    ? { ...cert, is_enabled: newState }
+                    : cert
+                ),
+              }
+            : form
+        );
+
+      setRequestForms((prev) => updateFormState(prev));
+      setFilteredForms((prev) => updateFormState(prev));
+
+      // Show optimistic toast
+      toast.success(newState ? "Certificate enabled" : "Certificate disabled");
+
+      // Make the API call
+      const response = await axios.post(
+        `${API_URL}/geohazard-certificates/${documentId}/toggle/`,
+        {},
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
+        }
+      );
+
+      if (response.status === 200) {
+        const updatedCertificate = response.data;
+        console.log('Server response:', updatedCertificate);
+        console.log('Server is_enabled value:', updatedCertificate.is_enabled);
+        console.log('Type of server is_enabled:', typeof updatedCertificate.is_enabled);
+        
+        // If server state doesn't match our local state, revert
+        if (updatedCertificate.is_enabled !== newState) {
+          console.log('Server state differs, reverting to:', updatedCertificate.is_enabled);
+          
+          // Update localStorage and UI to match server
+          localStorage.setItem(`certificate_${documentId}_enabled`, updatedCertificate.is_enabled);
+          
+          const revertFormState = (prevForms) =>
+            prevForms.map((form) =>
+              form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
+                ? {
+                    ...form,
+                    geo_hazard_certificates: form.geo_hazard_certificates.map((cert) =>
+                      cert.id === documentId
+                        ? { ...cert, is_enabled: updatedCertificate.is_enabled }
+                        : cert
+                    ),
+                  }
+                : form
+            );
+
+          setRequestForms((prev) => revertFormState(prev));
+          setFilteredForms((prev) => revertFormState(prev));
+          
+          // Show revert toast
+          toast.info("Reverting to server state");
+        }
+      }
+    } catch (error) {
+      console.error("Error updating certificate status:", error);
+      toast.error("Failed to update certificate status");
+    }
+  };
+
   return (
     <div className="relative mx-auto px-4 py-8">
       <Toaster position="top-right" />
@@ -900,6 +1006,9 @@ const RequestFormsList = ({
                       Date Submitted
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status Changed
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
@@ -911,7 +1020,6 @@ const RequestFormsList = ({
                     <tr
                       key={form.id}
                       onClick={() => handleViewDetails(form)}
-                      // Add cursor-pointer to make the cursor a pointer on hover
                       className={`border-b hover:bg-gray-50 cursor-pointer ${
                         form.is_read ? "" : "font-semibold bg-gray-100"
                       } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
@@ -981,6 +1089,36 @@ const RequestFormsList = ({
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.status === "pending" ? "-" :
+                           form.status === "on_review" && form.review_date ? new Date(form.review_date).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }) :
+                           form.status === "approved" && form.approved_date ? new Date(form.approved_date).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }) :
+                           form.status === "rejected" && form.rejected_date ? new Date(form.rejected_date).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }) : "-"}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -1069,22 +1207,41 @@ const RequestFormsList = ({
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <div className="flex justify-center space-x-2">
-                          {form.review_documents?.map((doc) => (
-                            <button
-                              key={`download-${doc.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handlePdfDownload(doc.id);
-                              }}
-                              className="mx-1"
-                              title={`Download ${
-                                doc.document_type === "geohazard_certificate"
-                                  ? "Geohazard Certificate"
-                                  : "Rejection"
-                              } PDF`}
-                            ></button>
-                          ))}
+                        <div className="flex justify-center items-center space-x-4">
+                          {form.transaction_type === 'GIR' && form.geo_hazard_certificates?.length > 0 && (
+                            <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+                              <Switch
+                                checked={
+                                  localStorage.getItem(`certificate_${form.geo_hazard_certificates[0]?.id}_enabled`) === 'true'
+                                }
+                                onChange={() => handleCertificateToggle(form.geo_hazard_certificates[0].id)}
+                                onColor="#34C759"
+                                offColor="#dc3545"
+                                handleDiameter={20}
+                                className="react-switch"
+                              />
+                              <span className="ml-2 text-sm text-gray-500">
+                                {form.geo_hazard_certificates[0].is_enabled ? 'Enabled' : 'Disabled'}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex space-x-2">
+                            {form.review_documents?.map((doc) => (
+                              <button
+                                key={`download-${doc.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePdfDownload(doc.id);
+                                }}
+                                className="mx-1"
+                                title={`Download ${
+                                  doc.document_type === "geohazard_certificate"
+                                    ? "Geohazard Certificate"
+                                    : "Rejection"
+                                } PDF`}
+                              ></button>
+                            ))}
+                          </div>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">

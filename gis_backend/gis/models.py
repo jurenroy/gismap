@@ -379,11 +379,18 @@ class GeoHazardCertificates(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
     opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    is_enabled = models.BooleanField(default=False)  # For GIR certificates, defaults to False
+    enabled_at = models.DateTimeField(null=True, blank=True)  # When the certificate was enabled
+    enabled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='enabled_certificates')
 
     def __str__(self):
         return f"{self.document_type} document for {self.request_form}"
-    
-    
+
+    def save(self, *args, **kwargs):
+        # For GIR transactions, default is_enabled to False
+        if not self.pk and self.request_form.transaction_type == 'GIR':
+            self.is_enabled = False
+        super().save(*args, **kwargs)
     
 class GuestOrder(models.Model):
     PAYMENT_METHOD_CHOICES = [
