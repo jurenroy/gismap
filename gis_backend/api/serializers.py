@@ -391,7 +391,8 @@ class RequestFormSerializer(serializers.ModelSerializer):
     reviewing_staff_name = serializers.SerializerMethodField()
     reviewing_staff_username = serializers.SerializerMethodField()
     reviewing_staff_id = serializers.SerializerMethodField()
-    
+    read_by = serializers.SerializerMethodField()
+
     class Meta:
         model = RequestForm
         fields = ['id', 'transaction_id', 'user', 'transaction_type', 'index_code', 'barangay', 'municipal', 
@@ -399,8 +400,8 @@ class RequestFormSerializer(serializers.ModelSerializer):
                   'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
                   'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
                   'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
-                  'reviewing_staff_id']
-        
+                  'reviewing_staff_id', 'read_by']
+
     def get_approved_by_name(self, obj):
         if obj.approved_by:
             if obj.approved_by.first_name and obj.approved_by.last_name:
@@ -437,6 +438,10 @@ class RequestFormSerializer(serializers.ModelSerializer):
         
     def get_reviewing_staff_id(self, obj):
         return obj.reviewed_by.id if obj.reviewed_by else None
+
+    def get_read_by(self, obj):
+        # Return list of user IDs who have read this form
+        return [user.id for user in obj.read_by.all()]
 
 class ActivityLogSerializer(ModelSerializer):
     staff_first_name = SerializerMethodField()

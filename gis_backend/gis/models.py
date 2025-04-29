@@ -174,7 +174,6 @@ class RequestForm(models.Model):
     rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="rejected_requests")
     rejection_message = models.TextField(null=True, blank=True)
-    is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
     last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
@@ -189,22 +188,18 @@ class RequestForm(models.Model):
             old_instance = RequestForm.objects.get(pk=self.pk)
             if old_instance.status != self.status:
                 self.last_status = old_instance.status
-                self.is_read = False  # Mark as unread on status change
-                self.read_at = None
-                self.read_by.clear()  # Clear read_by when status changes
                 
         super().save(*args, **kwargs)
 
     def mark_as_read(self, user):
+        """Mark the form as read by a user."""
         if user not in self.read_by.all():
             self.read_by.add(user)
-            if not self.read_at:
-                self.read_at = now()
-                self.is_read = True
-                self.save(update_fields=['read_at', 'is_read'])
+            self.read_at = now()
+            self.save()
 
     def __str__(self):
-        return f"{self.transaction_type} - {self.index_code}"
+        return f"{self.index_code} - {self.user.username} - {self.status}"
 
 
 def upload_to(instance, filename):

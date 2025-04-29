@@ -59,22 +59,30 @@ const RequestFormsList = ({
     type: "success",
   });
   const [rejectionMessage, setRejectionMessage] = useState("");
-  const [currentUserId, setCurrentUserId] = useState(null);
   const dropdownPosition = useRef({ x: 0, y: 0 });
 
+  const getCurrentUserId = () => {
+    const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+    if (!token) return null;
+    try {
+      const tokenParts = token.split('.');
+      if (tokenParts.length !== 3) return null;
+      const payload = JSON.parse(atob(tokenParts[1]));
+      return payload.user_id;
+    } catch (error) {
+      console.error("Error decoding token:", error);
+      return null;
+    }
+  };
+
+  const currentUserId = getCurrentUserId();
+
   useEffect(() => {
-    const token =
-      localStorage.getItem("staffAccessToken") ||
-      localStorage.getItem("adminAccessToken");
+    const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
     if (!token) {
-      setError("No staff/admin authentication token found");
-      setLoading(false);
+      setError("No access token found");
       return;
     }
-
-    // Get current user ID from token
-    const decodedToken = JSON.parse(atob(token.split(".")[1]));
-    setCurrentUserId(decodedToken.user_id);
 
     fetchRequestForms();
   }, []);
@@ -136,22 +144,24 @@ const RequestFormsList = ({
         },
       });
 
-      console.log("Fetch response:", response.data); // Debug log
-
-      // Map the response data to include review_documents and read status
+      // Map the response data to include read status based on read_by array
       const mappedForms = response.data.request_forms.map((form) => {
-        // First, ensure geo_hazard_certificates have correct boolean values
-        const processedCertificates = form.geo_hazard_certificates?.map((cert) => {
-          // Check localStorage for saved state
-          const savedState = localStorage.getItem(`certificate_${cert.id}_enabled`);
-          console.log(`Saved state for certificate ${cert.id}:`, savedState);
-          
-          return {
-            ...cert,
-            // Use saved state if available, otherwise use server state
-            is_enabled: savedState !== null ? savedState === 'true' : cert.is_enabled === true,
-          };
-        }) || [];
+        // Process certificates
+        const processedCertificates = form.geo_hazard_certificates?.map(
+          (cert) => {
+            const savedState = localStorage.getItem(`cert_${cert.id}_enabled`);
+            return {
+              ...cert,
+              is_enabled:
+                savedState !== null
+                  ? savedState === "true"
+                  : cert.is_enabled === true,
+            };
+          }
+        ) || [];
+
+        // Check if current user is in read_by array
+        const isRead = Array.isArray(form.read_by) && currentUserId && form.read_by.includes(currentUserId);
 
         return {
           ...form,
@@ -171,25 +181,15 @@ const RequestFormsList = ({
                   username: form.approved_by_username,
                 }
               : null,
-          rejected_by:
-            form.status === "rejected"
-              ? {
-                  id: form.rejected_by_id,
-                  name: form.rejected_by_name || "Unknown Staff",
-                  username: form.rejected_by_username,
-                }
-              : null,
           geo_hazard_certificates: processedCertificates,
           review_documents: processedCertificates,
-          is_read: form.is_read || false,
+          is_read: isRead,
           read_by: form.read_by || [],
           status_just_changed: false,
         };
       });
 
-      console.log("Processed certificates:", mappedForms.map((f) => f.geo_hazard_certificates)); // Debug log
       setRequestForms(mappedForms);
-      console.log("Mapped forms:", mappedForms);
     } catch (error) {
       console.error("Error fetching request forms:", error);
       toast.error("Failed to fetch request forms");
@@ -740,7 +740,7 @@ const RequestFormsList = ({
         {},
         {
           headers: {
-            Authorization: `Bearer ${
+            Authorization: `JWT ${
               localStorage.getItem("staffAccessToken") ||
               localStorage.getItem("adminAccessToken")
             }`,
@@ -752,7 +752,17 @@ const RequestFormsList = ({
         // Update the form's read status in the local state
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
-            form.id === formId ? { ...form, is_read: !currentReadStatus } : form
+            form.id === formId
+              ? {
+                  ...form,
+                  is_read: !currentReadStatus,
+                  read_by: !currentReadStatus
+                    ? [...(form.read_by || []), currentUserId]
+                    : (form.read_by || []).filter(
+                        (id) => id !== currentUserId
+                      ),
+                }
+              : form
           )
         );
 
@@ -797,12 +807,13 @@ const RequestFormsList = ({
         localStorage.getItem("adminAccessToken");
 
       // Get current state from localStorage or default to false
-      const currentState = localStorage.getItem(`certificate_${documentId}_enabled`) === 'true';
-      console.log('Current state from localStorage:', currentState);
-      
+      const currentState =
+        localStorage.getItem(`certificate_${documentId}_enabled`) === "true";
+      console.log("Current state from localStorage:", currentState);
+
       // New state is opposite of current
       const newState = !currentState;
-      console.log('New state to set:', newState);
+      console.log("New state to set:", newState);
 
       // Update localStorage and UI immediately
       localStorage.setItem(`certificate_${documentId}_enabled`, newState);
@@ -812,10 +823,11 @@ const RequestFormsList = ({
           form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
             ? {
                 ...form,
-                geo_hazard_certificates: form.geo_hazard_certificates.map((cert) =>
-                  cert.id === documentId
-                    ? { ...cert, is_enabled: newState }
-                    : cert
+                geo_hazard_certificates: form.geo_hazard_certificates.map(
+                  (cert) =>
+                    cert.id === documentId
+                      ? { ...cert, is_enabled: newState }
+                      : cert
                 ),
               }
             : form
@@ -840,26 +852,41 @@ const RequestFormsList = ({
 
       if (response.status === 200) {
         const updatedCertificate = response.data;
-        console.log('Server response:', updatedCertificate);
-        console.log('Server is_enabled value:', updatedCertificate.is_enabled);
-        console.log('Type of server is_enabled:', typeof updatedCertificate.is_enabled);
-        
+        console.log("Server response:", updatedCertificate);
+        console.log("Server is_enabled value:", updatedCertificate.is_enabled);
+        console.log(
+          "Type of server is_enabled:",
+          typeof updatedCertificate.is_enabled
+        );
+
         // If server state doesn't match our local state, revert
         if (updatedCertificate.is_enabled !== newState) {
-          console.log('Server state differs, reverting to:', updatedCertificate.is_enabled);
-          
+          console.log(
+            "Server state differs, reverting to:",
+            updatedCertificate.is_enabled
+          );
+
           // Update localStorage and UI to match server
-          localStorage.setItem(`certificate_${documentId}_enabled`, updatedCertificate.is_enabled);
-          
+          localStorage.setItem(
+            `certificate_${documentId}_enabled`,
+            updatedCertificate.is_enabled
+          );
+
           const revertFormState = (prevForms) =>
             prevForms.map((form) =>
-              form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
+              form.geo_hazard_certificates?.some(
+                (cert) => cert.id === documentId
+              )
                 ? {
                     ...form,
-                    geo_hazard_certificates: form.geo_hazard_certificates.map((cert) =>
-                      cert.id === documentId
-                        ? { ...cert, is_enabled: updatedCertificate.is_enabled }
-                        : cert
+                    geo_hazard_certificates: form.geo_hazard_certificates.map(
+                      (cert) =>
+                        cert.id === documentId
+                          ? {
+                              ...cert,
+                              is_enabled: updatedCertificate.is_enabled,
+                            }
+                          : cert
                     ),
                   }
                 : form
@@ -867,7 +894,7 @@ const RequestFormsList = ({
 
           setRequestForms((prev) => revertFormState(prev));
           setFilteredForms((prev) => revertFormState(prev));
-          
+
           // Show revert toast
           toast.info("Reverting to server state");
         }
@@ -957,7 +984,7 @@ const RequestFormsList = ({
         {/* Success Modal */}
         {showSuccessModal && (
           <div className="fixed inset-0 flex items-center justify-center z-[60]">
-            <div className="fixed inset-0 bg-black opacity-30"></div>
+            <div className="fixed inset-0 bg-black opacity-30"></div>{" "}
             <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
               <div className="flex items-center justify-center mb-4 text-green-600">
                 <FaCheckCircle className="text-4xl" />
@@ -1097,28 +1124,42 @@ const RequestFormsList = ({
                             !form.is_read ? "text-black-700" : "text-gray-900"
                           }`}
                         >
-                          {form.status === "pending" ? "-" :
-                           form.status === "on_review" && form.review_date ? new Date(form.review_date).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }) :
-                           form.status === "approved" && form.approved_date ? new Date(form.approved_date).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }) :
-                           form.status === "rejected" && form.rejected_date ? new Date(form.rejected_date).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }) : "-"}
+                          {form.status === "pending"
+                            ? "-"
+                            : form.status === "on_review" && form.review_date
+                            ? new Date(form.review_date).toLocaleString(
+                                "en-US",
+                                {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )
+                            : form.status === "approved" && form.approved_date
+                            ? new Date(form.approved_date).toLocaleString(
+                                "en-US",
+                                {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )
+                            : form.status === "rejected" && form.rejected_date
+                            ? new Date(form.rejected_date).toLocaleString(
+                                "en-US",
+                                {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )
+                            : "-"}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -1209,12 +1250,21 @@ const RequestFormsList = ({
                       <td className="whitespace-nowrap text-center">
                         <div className="flex justify-center items-center">
                           {form.geo_hazard_certificates?.length > 0 && (
-                            <div className="flex" onClick={(e) => e.stopPropagation()}>
+                            <div
+                              className="flex"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <Switch
                                 checked={
-                                  localStorage.getItem(`certificate_${form.geo_hazard_certificates[0]?.id}_enabled`) === 'true'
+                                  localStorage.getItem(
+                                    `certificate_${form.geo_hazard_certificates[0]?.id}_enabled`
+                                  ) === "true"
                                 }
-                                onChange={() => handleCertificateToggle(form.geo_hazard_certificates[0].id)}
+                                onChange={() =>
+                                  handleCertificateToggle(
+                                    form.geo_hazard_certificates[0].id
+                                  )
+                                }
                                 onColor="#34C759"
                                 offColor="#dc3545"
                                 handleDiameter={20}
