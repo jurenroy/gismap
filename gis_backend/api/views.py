@@ -3291,72 +3291,49 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
 
 
 class SendGuestOrderEmailView(APIView):
-    """
-    API endpoint to send guest order files via email to the customer.
-    POST /api/guest-order/<order_id>/send_email/
-    """
     def post(self, request, order_id):
         logger.info(f"[SendGuestOrderEmailView] Attempting to send files for order {order_id}")
         try:
             order = GuestOrder.objects.get(id=order_id)
             logger.info(f"[SendGuestOrderEmailView] Found order: {order.id} ({order.email})")
+            
+            # Get selected template IDs from request
+            template_ids = request.data.get('template_ids', [])
+            if not template_ids:
+                return Response({
+                    'success': False,
+                    'message': 'No templates selected'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get only selected templates
+            templates = order.templates.filter(id__in=template_ids)
+            template_count = templates.count()
+            logger.info(f"[SendGuestOrderEmailView] Found {template_count} selected templates for order {order.id}")
+
+            if template_count == 0:
+                return Response({
+                    'success': False,
+                    'message': 'No valid templates found from selection'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Send email with selected templates only
+            success, message = send_guest_order_files(order, templates)
+            
+            if success:
+                return Response({
+                    'success': True,
+                    'message': message
+                })
+            else:
+                return Response({
+                    'success': False,
+                    'message': message
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
         except GuestOrder.DoesNotExist:
             logger.error(f"[SendGuestOrderEmailView] Order {order_id} not found")
             return Response({
                 'success': False,
                 'message': 'Order not found'
             }, status=status.HTTP_404_NOT_FOUND)
-
-        # Get templates using the reverse relationship from the order
-        templates = order.templates.all()
-        template_count = templates.count()
-        logger.info(f"[SendGuestOrderEmailView] Found {template_count} templates for order {order.id}")
-
-
-        if template_count == 0:
-            return Response({
-                'success': False,
-                'message': 'No templates found for this order'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            success, message = send_guest_order_files(order, templates)
-            logger.info(f"[SendGuestOrderEmailView] Send result: success={success}, message={message}")
-            if success:
-                order.is_done = True
-                order.save()
-            return Response({'success': success, 'message': message, 'is_done': order.is_done})
-        except Exception as e:
-            logger.error(f"[SendGuestOrderEmailView] Unexpected error: {str(e)}", exc_info=True)
-            return Response({
-                'success': False,
-                'message': f'Failed to send email: {str(e)}'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-class TogglePdfDownloadView(APIView):
-    """API endpoint to toggle the PDF download feature for a request form.
-    POST /api/admin/request-forms/<form_id>/toggle-pdf-download/
-    """
-    permission_classes = [AllowAny]
-
-    def post(self, request, form_id):
-        try:
-            print("DEBUG request.data:", request.data)  # Add this line for debugging
-            request_form = get_object_or_404(RequestForm, id=form_id)
-            pdf_download_enabled = request.data.get('pdf_download_enabled', False)
-            if isinstance(pdf_download_enabled, str):
-                pdf_download_enabled = pdf_download_enabled.lower() == 'true'
-            request_form.pdf_download_enabled = pdf_download_enabled
-            request_form.save()
-            return Response({
-                'status': 'success',
-                'message': f"PDF download {'enabled' if pdf_download_enabled else 'disabled'} for request form {request_form.index_code}",
-                'pdf_download_enabled': request_form.pdf_download_enabled
-            }, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({
-                'status': 'error',
-                'message': str(e)
-            }, status=status.HTTP_400_BAD_REQUEST)
 

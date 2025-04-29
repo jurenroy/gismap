@@ -11,6 +11,8 @@ import {
   FaUpload,
   FaTrash,
   FaUser,
+  FaCheckCircle,
+  FaHourglassHalf,
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
@@ -600,7 +602,60 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 m-2 gap-6">
-                  <div className="bg-gray-100 rounded-lg p-4 mb-4">
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "rejected" && (
+                    <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow flex items-center">
+                      <FaTimesCircle className="mr-3 text-red-500" size={22} />
+                      <div>
+                        <span className="font-bold">Note:</span> This request
+                        was <span className="font-bold">rejected</span>. Once rejected, you can't edit this request. Please submit new request form.<br />
+                        <span>
+                          <span className="font-bold">
+                            Reason:{" "}
+                            {polygonData.features[0].properties
+                              .rejection_message || "No reason provided"}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "approved" && (
+                    <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow flex items-center">
+                      <FaCheckCircle className="mr-3 text-green-500" size={22} />
+                      <div>
+                        <span className="font-bold">Note:</span> This request has been <span className="font-bold">approved</span>. You can download the file after paying the required amount and proceed with your mining activities in accordance with the approved area.<br />
+                        <span className="text-sm mt-1 block">
+                          Please ensure compliance with all mining regulations and environmental guidelines.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "pending" && (
+                    <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded shadow flex items-center">
+                      <FaHourglassHalf className="mr-3 text-yellow-500" size={22} />
+                      <div>
+                        <span className="font-bold">Note:</span> This request is currently <span className="font-bold">pending</span>.<br />
+                        <span className="text-sm mt-1 block">
+                          Please wait for a response. You will be notified through email once a decision has been made. You can edit or delete your request while it's pending.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "on_review" && (
+                    <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded shadow flex items-center">
+                      <FaHourglassHalf className="mr-3 text-blue-500" size={22} />
+                      <div>
+                        <span className="font-bold">Note:</span> This request is currently <span className="font-bold">under review</span>.<br />
+                        <span className="text-sm mt-1 block">
+                          Our team is reviewing your submission. You will be notified through email once a decision has been made.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="bg-gray-100 rounded-lg p-4">
                     <div className="flex justify-between items-center mb-4">
                       <h3 className="text-lg font-semibold text-[#213555] flex items-center">
                         <FaUser className="mr-2" />
@@ -609,98 +664,95 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                     </div>
                     <div className="grid grid-cols-1 gap-1">
                       <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">Name:</span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.user_name ||
+                              "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">
-                          Name:
+                          Email:
                         </span>
                         <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.user_name ||
-                                "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Email:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.user_email ||
-                                "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Phone Number:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties
-                                  .user_phone_number || "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Index Code:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.index_code
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Type:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties
-                                  .transaction_type
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">
-                            Proponent:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.proponent
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">
-                            Other Remarks:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.other_remarks || "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Status:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.status
-                              : "N/A"}
-                          </span>
-                        </div>
-                        {polygonData?.features &&
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.user_email ||
+                              "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Phone Number:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .user_phone_number || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Index Code:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.index_code
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">Type:</span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .transaction_type
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">
+                          Proponent:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.proponent
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">
+                          Other Remarks:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .other_remarks || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Status:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.status
+                            : "N/A"}
+                        </span>
+                      </div>
+                      {/* {polygonData?.features &&
                           polygonData.features.length > 0 &&
                           polygonData.features[0].properties.status ===
                             "rejected" && (
@@ -713,27 +765,27 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                   .rejection_message || "No reason provided"}
                               </span>
                             </div>
-                          )}
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Date Submitted:
-                          </span>
-                          <span>
-                            {polygonData &&
-                            polygonData.features &&
-                            polygonData.features.length > 0 &&
-                            polygonData.features[0].properties.created_at
-                              ? new Date(
-                                  polygonData.features[0].properties.created_at
-                                ).toLocaleDateString("en-US", {
-                                  year: "numeric",
-                                  month: "2-digit",
-                                  day: "2-digit",
-                                })
-                              : "N/A"}
-                          </span>
-                        </div>
+                          )} */}
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Date Submitted:
+                        </span>
+                        <span>
+                          {polygonData &&
+                          polygonData.features &&
+                          polygonData.features.length > 0 &&
+                          polygonData.features[0].properties.created_at
+                            ? new Date(
+                                polygonData.features[0].properties.created_at
+                              ).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                              })
+                            : "N/A"}
+                        </span>
                       </div>
+                    </div>
                   </div>
 
                   <div className="bg-gray-100 rounded-lg p-4">

@@ -87,12 +87,32 @@ const RequestFormsList = ({
     );
 
     // Then filter by search query
-    const searchFiltered = statusFiltered.filter(
-      (form) =>
-        form.user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        form.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        form.index_code?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const searchFiltered = statusFiltered.filter((form) => {
+      const query = searchQuery.toLowerCase();
+
+      // Format the created_at field similarly to how it's displayed
+      const createdAt = new Date(form.created_at);
+      const createdAtString = createdAt
+        .toLocaleString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+        .toLowerCase();
+
+      // Also allow searching by ISO date string (e.g., 2025-04-28)
+      const isoDateString = createdAt.toISOString().slice(0, 10); // "YYYY-MM-DD"
+
+      return (
+        form.user_name?.toLowerCase().includes(query) ||
+        form.user_email?.toLowerCase().includes(query) ||
+        form.index_code?.toLowerCase().includes(query) ||
+        createdAtString.includes(query) ||
+        isoDateString.includes(query)
+      );
+    });
 
     setFilteredForms(searchFiltered);
   }, [searchQuery, requestForms, filter]);
@@ -805,8 +825,8 @@ const RequestFormsList = ({
                 type="text"
                 value={searchQuery}
                 onChange={handleSearchChange}
-                placeholder="Search by name, email, or index code"
-                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                placeholder="Search by name, email, index code, or date and time"
+                className="w-96 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>

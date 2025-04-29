@@ -16,6 +16,10 @@ export default function StaffGuestOrders() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [orders, setOrders] = useState([]);
+  const [selectedTemplates, setSelectedTemplates] = useState({});
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showFailModal, setShowFailModal] = useState(false);
+  const [modalMessage, setModalMessage] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -54,6 +58,7 @@ export default function StaffGuestOrders() {
   const closeModal = () => {
     setSelectedOrder(null);
     setOrderDetails(null);
+    setSelectedTemplates({}); // Reset selected templates
   };
 
   useEffect(() => {
@@ -91,6 +96,19 @@ export default function StaffGuestOrders() {
   const handleSendFiles = async (orderId) => {
     setSending((prev) => ({ ...prev, [orderId]: true }));
     try {
+      // Filter only selected templates
+      const selectedTemplateIds = orderDetails.templates
+        .filter(template => selectedTemplates[template.id])
+        .map(template => template.id);
+
+      if (selectedTemplateIds.length === 0) {
+        setModalMessage("Please select at least one template to send");
+        setShowFailModal(true);
+        setSending((prev) => ({ ...prev, [orderId]: false }));
+        return;
+      }
+
+      // Send the files
       const res = await fetch(
         `${BASE_URL}/api/guest-orders/${orderId}/send_email/`,
         {
@@ -99,6 +117,9 @@ export default function StaffGuestOrders() {
             Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
             "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            template_ids: selectedTemplateIds
+          }),
         }
       );
 
@@ -106,30 +127,36 @@ export default function StaffGuestOrders() {
       try {
         data = await res.json();
       } catch {
-        setNotifType("error");
-        setNotifMessage("Unexpected server response");
-        setShowNotifModal(true);
+        setModalMessage("Unexpected server response");
+        setShowFailModal(true);
         return;
       }
 
       if (data.success) {
-        setNotifType("success");
-        setNotifMessage(data.message || "Files sent successfully!");
-        setShowNotifModal(true);
-        // Mark the order as finished in the orders state
+        // Mark the order as done
+        await fetch(`${BASE_URL}/api/guest-orders/${orderId}/`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            is_done: true
+          }),
+        });
 
+        setModalMessage(data.message || "Files sent successfully!");
+        setShowSuccessModal(true);
         fetchOrders();
         closeModal();
       } else {
-        setNotifType("error");
-        setNotifMessage(data.message || "Failed to send files");
-        setShowNotifModal(true);
+        setModalMessage(data.message || "Failed to send files");
+        setShowFailModal(true);
       }
     } catch (error) {
       console.error("Error sending files:", error);
-      setNotifType("error");
-      setNotifMessage("Failed to send files. Please try again.");
-      setShowNotifModal(true);
+      setModalMessage("Failed to send files. Please try again.");
+      setShowFailModal(true);
     } finally {
       setSending((prev) => ({ ...prev, [orderId]: false }));
     }
@@ -588,9 +615,31 @@ export default function StaffGuestOrders() {
                                   key={template.id}
                                   className="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow duration-200"
                                 >
-                                  <h5 className="font-semibold text-lg mb-4 text-gray-800">
-                                    {template.title}
-                                  </h5>
+                                  <div className="flex items-center justify-between mb-4">
+                                    <h5 className="font-semibold text-lg text-gray-800">
+                                      {template.title}
+                                    </h5>
+                                    <div className="flex items-center">
+                                      <input
+                                        type="checkbox"
+                                        id={`template-${template.id}`}
+                                        checked={selectedTemplates[template.id] || false}
+                                        onChange={(e) => {
+                                          setSelectedTemplates(prev => ({
+                                            ...prev,
+                                            [template.id]: e.target.checked
+                                          }));
+                                        }}
+                                        className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                      />
+                                      <label
+                                        htmlFor={`template-${template.id}`}
+                                        className="ml-2 text-sm text-gray-600"
+                                      >
+                                        Select for sending
+                                      </label>
+                                    </div>
+                                  </div>
                                   <div className="grid grid-cols-2 gap-6">
                                     {template.preview_image && (
                                       <div>
@@ -819,6 +868,60 @@ export default function StaffGuestOrders() {
                       ? "bg-green-500 hover:bg-green-600"
                       : "bg-red-500 hover:bg-red-600"
                   } transition-colors`}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-green-500">
+            <div className="flex items-center mb-6">
+              <div className="bg-green-100 p-2 rounded-full">
+                <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">Success</h3>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">{modalMessage}</p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fail Modal */}
+      {showFailModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-red-500">
+            <div className="flex items-center mb-6">
+              <div className="bg-red-100 p-2 rounded-full">
+                <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">Error</h3>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">{modalMessage}</p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowFailModal(false)}
+                  className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
                 >
                   Close
                 </button>
