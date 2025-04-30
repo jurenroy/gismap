@@ -600,9 +600,6 @@ const PolygonSubmitButton = ({
       }
       toast.success(successMessage);
       
-      // Set success message
-      setSuccess(successMessage);
-      
     } catch (error) {
       console.error("Error saving polygon data:", error);
       toast.error("Failed to save polygon data. Please try again.");
