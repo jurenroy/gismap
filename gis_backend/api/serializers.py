@@ -397,6 +397,7 @@ class RequestFormSerializer(serializers.ModelSerializer):
         model = RequestForm
         fields = ['id', 'transaction_id', 'user', 'transaction_type', 'index_code', 'barangay', 'municipal', 
                   'province', 'sitio', 'proponent', 'status', 'created_at', 'opened_at', 'approved_at', 
+                  'review_date', 'rejected_date',  # Added new date fields
                   'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
                   'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
                   'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 

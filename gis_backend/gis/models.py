@@ -165,14 +165,16 @@ class RequestForm(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
     approved_at = models.DateTimeField(null=True, blank=True)
+    review_date = models.DateTimeField(null=True, blank=True)  # Track when status changes to "on_review"
+    rejected_date = models.DateTimeField(null=True, blank=True)  # Track when status changes to "rejected"
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
-                                  null=True, blank=True, related_name="approved_requests")
+                                   null=True, blank=True, related_name="approved_requests")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                  null=True, blank=True, related_name="reviewed_requests")
+                                   null=True, blank=True, related_name="reviewed_requests")
     reviewing_staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                      null=True, blank=True, related_name="reviewing_forms")
+                                       null=True, blank=True, related_name="reviewing_forms")
     rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                  null=True, blank=True, related_name="rejected_requests")
+                                   null=True, blank=True, related_name="rejected_requests")
     rejection_message = models.TextField(null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
@@ -187,6 +189,10 @@ class RequestForm(models.Model):
         if self.pk:  # Only for existing objects
             old_instance = RequestForm.objects.get(pk=self.pk)
             if old_instance.status != self.status:
+                if self.status == 'on_review':
+                    self.review_date = now()
+                elif self.status == 'rejected':
+                    self.rejected_date = now()
                 self.last_status = old_instance.status
                 
         super().save(*args, **kwargs)

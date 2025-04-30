@@ -62,10 +62,12 @@ const RequestFormsList = ({
   const dropdownPosition = useRef({ x: 0, y: 0 });
 
   const getCurrentUserId = () => {
-    const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+    const token =
+      localStorage.getItem("staffAccessToken") ||
+      localStorage.getItem("adminAccessToken");
     if (!token) return null;
     try {
-      const tokenParts = token.split('.');
+      const tokenParts = token.split(".");
       if (tokenParts.length !== 3) return null;
       const payload = JSON.parse(atob(tokenParts[1]));
       return payload.user_id;
@@ -78,7 +80,9 @@ const RequestFormsList = ({
   const currentUserId = getCurrentUserId();
 
   useEffect(() => {
-    const token = localStorage.getItem("staffAccessToken") || localStorage.getItem("adminAccessToken");
+    const token =
+      localStorage.getItem("staffAccessToken") ||
+      localStorage.getItem("adminAccessToken");
     if (!token) {
       setError("No access token found");
       return;
@@ -147,8 +151,8 @@ const RequestFormsList = ({
       // Map the response data to include read status based on read_by array
       const mappedForms = response.data.request_forms.map((form) => {
         // Process certificates
-        const processedCertificates = form.geo_hazard_certificates?.map(
-          (cert) => {
+        const processedCertificates =
+          form.geo_hazard_certificates?.map((cert) => {
             const savedState = localStorage.getItem(`cert_${cert.id}_enabled`);
             return {
               ...cert,
@@ -157,11 +161,13 @@ const RequestFormsList = ({
                   ? savedState === "true"
                   : cert.is_enabled === true,
             };
-          }
-        ) || [];
+          }) || [];
 
         // Check if current user is in read_by array
-        const isRead = Array.isArray(form.read_by) && currentUserId && form.read_by.includes(currentUserId);
+        const isRead =
+          Array.isArray(form.read_by) &&
+          currentUserId &&
+          form.read_by.includes(currentUserId);
 
         return {
           ...form,
@@ -758,9 +764,7 @@ const RequestFormsList = ({
                   is_read: !currentReadStatus,
                   read_by: !currentReadStatus
                     ? [...(form.read_by || []), currentUserId]
-                    : (form.read_by || []).filter(
-                        (id) => id !== currentUserId
-                      ),
+                    : (form.read_by || []).filter((id) => id !== currentUserId),
                 }
               : form
           )
@@ -1018,6 +1022,9 @@ const RequestFormsList = ({
                       Status
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status Changed
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Index Code
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -1031,9 +1038,6 @@ const RequestFormsList = ({
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Date Submitted
-                    </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                      Status Changed
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Actions
@@ -1065,6 +1069,29 @@ const RequestFormsList = ({
                               New
                             </span>
                           )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.status === "pending" ? "-" : new Date(
+                            form.status === "on_review"
+                              ? form.review_date
+                              : form.status === "approved"
+                                ? form.approved_date
+                                : form.status === "rejected"
+                                  ? form.rejected_date
+                                  : form.created_at
+                          ).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
@@ -1116,50 +1143,6 @@ const RequestFormsList = ({
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <div
-                          className={`text-sm ${
-                            !form.is_read ? "text-black-700" : "text-gray-900"
-                          }`}
-                        >
-                          {form.status === "pending"
-                            ? "-"
-                            : form.status === "on_review" && form.review_date
-                            ? new Date(form.review_date).toLocaleString(
-                                "en-US",
-                                {
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "2-digit",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )
-                            : form.status === "approved" && form.approved_date
-                            ? new Date(form.approved_date).toLocaleString(
-                                "en-US",
-                                {
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "2-digit",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )
-                            : form.status === "rejected" && form.rejected_date
-                            ? new Date(form.rejected_date).toLocaleString(
-                                "en-US",
-                                {
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "2-digit",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )
-                            : "-"}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
