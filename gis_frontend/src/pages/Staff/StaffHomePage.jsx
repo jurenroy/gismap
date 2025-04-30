@@ -90,11 +90,9 @@ const NavBar = () => {
             setStaffFullName(fullName);
           })
           .catch((error) => {
-            console.error("Error fetching staff details:", error);
             setStaffFullName("Staff"); // Fallback on error
           });
       } catch (error) {
-        console.error("Error parsing JWT token:", error);
         setStaffFullName("Staff");
       }
     }
@@ -197,7 +195,7 @@ const NavBar = () => {
                 </div>
                 <div className="px-4 py-2 space-y-1">
                   <button
-                    onClick={() => navigate('/staff/map-templates')}
+                    onClick={() => navigate("/staff/map-templates")}
                     className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
                   >
                     <FaShopify className="text-gray-500" />
@@ -311,12 +309,10 @@ const StaffHomePage = () => {
           Authorization: `Bearer ${localStorage.getItem("adminAccessToken")}`,
         },
       });
-      console.log("Stats API Response:", response.data);
+
       setStats(response.data);
     } catch (error) {
-      console.error("Error fetching statistics:", error);
       if (error.response) {
-        console.error("API Error Response:", error.response.data);
       }
       setStats({
         totalUsers: 0,
@@ -342,7 +338,6 @@ const StaffHomePage = () => {
       });
       setUnreadCounts(response.data);
     } catch (error) {
-      console.error("Error fetching unread counts:", error);
       // Reset counts on error
       setUnreadCounts({
         Pending: 0,
@@ -381,15 +376,12 @@ const StaffHomePage = () => {
         });
 
         if (response.data.role_id !== 2) {
-          console.log("User is not staff");
           navigate("/");
           return;
         }
 
-        console.log("Staff verification successful");
         setIsAuthorized(true);
       } catch (error) {
-        console.error("Auth error:", error);
         navigate("/");
       } finally {
         setIsLoading(false);

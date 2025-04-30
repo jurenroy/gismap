@@ -107,51 +107,34 @@ const GeoUploadButton = () => {
                 // Convert KML to GeoJSON using toGeoJSON library
                 const parser = new window.DOMParser();
                 const kmlDoc = parser.parseFromString(fileContent, 'text/xml');
-                console.log('Parsed KML document:', kmlDoc);
 
                 // Check if the KML is valid
                 const kmlError = kmlDoc.getElementsByTagName('parsererror');
                 if (kmlError.length > 0) {
-                  console.error('KML parsing error:', kmlError[0].textContent);
                   throw new Error('Invalid KML file format');
                 }
 
                 // Check for Placemarks (features)
                 const placemarks = kmlDoc.getElementsByTagName('Placemark');
-                console.log('Found placemarks:', placemarks.length);
                 if (placemarks.length === 0) {
                   throw new Error('No Placemarks found in KML file');
                 }
                 
                 const geojson = toGeoJSON.kml(kmlDoc);
-                console.log('Converted GeoJSON:', geojson);
                 
                 // Validate and fix the GeoJSON
                 if (!geojson || !geojson.features || geojson.features.length === 0) {
-                  console.error('Invalid GeoJSON:', geojson);
                   throw new Error('No valid features found in KML file');
                 }
 
-                // Log each feature for debugging
-                geojson.features.forEach((feature, index) => {
-                  console.log(`Feature ${index + 1}:`, {
-                    type: feature.geometry?.type,
-                    coordinates: feature.geometry?.coordinates,
-                    properties: feature.properties
-                  });
-                });
-
                 // Ensure all polygons are properly closed and coordinates are valid
                 geojson.features = geojson.features.map(feature => {
-                  console.log('Processing feature:', feature);
                   if (feature.geometry && feature.geometry.type === 'Polygon') {
                     feature.geometry.coordinates = feature.geometry.coordinates.map(ring => {
-                      console.log('Processing ring:', ring);
                       // Ensure the ring is closed
                       if (ring.length > 0 && 
                           (ring[0][0] !== ring[ring.length - 1][0] || 
                            ring[0][1] !== ring[ring.length - 1][1])) {
-                        console.log('Closing ring by adding first point:', ring[0]);
                         ring.push([ring[0][0], ring[0][1]]);
                       }
                       return ring;

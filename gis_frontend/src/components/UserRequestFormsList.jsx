@@ -36,30 +36,17 @@ const UserRequestFormsList = ({ userId }) => {
         ? `${API_URL}/user/request-forms/by-user/${userId}/`
         : `${API_URL}/user/request-forms/`;
 
-      console.log(`Fetching request forms from endpoint: ${endpoint}`);
-
       const response = await axios.get(endpoint, {
         headers: {
           Authorization: `JWT ${token}`,
         },
       });
 
-      console.log("User Request Forms API Response:", response.data);
-
       if (response.data && response.data.request_forms) {
-        console.log(
-          "Number of user request forms:",
-          response.data.request_forms.length
-        );
-
-        console.log('Raw forms data:', JSON.stringify(response.data.request_forms[0], null, 2));
-
         // Process forms and initialize localStorage for certificates
         const processedForms = response.data.request_forms.map(form => {
           if (form.geo_hazard_certificates?.length > 0) {
             const cert = form.geo_hazard_certificates[form.geo_hazard_certificates.length - 1];
-            console.log('Full certificate data:', cert);
-            // Store the raw is_enabled value from the server
             localStorage.setItem(`certificate_${cert.id}_enabled`, String(cert.is_enabled));
           }
           return form;
@@ -67,11 +54,9 @@ const UserRequestFormsList = ({ userId }) => {
 
         setRequestForms(processedForms);
       } else {
-        console.warn("No request_forms field in API response:", response.data);
         setRequestForms([]);
       }
     } catch (error) {
-      console.error("Error fetching request forms:", error);
       setError("Failed to load request forms. Please try again.");
     } finally {
       setLoading(false);
@@ -277,15 +262,10 @@ const UserRequestFormsList = ({ userId }) => {
                     form.geo_hazard_certificates?.length > 0 ? (
                       (() => {
                         const cert = form.geo_hazard_certificates[form.geo_hazard_certificates.length - 1];
-                        console.log('Certificate data:', cert);
-                        console.log('Raw is_enabled value:', cert.is_enabled);
-                        console.log('typeof is_enabled:', typeof cert.is_enabled);
-                        // Handle all possible truthy values
                         const isEnabled = cert.is_enabled === true || 
                                         cert.is_enabled === 'true' || 
                                         cert.is_enabled === 1 || 
                                         cert.is_enabled === '1';
-                        console.log('Final isEnabled value:', isEnabled);
                         return isEnabled ? (
                           <button
                             onClick={() => handlePdfDownload(form)}

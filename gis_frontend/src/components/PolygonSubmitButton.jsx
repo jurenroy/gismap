@@ -24,7 +24,6 @@ const PolygonSubmitButton = ({
   // Clear any stale data on component mount
   useEffect(() => {
     if (!isInitialized.current) {
-      console.log("PolygonSubmitButton: Initializing and clearing stale data");
       // Clear any stale data from previous sessions
       localStorage.removeItem("polygonCompleted");
       localStorage.removeItem("geo_file_uploaded");
@@ -34,15 +33,12 @@ const PolygonSubmitButton = ({
   }, []);
 
   useEffect(() => {
-    console.log("Component mounted");
     return () => {
-      console.log("Component will unmount");
+      // Cleanup on unmount
     };
   }, []);
 
   const handleDoneClick = async () => {
-    console.log("Done button clicked");
-    
     try {
       setIsSubmitting(true);
       setError(null);
@@ -56,7 +52,6 @@ const PolygonSubmitButton = ({
           let layerData = {
             geometry_type: null,
             coordinates: null,
-            // Move properties to top level for backward compatibility
             shape_area: 0,
             shape_length: 0,
             latitude: 0,
@@ -70,9 +65,9 @@ const PolygonSubmitButton = ({
             geometryType = "Polygon"; // Treat circles as polygons
           } else if (layer instanceof L.Polygon) {
             if (layer.options.layerType === "circle" || layer.options.layerType === "circlemarker") {
-              geometryType = "Polygon"; // Treat circles as polygons
+              geometryType = "Polygon";
             } else if (layer.options.layerType === "rectangle") {
-              geometryType = "Polygon"; // Treat rectangles as polygons
+              geometryType = "Polygon";
             } else {
               geometryType = "Polygon";
             }
@@ -81,7 +76,6 @@ const PolygonSubmitButton = ({
           } else if (layer instanceof L.Marker) {
             geometryType = "Point";
           } else {
-            console.warn("Unknown layer type:", layer);
             return; // Skip this layer and continue with the next one
           }
           
@@ -201,7 +195,6 @@ const PolygonSubmitButton = ({
       }, 2000);
       
     } catch (error) {
-      console.error("Error in handleDoneClick:", error);
       setError(`Error: ${error.message || "Unknown error occurred"}`);
     } finally {
       setIsSubmitting(false);
@@ -280,9 +273,8 @@ const PolygonSubmitButton = ({
       try {
         const drawnPolygons = JSON.parse(drawnPolygonsStr);
         hasDrawnPolygons = drawnPolygons && Array.isArray(drawnPolygons) && drawnPolygons.length > 0;
-        console.log(`Found ${drawnPolygons.length} drawn polygons in localStorage`);
       } catch (e) {
-        console.error("Error parsing drawn polygons:", e);
+        hasDrawnPolygons = false;
       }
     }
     
@@ -303,7 +295,6 @@ const PolygonSubmitButton = ({
     if (mapRef && mapRef.current && window.drawnItems) {
       layerCount = window.drawnItems.getLayers().length;
       hasDrawings = layerCount > 0;
-      console.log(`Found ${layerCount} layers on the map`);
     }
     
     // Check if polygon is completed in the popup
@@ -312,33 +303,13 @@ const PolygonSubmitButton = ({
     
     // Get the geometry type from localStorage
     const geometryType = localStorage.getItem("geometry_type");
-    console.log("Geometry type from localStorage:", geometryType);
     
     // Final validation - either we have a valid file uploaded or a valid drawn shape
     const hasValidDrawnShape = (hasDrawings || popupPolygonCompleted || hasDrawnPolygons || polygonCompleted) && 
                               hasLatitude && hasLongitude;
     
     // Final validation result
-    const isValid = hasValidFileUploaded || hasValidDrawnShape;
-    
-    console.log("Shape validation:", {
-      hasCoordinates,
-      hasLatitude,
-      hasLongitude,
-      hasDrawnPolygons,
-      geoFileUploaded,
-      fileType,
-      hasValidFileUploaded,
-      hasDrawings,
-      layerCount,
-      popupPolygonCompleted,
-      polygonCompleted,
-      geometryType,
-      hasValidDrawnShape,
-      isValid
-    });
-    
-    return isValid;
+    return hasValidFileUploaded || hasValidDrawnShape;
   };
 
   const getShapeCountText = () => {
@@ -515,7 +486,6 @@ const PolygonSubmitButton = ({
     
     // Set up event listener for geo file upload completion
     const handleGeoFileUploaded = (event) => {
-      console.log("Geo file upload detected in PolygonSubmitButton", event.detail);
       localStorage.setItem("geo_file_uploaded", "true");
       
       // Store the file type if available in the event
@@ -537,7 +507,6 @@ const PolygonSubmitButton = ({
     
     // Handle polygon cleared event
     const handlePolygonCleared = () => {
-      console.log("Polygon cleared event detected in PolygonSubmitButton");
       setPolygonCompleted(false);
       setFileUploaded(false);
       setActualCoordinates(null);
@@ -566,12 +535,9 @@ const PolygonSubmitButton = ({
   }, []); // Empty dependency array means this effect runs once on mount
 
   const submitPolygonData = async (allDrawnItems) => {
-    console.log("Processing drawn items:", allDrawnItems);
-    
     try {
       // Save all drawn items to localStorage
       localStorage.setItem("drawn_polygons", JSON.stringify(allDrawnItems));
-      console.log("Saved drawn items to localStorage:", allDrawnItems);
       
       // Count the different types of shapes
       let polygonCount = 0;
@@ -601,7 +567,6 @@ const PolygonSubmitButton = ({
       toast.success(successMessage);
       
     } catch (error) {
-      console.error("Error saving polygon data:", error);
       toast.error("Failed to save polygon data. Please try again.");
       setError("Failed to save polygon data");
     }
@@ -613,9 +578,7 @@ const PolygonSubmitButton = ({
       <button
         onClick={(e) => {
           // Add extra validation right at click time
-          console.log("Button clicked, validating again...");
           const isValid = validatePolygonCompletion();
-          console.log("Final validation result:", isValid);
           
           if (!isValid) {
             e.preventDefault();
