@@ -261,11 +261,11 @@ const GeoUploadButton = () => {
         polygonCount++;
       });
 
-      setStatusMessage(
-        <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
-          {`${polygonCount} polygon(s) drawn`}
-        </div>
-      );
+      // setStatusMessage(
+      //   <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
+      //     {`${polygonCount} polygon(s) drawn`}
+      //   </div>
+      // );
       setIsLoading(false);
       setIsSuccess(true);
 
