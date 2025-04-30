@@ -1018,32 +1018,32 @@ const RequestFormsList = ({
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                      Status Changed
-                    </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Index Code
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Client Name
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Email
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Transaction Type
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Date Submitted
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status Changed
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
-                    <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1055,7 +1055,7 @@ const RequestFormsList = ({
                         form.is_read ? "" : "font-semibold bg-gray-100"
                       } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
                     >
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center space-x-2">
                           <span
                             className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
@@ -1071,30 +1071,7 @@ const RequestFormsList = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <div
-                          className={`text-sm ${
-                            !form.is_read ? "text-black-700" : "text-gray-900"
-                          }`}
-                        >
-                          {form.status === "pending" ? "-" : new Date(
-                            form.status === "on_review"
-                              ? form.review_date
-                              : form.status === "approved"
-                                ? form.approved_date
-                                : form.status === "rejected"
-                                  ? form.rejected_date
-                                  : form.created_at
-                          ).toLocaleString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div
                           className={`text-sm ${
                             !form.is_read ? "text-black-700" : "text-gray-900"
@@ -1103,7 +1080,7 @@ const RequestFormsList = ({
                           {form.index_code}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div
                           className={`text-sm ${
                             !form.is_read ? "text-black-700" : "text-gray-900"
@@ -1112,7 +1089,7 @@ const RequestFormsList = ({
                           {form.user_name || "Unknown User"}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div
                           className={`text-sm ${
                             !form.is_read ? "text-black-700" : "text-gray-900"
@@ -1121,7 +1098,7 @@ const RequestFormsList = ({
                           {form.user_email || "Not specified"}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div
                           className={`text-sm ${
                             !form.is_read ? "text-black-700" : "text-gray-900"
@@ -1130,7 +1107,7 @@ const RequestFormsList = ({
                           {form.transaction_type || "Not specified"}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div
                           className={`text-sm ${
                             !form.is_read ? "text-black-700" : "text-gray-900"
@@ -1145,7 +1122,32 @@ const RequestFormsList = ({
                           })}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.status === "pending"
+                            ? "-"
+                            : new Date(
+                                form.status === "on_review"
+                                  ? form.review_date
+                                  : form.status === "approved"
+                                  ? form.approved_at
+                                  : form.status === "rejected"
+                                  ? form.rejected_date
+                                  : form.created_at
+                              ).toLocaleString("en-US", {
+                                year: "numeric",
+                                month: "long",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div className="flex justify-center space-x-2">
                           {form.status === "pending" && (
                             <button
@@ -1275,7 +1277,7 @@ const RequestFormsList = ({
                           </div> */}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
                         <div className="flex justify-center">
                           <button
                             onClick={(e) => {
