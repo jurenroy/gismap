@@ -72,7 +72,6 @@ const RequestFormsList = ({
       const payload = JSON.parse(atob(tokenParts[1]));
       return payload.user_id;
     } catch (error) {
-      console.error("Error decoding token:", error);
       return null;
     }
   };
@@ -197,7 +196,6 @@ const RequestFormsList = ({
 
       setRequestForms(mappedForms);
     } catch (error) {
-      console.error("Error fetching request forms:", error);
       toast.error("Failed to fetch request forms");
     } finally {
       setLoading(false);
@@ -231,8 +229,6 @@ const RequestFormsList = ({
           message:
             "Please select the Geohazard Certificate PDF files to approve this request.",
           action: async (_, files) => {
-            console.log("Action callback called with files:", files);
-
             if (!files || files.length === 0) {
               toast.error("Please select at least one PDF file");
               return;
@@ -247,7 +243,6 @@ const RequestFormsList = ({
               // Upload all selected PDFs
               const formData = new FormData();
               for (const file of files) {
-                console.log("Uploading file:", file.name);
                 formData.append("files[]", file);
               }
               formData.append("document_type", "geohazard_certificate");
@@ -262,7 +257,6 @@ const RequestFormsList = ({
                   },
                 }
               );
-              console.log("PDF upload response:", response.data);
 
               // Then approve the request
               await handleApprove(formId);
@@ -274,7 +268,6 @@ const RequestFormsList = ({
               // Refresh the request forms to show new certificates
               fetchRequestForms();
             } catch (error) {
-              console.error("Error uploading PDF:", error);
               const errorMessage =
                 error.response?.data?.error ||
                 error.response?.data?.detail ||
@@ -399,7 +392,6 @@ const RequestFormsList = ({
         setShowConfirmModal(false);
       }
     } catch (error) {
-      console.error("Error reviewing request form:", error);
       toast.error("Failed to review request form. Please try again.");
     } finally {
       setProcessingId(null);
@@ -482,7 +474,6 @@ const RequestFormsList = ({
         }
       }
     } catch (error) {
-      console.error("Error approving request form:", error);
       toast.error("Failed to approve request form");
     } finally {
       setProcessingId(null);
@@ -572,7 +563,6 @@ const RequestFormsList = ({
         }
       }
     } catch (error) {
-      console.error("Error rejecting request form:", error);
       if (error.response?.status === 401) {
         toast.error("Your session has expired. Please log in again.");
       } else {
@@ -600,9 +590,7 @@ const RequestFormsList = ({
         `${API_URL}/admin/request-forms/${requestId}/download/`,
         "_blank"
       );
-    } catch (error) {
-      console.error("Error downloading request form:", error);
-    }
+    } catch (error) {}
   };
 
   const handlePdfDownload = async (documentId) => {
@@ -635,7 +623,6 @@ const RequestFormsList = ({
       // Refresh the request forms data to get updated opened_at status
       fetchRequestForms();
     } catch (error) {
-      console.error("Error downloading PDF:", error);
       toast.error(
         error.response?.data?.detail ||
           "Failed to download PDF. Please try again."
@@ -671,9 +658,7 @@ const RequestFormsList = ({
             )
           );
         }
-      } catch (error) {
-        console.error("Error marking form as read:", error);
-      }
+      } catch (error) {}
     }
   };
 
@@ -726,12 +711,6 @@ const RequestFormsList = ({
   };
 
   const handleActionClick = async (formId, action) => {
-    console.log(
-      "handleActionClick called with formId:",
-      formId,
-      "and action:",
-      action
-    );
     handleAction(action, formId);
   };
 
@@ -775,7 +754,6 @@ const RequestFormsList = ({
         );
       }
     } catch (error) {
-      console.error("Error updating read status:", error);
       toast.error("Failed to update read status");
     }
   };
@@ -813,11 +791,9 @@ const RequestFormsList = ({
       // Get current state from localStorage or default to false
       const currentState =
         localStorage.getItem(`certificate_${documentId}_enabled`) === "true";
-      console.log("Current state from localStorage:", currentState);
 
       // New state is opposite of current
       const newState = !currentState;
-      console.log("New state to set:", newState);
 
       // Update localStorage and UI immediately
       localStorage.setItem(`certificate_${documentId}_enabled`, newState);
@@ -856,20 +832,9 @@ const RequestFormsList = ({
 
       if (response.status === 200) {
         const updatedCertificate = response.data;
-        console.log("Server response:", updatedCertificate);
-        console.log("Server is_enabled value:", updatedCertificate.is_enabled);
-        console.log(
-          "Type of server is_enabled:",
-          typeof updatedCertificate.is_enabled
-        );
 
         // If server state doesn't match our local state, revert
         if (updatedCertificate.is_enabled !== newState) {
-          console.log(
-            "Server state differs, reverting to:",
-            updatedCertificate.is_enabled
-          );
-
           // Update localStorage and UI to match server
           localStorage.setItem(
             `certificate_${documentId}_enabled`,
@@ -904,7 +869,6 @@ const RequestFormsList = ({
         }
       }
     } catch (error) {
-      console.error("Error updating certificate status:", error);
       toast.error("Failed to update certificate status");
     }
   };

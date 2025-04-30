@@ -1,16 +1,22 @@
 import React, { useState, useEffect, useRef } from "react";
-import { FaTimesCircle, FaUpload, FaFileAlt, FaTimes, FaSpinner } from "react-icons/fa";
+import {
+  FaTimesCircle,
+  FaUpload,
+  FaFileAlt,
+  FaTimes,
+  FaSpinner,
+} from "react-icons/fa";
 
-const ConfirmationModal = ({ 
-  isOpen, 
-  onClose, 
-  onConfirm, 
-  title, 
-  message, 
+const ConfirmationModal = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
   showTextInput = false,
   textInputLabel = "",
   showFileUpload = false,
-  confirmButtonLabel = "Confirm"
+  confirmButtonLabel = "Confirm",
 }) => {
   const [inputValue, setInputValue] = useState("");
   const [fileError, setFileError] = useState("");
@@ -31,7 +37,6 @@ const ConfirmationModal = ({
   if (!isOpen) return null;
 
   const handleConfirm = async () => {
-    console.log("handleConfirm called, selectedFiles:", selectedFiles);
     if (showTextInput && !inputValue.trim()) {
       alert("Please provide a message");
       return;
@@ -40,11 +45,10 @@ const ConfirmationModal = ({
       alert("Please select at least one PDF file");
       return;
     }
-    
+
     try {
       setIsLoading(true);
       // Call onConfirm with both input value and files
-      console.log("Calling onConfirm with selectedFiles:", selectedFiles);
       await onConfirm(inputValue, selectedFiles);
     } finally {
       setIsLoading(false);
@@ -60,10 +64,11 @@ const ConfirmationModal = ({
 
   const handleFileChange = (event) => {
     const files = Array.from(event.target.files);
-    console.log("handleFileChange called with files:", files);
-    
+
     // Validate file types
-    const invalidFiles = files.filter(file => file.type !== "application/pdf");
+    const invalidFiles = files.filter(
+      (file) => file.type !== "application/pdf"
+    );
     if (invalidFiles.length > 0) {
       setFileError("Only PDF files are allowed");
       event.target.value = "";
@@ -71,7 +76,10 @@ const ConfirmationModal = ({
     }
 
     // Calculate total size including existing files
-    const existingSize = selectedFiles.reduce((total, file) => total + file.size, 0);
+    const existingSize = selectedFiles.reduce(
+      (total, file) => total + file.size,
+      0
+    );
     const newSize = files.reduce((total, file) => total + file.size, 0);
     const totalSize = existingSize + newSize;
 
@@ -83,7 +91,7 @@ const ConfirmationModal = ({
 
     // Add new files to existing files
     const newFiles = [...selectedFiles, ...files];
-    console.log("Setting selectedFiles to:", newFiles);
+
     setSelectedFiles(newFiles);
     setFileError("");
     event.target.value = "";
@@ -104,10 +112,7 @@ const ConfirmationModal = ({
       <div className="relative bg-white rounded-lg shadow-lg w-[500px] max-w-lg">
         <div className="bg-[#213555] text-white p-4 flex justify-between items-center rounded-t-lg">
           <h2 className="text-xl font-semibold">{title}</h2>
-          <button
-            onClick={handleClose}
-            className="text-white"
-          >
+          <button onClick={handleClose} className="text-white">
             <FaTimesCircle size={20} />
           </button>
         </div>
@@ -131,13 +136,23 @@ const ConfirmationModal = ({
             <div className="mb-4">
               <div className="flex flex-col">
                 <div className="flex items-center mb-4">
-                  <span className="font-medium min-w-[120px]">Upload Files:</span>
+                  <span className="font-medium min-w-[120px]">
+                    Upload Files:
+                  </span>
                   <div className="flex-1">
                     {fileError && (
                       <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
                         <p className="text-sm flex items-center">
-                          <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                          <svg
+                            className="w-4 h-4 mr-2"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                              clipRule="evenodd"
+                            />
                           </svg>
                           {fileError}
                         </p>
@@ -162,14 +177,17 @@ const ConfirmationModal = ({
                     </label>
                   </div>
                 </div>
-                
+
                 {/* Display selected files in scrollable container */}
                 {selectedFiles.length > 0 && (
                   <div className="mt-2">
                     <div className="max-h-[200px] overflow-y-auto pr-2">
                       <div className="space-y-2">
                         {selectedFiles.map((file, index) => (
-                          <div key={index} className="flex items-center text-sm text-gray-600 bg-gray-50 p-2 rounded">
+                          <div
+                            key={index}
+                            className="flex items-center text-sm text-gray-600 bg-gray-50 p-2 rounded"
+                          >
                             <FaFileAlt className="mr-2 flex-shrink-0" />
                             <span className="truncate flex-1">{file.name}</span>
                             <span className="text-xs text-gray-500 mx-2 flex-shrink-0">
@@ -206,16 +224,20 @@ const ConfirmationModal = ({
             <button
               onClick={handleConfirm}
               className={`px-4 py-2 text-white rounded hover:bg-green-700 flex items-center justify-center min-w-[100px] ${
-                (showFileUpload && (!selectedFiles || selectedFiles.length === 0)) || isLoading
+                (showFileUpload &&
+                  (!selectedFiles || selectedFiles.length === 0)) ||
+                isLoading
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-[#213555]"
               }`}
-              disabled={(showFileUpload && (!selectedFiles || selectedFiles.length === 0)) || isLoading}
+              disabled={
+                (showFileUpload &&
+                  (!selectedFiles || selectedFiles.length === 0)) ||
+                isLoading
+              }
               type="button"
             >
-              {isLoading ? (
-                <FaSpinner className="animate-spin mr-2" />
-              ) : null}
+              {isLoading ? <FaSpinner className="animate-spin mr-2" /> : null}
               {confirmButtonLabel}
             </button>
           </div>
