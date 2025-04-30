@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 def send_guest_order_files(order, templates):
     """Send ordered files to customer via email."""
     try:
-        subject = "Map Template Order Confirmation"
+        subject = "GeoHub Map Template"
         
         # Create template list
         template_list = "\n".join([f"• {template.title}" for template in templates])
@@ -18,7 +18,7 @@ def send_guest_order_files(order, templates):
         <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
                 <div style="background-color: #15803d; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
-                    <h1 style="color: white; margin: 0; font-size: 24px;">Map Template Order Confirmation</h1>
+                    <h1 style="color: white; margin: 0; font-size: 24px;">GeoHub Map Template</h1>
                 </div>
                 
                 <div style="background-color: #ffffff; padding: 30px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
