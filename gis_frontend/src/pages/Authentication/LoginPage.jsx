@@ -94,8 +94,6 @@ export default function LoginPage() {
     setError("");
 
     try {
-      console.log("Attempting admin login with:", formData.username);
-
       // First, clear any existing tokens
       localStorage.removeItem("adminAccessToken");
       localStorage.removeItem("adminRefreshToken");
@@ -108,8 +106,6 @@ export default function LoginPage() {
         username: formData.username,
         password: formData.password,
       });
-
-      console.log("Login response:", response.data);
 
       if (response.status === 200) {
         const { access, refresh } = response.data;
@@ -128,64 +124,70 @@ export default function LoginPage() {
             },
           });
 
-          console.log("User data:", userResponse.data);
-          console.log("Role ID:", userResponse.data.role_id);
-
           // Store user info and role
           const authData = {
             access: true,
             refresh: true,
             isAdmin: userResponse.data.is_staff.toString(),
             adminUsername: formData.username,
-            userRole: userResponse.data.role_id === 1 ? "superadmin" : 
-                       userResponse.data.role_id === 2 ? "staff" : 
-                       userResponse.data.role_id === 3 ? "user" : "unknown",
+            userRole:
+              userResponse.data.role_id === 1
+                ? "superadmin"
+                : userResponse.data.role_id === 2
+                ? "staff"
+                : userResponse.data.role_id === 3
+                ? "user"
+                : "unknown",
           };
 
           localStorage.setItem("adminAuthData", JSON.stringify(authData));
-          console.log("Stored auth data:", authData);
 
           // Store user permissions in localStorage
           const userPermissions = {
             role: authData.userRole,
-            permissions: authData.userRole === "superadmin" ? 
-              ["view_requests", "create_requests", "approve_requests", "reject_requests", "manage_users"] :
-              authData.userRole === "staff" ? 
-              ["view_requests", "create_requests", "approve_requests", "reject_requests"] :
-              authData.userRole === "user" ? 
-              ["view_requests", "create_requests"] :
-              []
+            permissions:
+              authData.userRole === "superadmin"
+                ? [
+                    "view_requests",
+                    "create_requests",
+                    "approve_requests",
+                    "reject_requests",
+                    "manage_users",
+                  ]
+                : authData.userRole === "staff"
+                ? [
+                    "view_requests",
+                    "create_requests",
+                    "approve_requests",
+                    "reject_requests",
+                  ]
+                : authData.userRole === "user"
+                ? ["view_requests", "create_requests"]
+                : [],
           };
-          localStorage.setItem("userPermissions", JSON.stringify(userPermissions));
-          console.log("Stored permissions:", userPermissions);
+          localStorage.setItem(
+            "userPermissions",
+            JSON.stringify(userPermissions)
+          );
 
-          console.log("Login successful, redirecting based on role...");
           // Redirect based on role
           if (userResponse.data.role_id === 1) {
-            console.log("Redirecting to superadmin homepage");
             return navigate("/superadmin/homepage");
           }
           if (userResponse.data.role_id === 2) {
-            console.log("Redirecting to staff homepage");
             return navigate("/staff/homepage");
           }
           if (userResponse.data.role_id === 3) {
-            console.log("Redirecting to user homepage");
             return navigate("/user/homepage");
           }
-          
-          // Default redirect for unknown roles
-          console.log("Redirecting to default homepage");
-          return navigate("/");
 
+          // Default redirect for unknown roles
+          return navigate("/");
         } catch (userError) {
-          console.error("Error verifying user status:", userError);
           throw new Error("Failed to verify user status");
         }
       }
     } catch (error) {
-      console.error("Login error:", error);
-
       let errorMessage = "Invalid username or password";
 
       // Handle specific error messages from the backend
@@ -363,7 +365,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/guest')}
+                onClick={() => navigate("/guest")}
                 className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gray-600 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
               >
                 Login as Guest

@@ -96,11 +96,9 @@ const NavBar = () => {
             setAdminName(response.data.username || "Admin");
           })
           .catch((error) => {
-            console.error("Error fetching admin details:", error);
             setAdminName("Admin");
           });
       } catch (error) {
-        console.error("Error parsing JWT token:", error);
         setAdminName("Admin");
       }
     }
@@ -131,7 +129,7 @@ const NavBar = () => {
               : "hidden"
           } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
         >
-{/* <div className="relative p-2 md:p-0">
+          {/* <div className="relative p-2 md:p-0">
 <button
 onClick={() => setShowNotifications(!showNotifications)}
               className="p-2 w-10 h-10 hover:bg-gray-100 rounded-full relative"
@@ -265,7 +263,7 @@ onClick={() => setShowNotifications(!showNotifications)}
                         {adminName}
                       </p>
 
-                {/* <div className="px-4 py-2 space-y-1">
+                      {/* <div className="px-4 py-2 space-y-1">
                   <button
                     className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
                   >
@@ -289,7 +287,7 @@ onClick={() => setShowNotifications(!showNotifications)}
                 <hr className="my-2 border-t border-gray-100" /> */}
                     </div>
 
-                {/* <div className="px-4 py-2 space-y-1">
+                    {/* <div className="px-4 py-2 space-y-1">
                   <button
                     className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
                   >
@@ -313,7 +311,7 @@ onClick={() => setShowNotifications(!showNotifications)}
                 <hr className="my-2 border-t border-gray-100" /> */}
                   </div>
 
-                {/* <div className="px-4 py-2 space-y-1">
+                  {/* <div className="px-4 py-2 space-y-1">
                   <button
                     className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
                   >
@@ -590,14 +588,9 @@ const AdminHomePage = () => {
   const fetchActivityLogs = async () => {
     try {
       const response = await api.get("/api/activity-logs/");
-      console.log("Fetched logs:", response.data);
+
       setActivityLogs(response.data);
-    } catch (error) {
-      console.error(
-        "Error fetching activity logs:",
-        error.response?.data || error.message
-      );
-    }
+    } catch (error) {}
   };
 
   // Filter logs based on the active filter and search query
@@ -658,9 +651,7 @@ const AdminHomePage = () => {
     try {
       const response = await api.get("/staff/pending/");
       setPendingStaff(response.data);
-    } catch (error) {
-      console.error("Error fetching pending staff:", error);
-    }
+    } catch (error) {}
   };
 
   // Fetch approved staff accounts
@@ -668,9 +659,7 @@ const AdminHomePage = () => {
     try {
       const response = await api.get("/staff/approved/");
       setApprovedStaff(response.data);
-    } catch (error) {
-      console.error("Error fetching approved staff:", error);
-    }
+    } catch (error) {}
   };
 
   // Fetch system statistics
@@ -678,19 +667,17 @@ const AdminHomePage = () => {
     try {
       setStatsLoading(true);
       const token = localStorage.getItem("adminAccessToken");
-      console.log(`Fetching stats with token: ${token}`); // Replaced logger.info
+
       const response = await api.get("/api/admin/stats/", {
         // Changed to /api/admin/stats/
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      console.log("Stats API Response:", response.data);
+
       setStats(response.data);
     } catch (error) {
-      console.error("Error fetching statistics:", error);
       if (error.response) {
-        console.error("API Error Response:", error.response.data);
       }
       // Set default values if fetch fails
       setStats({
@@ -718,7 +705,6 @@ const AdminHomePage = () => {
       );
       setShowSuccessModal(true);
     } catch (error) {
-      console.error("Error processing staff action:", error);
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
     }
@@ -733,7 +719,6 @@ const AdminHomePage = () => {
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
     } catch (error) {
-      console.error("Error toggling staff status:", error);
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
     }
@@ -744,7 +729,6 @@ const AdminHomePage = () => {
     const token = localStorage.getItem("adminAccessToken");
 
     if (!token || authData.userRole !== "superadmin") {
-      console.log("Unauthorized access to SuperAdminHomePage");
       navigate("/staff/homepage");
       return;
     }
@@ -1226,10 +1210,12 @@ const AdminHomePage = () => {
                   // Download past 6 months of logs
                   const sixMonthsAgo = new Date();
                   sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-                  const logs = activityLogs.filter(log => new Date(log.timestamp) >= sixMonthsAgo);
-                  
+                  const logs = activityLogs.filter(
+                    (log) => new Date(log.timestamp) >= sixMonthsAgo
+                  );
+
                   // Format logs for export
-                  const formattedLogs = logs.map(log => ({
+                  const formattedLogs = logs.map((log) => ({
                     Staff: `${log.staff_first_name} ${log.staff_last_name}`,
                     Date: new Date(log.timestamp).toLocaleString("en-US", {
                       year: "numeric",
@@ -1238,24 +1224,33 @@ const AdminHomePage = () => {
                       hour: "2-digit",
                       minute: "2-digit",
                       hour12: true,
-                      timeZone: "Asia/Singapore"
+                      timeZone: "Asia/Singapore",
                     }),
                     Action: log.action,
-                    Details: log.details
+                    Details: log.details,
                   }));
 
                   // Create CSV content
                   const csvContent = [
                     ["Staff Name", "Date and Time", " ", "Action", "Details"],
-                    ...formattedLogs.map(log => [log.Staff, log.Date, log.Action, log.Details])
-                  ].map(row => row.join(",")).join("\n");
+                    ...formattedLogs.map((log) => [
+                      log.Staff,
+                      log.Date,
+                      log.Action,
+                      log.Details,
+                    ]),
+                  ]
+                    .map((row) => row.join(","))
+                    .join("\n");
 
                   // Create and trigger download
                   const blob = new Blob([csvContent], { type: "text/csv" });
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = `activity_logs_${new Date().toISOString().slice(0,10)}.csv`;
+                  a.download = `activity_logs_${new Date()
+                    .toISOString()
+                    .slice(0, 10)}.csv`;
                   document.body.appendChild(a);
                   a.click();
                   document.body.removeChild(a);

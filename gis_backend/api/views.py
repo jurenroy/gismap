@@ -1520,73 +1520,17 @@ class UserRequestFormsView(APIView):
             
             logger.info(f"Found {request_forms.count()} request forms")
             
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
             response_data = {
-                "request_forms": []
+                'request_forms': serializer.data
             }
             
-            for form in request_forms:
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard documents if available
-                geohazard_docs = []
-                for doc in form.geo_hazard_certificates.all():
-                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
-                    geohazard_docs.append({
-                        'id': doc.id,
-                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
-                        'document_type': doc.document_type,
-                        'uploaded_at': doc.uploaded_at,
-                        'opened_at': opened_time,
-                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                response_data["request_forms"].append({
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,  # Add this line
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "pdf_file": pdf_file,
-                    "geohazard_documents": geohazard_docs
-                })
+            # Log the first form's data for debugging
+            if serializer.data:
+                print('First form data:', json.dumps(serializer.data[0], indent=2))
+                if serializer.data[0].get('geohazard_documents'):
+                    print('First form geohazard docs:', json.dumps(serializer.data[0]['geohazard_documents'], indent=2))
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms")
             return Response(response_data)
@@ -1611,74 +1555,17 @@ class UserFormsByUserIdView(APIView):
             
             logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
             
-            # Prepare the response data
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
             response_data = {
-                "request_forms": []
+                'request_forms': serializer.data
             }
             
-            for form in request_forms:
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard documents if available
-                geohazard_docs = []
-                for doc in form.geo_hazard_certificates.all():
-                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
-                    geohazard_docs.append({
-                        'id': doc.id,
-                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
-                        'document_type': doc.document_type,
-                        'uploaded_at': doc.uploaded_at,
-                        'opened_at': opened_time,
-                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                response_data["request_forms"].append({
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "pdf_file": pdf_file,
-                    "geohazard_documents": geohazard_docs
-                })
+            # Log the first form's data for debugging
+            if serializer.data:
+                print('First form data:', json.dumps(serializer.data[0], indent=2))
+                if serializer.data[0].get('geohazard_documents'):
+                    print('First form geohazard docs:', json.dumps(serializer.data[0]['geohazard_documents'], indent=2))
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
             return Response(response_data)
@@ -1718,99 +1605,17 @@ class AdminRequestFormsView(APIView):
                 request_forms = RequestForm.objects.all().order_by('-created_at')
                 logger.info(f"Fetching all request forms. Found {request_forms.count()} forms")
             
-            # Prepare the response data
-            response_data = []
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
+            response_data = serializer.data
             
-            for form in request_forms:
-                # Get the user's name
-                user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
+            # Log the first form's data for debugging
+            if response_data:
+                print('First form data:', json.dumps(response_data[0], indent=2))
+                if response_data[0].get('geo_hazard_certificates'):
+                    print('First form geohazard docs:', json.dumps(response_data[0]['geo_hazard_certificates'], indent=2))
                 
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                else:
-                    logger.info(f"No approver found for form {form.id}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the rejecter's name if available
-                rejecter_name = None
-                if form.rejected_by:
-                    if form.rejected_by.first_name and form.rejected_by.last_name:
-                        rejecter_name = f"{form.rejected_by.first_name} {form.rejected_by.last_name}"
-                    else:
-                        rejecter_name = form.rejected_by.username
-                    logger.info(f"Rejecter name for form {form.id}: {rejecter_name}")
-
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard certificates if available
-                geohazard_certificates = []
-                for cert in form.geo_hazard_certificates.all():
-                    opened_time = cert.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if cert.opened_at else None
-                    geohazard_certificates.append({
-                        "id": cert.id,
-                        "file": request.build_absolute_uri(cert.file.url) if cert.file else None,
-                        "document_type": cert.document_type,
-                        "uploaded_at": cert.uploaded_at,
-                        "opened_at": opened_time,
-                        "uploaded_by": cert.uploaded_by.username if cert.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                form_data = {
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": user_name,
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "rejected_by": rejecter_name,
-                    "rejected_by_id": form.rejected_by.id if form.rejected_by else None,
-                    "rejected_by_name": rejecter_name,
-                    "rejected_by_username": form.rejected_by.username if form.rejected_by else None,
-                    "pdf_file": pdf_file,
-                    "geo_hazard_certificates": geohazard_certificates,
-                    "barangay": form.barangay,
-                    "municipal": form.municipal,
-                    "province": form.province,
-                    "sitio": form.sitio,
-                    "proponent": form.proponent,
-                    "read_by": [user.id for user in form.read_by.all()],  # Add read_by information
-                    "is_read": request.user in form.read_by.all()  # Add is_read status for current user
-                }
-                response_data.append(form_data)
-
+            # Return the serialized data
             return Response({"request_forms": response_data})
 
         except Exception as e:
@@ -2649,6 +2454,8 @@ class RequestFormActionView(APIView):
                 email_sent = send_request_status_email(
                     user_email=request_form.user.email,  # Use the requesting user's email
                     request_form_id=request_form.id,
+                    request_form_transaction_type=request_form.transaction_type,
+                    request_form_index_code=request_form.index_code,
                     status='approved',
                     remarks=remarks
                 )
@@ -2685,6 +2492,8 @@ class RequestFormActionView(APIView):
                 email_sent = send_request_status_email(
                     user_email=request_form.user.email,  # Use the requesting user's email
                     request_form_id=request_form.id,
+                    request_form_transaction_type=request_form.transaction_type,
+                    request_form_index_code=request_form.index_code,
                     status='rejected',
                     remarks=remarks
                 )
@@ -2784,6 +2593,9 @@ class GeoHazardDocumentDownloadView(APIView):
             
             if not document.file:
                 return Response({'error': 'No file found'}, status=404)
+
+            if not document.is_enabled:
+                return Response({'error': 'Certificate is not enabled'}, status=403)
 
             file_path = document.file.path
             if not os.path.exists(file_path):
@@ -3337,3 +3149,43 @@ class SendGuestOrderEmailView(APIView):
                 'message': 'Order not found'
             }, status=status.HTTP_404_NOT_FOUND)
 
+
+class GeoHazardCertificateToggleView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, certificate_id):
+        try:
+            certificate = GeoHazardCertificates.objects.get(id=certificate_id)
+            
+            # Allow enabling/disabling for GIR, SLF, and CRT certificates
+            if certificate.request_form.transaction_type not in ['GIR', 'SLF', 'CRT']:
+                return Response(
+                    {"error": "Certificate toggling is only available for GIR, SLF, and CRT transactions"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Toggle the enabled status
+            old_status = certificate.is_enabled
+            certificate.is_enabled = not certificate.is_enabled
+            print(f'Toggling certificate {certificate.id} from {old_status} to {certificate.is_enabled}')
+            
+            if certificate.is_enabled:
+                certificate.enabled_at = timezone.now()
+                certificate.enabled_by = request.user
+            else:
+                certificate.enabled_at = None
+                certificate.enabled_by = None
+                
+            certificate.save()
+            print(f'After save: certificate {certificate.id} is_enabled={certificate.is_enabled}')
+            
+            serializer = GeoHazardDocumentSerializer(certificate, context={'request': request})
+            response_data = serializer.data
+            print(f'Response data: {response_data}')
+            return Response(serializer.data)
+            
+        except GeoHazardCertificates.DoesNotExist:
+            return Response(
+                {"error": "Certificate not found"}, 
+                status=status.HTTP_404_NOT_FOUND
+            )

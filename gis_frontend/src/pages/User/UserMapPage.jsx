@@ -275,7 +275,7 @@ const UserMapPage = () => {
           />
           <GeoUploadButton />
           <DrawingTools />
-          <LayersControl />
+          {/* <LayersControl /> */}
         </MapContainer>
       </div>
     </DrawingProvider>

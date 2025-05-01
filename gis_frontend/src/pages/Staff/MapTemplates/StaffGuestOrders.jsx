@@ -84,7 +84,7 @@ export default function StaffGuestOrders() {
       });
       if (!response.ok) throw new Error("Failed to fetch guest orders");
       const data = await response.json();
-      console.log("Fetched orders from backend:", data.results || data); // <-- ADD THIS
+
       setOrders(data.results || data);
     } catch (err) {
       setError(err.message);
@@ -98,8 +98,8 @@ export default function StaffGuestOrders() {
     try {
       // Filter only selected templates
       const selectedTemplateIds = orderDetails.templates
-        .filter(template => selectedTemplates[template.id])
-        .map(template => template.id);
+        .filter((template) => selectedTemplates[template.id])
+        .map((template) => template.id);
 
       if (selectedTemplateIds.length === 0) {
         setModalMessage("Please select at least one template to send");
@@ -118,7 +118,7 @@ export default function StaffGuestOrders() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            template_ids: selectedTemplateIds
+            template_ids: selectedTemplateIds,
           }),
         }
       );
@@ -141,7 +141,7 @@ export default function StaffGuestOrders() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            is_done: true
+            is_done: true,
           }),
         });
 
@@ -154,7 +154,6 @@ export default function StaffGuestOrders() {
         setShowFailModal(true);
       }
     } catch (error) {
-      console.error("Error sending files:", error);
       setModalMessage("Failed to send files. Please try again.");
       setShowFailModal(true);
     } finally {
@@ -164,28 +163,21 @@ export default function StaffGuestOrders() {
 
   useEffect(() => {
     fetchOrders();
-
   }, []);
-
-
 
   // Filter and search orders
   const displayedOrders = orders
-    .filter(order => {
-      console.log(`Filtering order ${order.id}: is_done=${order.is_done}, activeTab=${activeTab}`);
-      const shouldShow = activeTab === "done" ? order.is_done === true : order.is_done === false;
-      console.log(`Order ${order.id} should show: ${shouldShow}`);
+    .filter((order) => {
+      const shouldShow =
+        activeTab === "done" ? order.is_done === true : order.is_done === false;
       return shouldShow;
     })
-    .filter(order =>
-      order.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.email?.toLowerCase().includes(searchQuery.toLowerCase())
+    .filter(
+      (order) =>
+        order.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        order.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        order.email?.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  
-  console.log('Filtered orders:', displayedOrders);
-
-
 
   const cancelLogout = () => {
     setShowLogoutConfirm(false);
@@ -369,36 +361,80 @@ export default function StaffGuestOrders() {
                         {displayedOrders.map((order) => (
                           <tr
                             key={order.id}
-                            className={`hover:bg-gray-50 transition-colors ${order.is_done ? "bg-gray-100" : "bg-white"}`}
+                            className={`hover:bg-gray-50 transition-colors ${
+                              order.is_done ? "bg-gray-100" : "bg-white"
+                            }`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
+                              <div
+                                className={`text-sm font-medium ${
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }`}
+                              >
                                 {order.first_name} {order.last_name}
                               </div>
-                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
+                              <div
+                                className={`text-sm ${
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }`}
+                              >
                                 {order.email}
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span className={order.is_done ? 'text-gray-500' : 'text-gray-900'}>
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }
+                              >
                                 {order.title}
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span className={order.is_done ? 'text-gray-500' : 'text-green-600'}>
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-green-600"
+                                }
+                              >
                                 ₱{Number(order.order_total).toLocaleString()}
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
+                              <div
+                                className={`text-sm font-medium ${
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }`}
+                              >
                                 {order.payment_method}
                               </div>
-                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
+                              <div
+                                className={`text-sm ${
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }`}
+                              >
                                 {order.payment_reference}
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
-                              <span className={order.is_done ? 'text-gray-400' : 'text-gray-500'}>
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }
+                              >
                                 {order.created_at &&
                                   new Date(order.created_at).toLocaleString(
                                     "en-US",
@@ -623,11 +659,14 @@ export default function StaffGuestOrders() {
                                       <input
                                         type="checkbox"
                                         id={`template-${template.id}`}
-                                        checked={selectedTemplates[template.id] || false}
+                                        checked={
+                                          selectedTemplates[template.id] ||
+                                          false
+                                        }
                                         onChange={(e) => {
-                                          setSelectedTemplates(prev => ({
+                                          setSelectedTemplates((prev) => ({
                                             ...prev,
-                                            [template.id]: e.target.checked
+                                            [template.id]: e.target.checked,
                                           }));
                                         }}
                                         className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
@@ -883,11 +922,23 @@ export default function StaffGuestOrders() {
           <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-green-500">
             <div className="flex items-center mb-6">
               <div className="bg-green-100 p-2 rounded-full">
-                <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                <svg
+                  className="w-6 h-6 text-green-500"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold ml-3 text-gray-800">Success</h3>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                Success
+              </h3>
             </div>
             <div className="space-y-6">
               <p className="text-gray-600 text-center">{modalMessage}</p>
@@ -910,11 +961,23 @@ export default function StaffGuestOrders() {
           <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-red-500">
             <div className="flex items-center mb-6">
               <div className="bg-red-100 p-2 rounded-full">
-                <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                <svg
+                  className="w-6 h-6 text-red-500"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold ml-3 text-gray-800">Error</h3>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                Error
+              </h3>
             </div>
             <div className="space-y-6">
               <p className="text-gray-600 text-center">{modalMessage}</p>

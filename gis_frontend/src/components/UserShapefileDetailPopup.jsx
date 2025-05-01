@@ -127,7 +127,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
       // Clean up map instance when component unmounts
       if (mapRef.current) {
-        console.log("Cleaning up map instance");
         mapRef.current.remove();
         mapRef.current = null;
       }
@@ -136,7 +135,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
   // Function to reset state when popup is closed
   const resetState = () => {
-    console.log("Resetting UserShapefileDetailPopup state");
     setPolygonData(null);
     setError(null);
     setLoading(true);
@@ -144,7 +142,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
     // Clear map if it exists
     if (mapRef.current) {
-      console.log("Clearing map");
       mapRef.current.remove();
       mapRef.current = null;
     }
@@ -192,7 +189,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       );
       setPolygonData(response.data);
     } catch (error) {
-      console.error("Error fetching polygon data:", error);
       setError("Failed to fetch polygon data");
     } finally {
       setLoading(false);
@@ -207,15 +203,11 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         },
       });
       setStatus(response.data.status);
-    } catch (error) {
-      console.error("Error fetching request form status:", error);
-    }
+    } catch (error) {}
   };
 
   // Function to fetch files associated with the request form
   const fetchFiles = async () => {
-    console.log(`=== FETCHING FILES FOR REQUEST FORM ID: ${requestFormId} ===`);
-
     try {
       const response = await api.get(
         `/api/request-forms/${requestFormId}/files/`,
@@ -226,23 +218,12 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         }
       );
 
-      console.log("Files response:", response.data);
-
       if (response.data && response.data.length > 0) {
-        console.log(`Found ${response.data.length} files`);
         setFiles(response.data);
       } else {
-        console.log("No files found for this request form");
         setFiles([]);
       }
-    } catch (error) {
-      console.error("Error fetching files:", error);
-      console.error(
-        "Error details:",
-        error.response ? error.response.data : "No response data"
-      );
-      // Don't set error state here to avoid blocking the UI
-    }
+    } catch (error) {}
   };
 
   // Initialize map when popup is open and container is ready
@@ -257,11 +238,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
     }
 
     if (!polygonData) {
-      console.log("No polygon data available for map");
       return;
     }
-
-    console.log("=== INITIALIZING MAP WITH POLYGON DATA ===");
 
     // Create map instance with disabled zoom
     const map = L.map(mapContainerRef.current, {
@@ -302,8 +280,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       polygonData.features &&
       polygonData.features.length > 0
     ) {
-      console.log("Adding GeoJSON data to map");
-
       try {
         const geoJsonLayer = L.geoJSON(polygonData, {
           style: {
@@ -351,13 +327,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
         // Fit map to bounds of the GeoJSON layer
         map.fitBounds(geoJsonLayer.getBounds());
-        console.log("Map fitted to GeoJSON bounds");
-      } catch (error) {
-        console.error("Error adding GeoJSON to map:", error);
-      }
+      } catch (error) {}
     } else {
-      console.log("No features found in polygon data for map");
-
       // If no polygon data, center map on default location
       map.setView([14.5995, 120.9842], 13);
     }
@@ -368,7 +339,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
     // Cleanup function
     return () => {
       if (mapRef.current) {
-        console.log("Cleaning up map");
         mapRef.current.remove();
         mapRef.current = null;
       }
@@ -506,7 +476,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       // Close the popup after successful update
       onClose();
     } catch (error) {
-      console.error("Error updating request form:", error);
       toast.error(
         error.response?.data?.message ||
           "Failed to update request form. Please try again."
@@ -553,7 +522,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         }
       }
     } catch (error) {
-      console.error("Error deleting request:", error);
       toast.error(error.response?.data?.message || "Failed to delete request");
     } finally {
       setDeleteLoading(false);
@@ -608,7 +576,10 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                       <FaTimesCircle className="mr-3 text-red-500" size={22} />
                       <div>
                         <span className="font-bold">Note:</span> This request
-                        was <span className="font-bold">rejected</span>. Once rejected, you can't edit this request. Please submit new request form.<br />
+                        was <span className="font-bold">rejected</span>. Once
+                        rejected, you can't edit this request. Please submit new
+                        request form.
+                        <br />
                         <span>
                           <span className="font-bold">
                             Reason:{" "}
@@ -622,11 +593,20 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                   {polygonData?.features?.[0]?.properties?.status ===
                     "approved" && (
                     <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow flex items-center">
-                      <FaCheckCircle className="mr-3 text-green-500" size={22} />
+                      <FaCheckCircle
+                        className="mr-3 text-green-500"
+                        size={22}
+                      />
                       <div>
-                        <span className="font-bold">Note:</span> This request has been <span className="font-bold">approved</span>. You can download the file after paying the required amount and proceed with your mining activities in accordance with the approved area.<br />
+                        <span className="font-bold">Note:</span> This request
+                        has been <span className="font-bold">approved</span>.
+                        You can download the file after paying the required
+                        amount and proceed with your mining activities in
+                        accordance with the approved area.
+                        <br />
                         <span className="text-sm mt-1 block">
-                          Please ensure compliance with all mining regulations and environmental guidelines.
+                          Please ensure compliance with all mining regulations
+                          and environmental guidelines.
                         </span>
                       </div>
                     </div>
@@ -634,11 +614,18 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                   {polygonData?.features?.[0]?.properties?.status ===
                     "pending" && (
                     <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded shadow flex items-center">
-                      <FaHourglassHalf className="mr-3 text-yellow-500" size={22} />
+                      <FaHourglassHalf
+                        className="mr-3 text-yellow-500"
+                        size={22}
+                      />
                       <div>
-                        <span className="font-bold">Note:</span> This request is currently <span className="font-bold">pending</span>.<br />
+                        <span className="font-bold">Note:</span> This request is
+                        currently <span className="font-bold">pending</span>.
+                        <br />
                         <span className="text-sm mt-1 block">
-                          Please wait for a response. You will be notified through email once a decision has been made. You can edit or delete your request while it's pending.
+                          Please wait for a response. You will be notified
+                          through email once a decision has been made. You can
+                          edit or delete your request while it's pending.
                         </span>
                       </div>
                     </div>
@@ -646,11 +633,17 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                   {polygonData?.features?.[0]?.properties?.status ===
                     "on_review" && (
                     <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded shadow flex items-center">
-                      <FaHourglassHalf className="mr-3 text-blue-500" size={22} />
+                      <FaHourglassHalf
+                        className="mr-3 text-blue-500"
+                        size={22}
+                      />
                       <div>
-                        <span className="font-bold">Note:</span> This request is currently <span className="font-bold">under review</span>.<br />
+                        <span className="font-bold">Note:</span> This request is
+                        currently{" "}
+                        <span className="font-bold">under review</span>.<br />
                         <span className="text-sm mt-1 block">
-                          Our team is reviewing your submission. You will be notified through email once a decision has been made.
+                          Our team is reviewing your submission. You will be
+                          notified through email once a decision has been made.
                         </span>
                       </div>
                     </div>

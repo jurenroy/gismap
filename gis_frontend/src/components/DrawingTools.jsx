@@ -59,7 +59,6 @@ const calculateArea = (layer) => {
     // Format to match required format (7 decimal places)
     return areaInSquareMeters.toFixed(7);
   } catch (error) {
-    console.error("Error calculating area:", error);
     return "0.0000000";
   }
 };
@@ -85,7 +84,6 @@ const calculatePerimeter = (layer) => {
     // Format to match required format (8 decimal places)
     return perimeter.toFixed(8);
   } catch (error) {
-    console.error("Error calculating perimeter:", error);
     return "0.00000000";
   }
 };
@@ -111,7 +109,6 @@ const calculateCircleMetrics = (circle) => {
       perimeter: perimeter.toString(),
     };
   } catch (error) {
-    console.error("Error calculating circle metrics:", error);
     return {
       area: "0",
       perimeter: "0",
@@ -139,7 +136,6 @@ const calculatePolylineLength = (polyline) => {
     // Return the raw value in meters for precise calculations
     return length.toString();
   } catch (error) {
-    console.error("Error calculating polyline length:", error);
     return "0";
   }
 };
@@ -151,7 +147,6 @@ const calculatePolylineLength = (polyline) => {
  */
 const calculateShapeMetrics = (coordinates) => {
   if (!coordinates || coordinates.length < 3) {
-    console.warn("Invalid coordinates for shape metrics calculation");
     return { area: 0, length: 0, centroid: [0, 0] };
   }
   
@@ -182,7 +177,6 @@ const calculateShapeMetrics = (coordinates) => {
       centroid: centroidCoords
     };
   } catch (error) {
-    console.error("Error calculating shape metrics:", error);
     return { area: 0, length: 0, centroid: [0, 0] };
   }
 };
@@ -247,8 +241,6 @@ const DrawingTools = () => {
    */
   const fetchPolygonsFromGeoServer = async () => {
     try {
-      console.log("Fetching polygons from GeoServer...");
-
       // Build WFS request XML
       const wfsRequest = `
       <wfs:GetFeature service="WFS" version="1.1.0"
@@ -284,8 +276,6 @@ const DrawingTools = () => {
       // This means we can't access the response content directly
       // So we need to handle this case differently
       if (response.type === "opaque") {
-        console.log("Received opaque response due to no-cors mode");
-
         // Since we can't access the content of an opaque response,
         // we'll need to use an alternative approach
         // Let's try to fetch polygons from our database instead
@@ -294,23 +284,18 @@ const DrawingTools = () => {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("Error fetching polygons:", errorText);
         throw new Error(
           `Failed to fetch polygons: ${response.status} ${response.statusText}`
         );
       }
 
       const data = await response.text();
-      console.log("WFS response received:", data.substring(0, 200) + "...");
-
       // Parse XML response
       const parser = new DOMParser();
       const xmlDoc = parser.parseFromString(data, "text/xml");
 
       // Extract polygon features
       const features = xmlDoc.getElementsByTagNameNS("*", "featureMember");
-      console.log(`Found ${features.length} polygon features`);
-
       const polygons = [];
 
       for (let i = 0; i < features.length; i++) {
@@ -319,7 +304,6 @@ const DrawingTools = () => {
         // Extract polygon coordinates
         const polygonElem = feature.getElementsByTagNameNS("*", "posList")[0];
         if (!polygonElem) {
-          console.warn("No posList found for feature", i);
           continue;
         }
 
@@ -355,11 +339,9 @@ const DrawingTools = () => {
         });
       }
 
-      console.log("Processed polygons:", polygons);
       return polygons;
     } catch (error) {
-      console.error("Error fetching polygons from GeoServer:", error);
-      return [];
+      throw new Error("Error fetching polygons from GeoServer:", error);
     }
   };
 
@@ -370,12 +352,8 @@ const DrawingTools = () => {
    */
   const fetchPolygonsFromDatabase = async () => {
     try {
-      console.log("Fetching shapefile submissions from database...");
-
       // Fetch all shapefile submissions from the database
       const response = await api.get("/api/get-shapefile-submissions/");
-
-      console.log("Database response:", response.data);
 
       if (!response.data) {
         throw new Error("No data received from database");
@@ -386,25 +364,13 @@ const DrawingTools = () => {
         response.data.type === "FeatureCollection" &&
         Array.isArray(response.data.features)
       ) {
-        console.log(
-          `Fetched ${response.data.features.length} features from shapefile submissions`
-        );
         return response.data;
       }
 
       // If for some reason it's not in the expected format, log an error
-      console.error("Unexpected response format:", response.data);
-      return {
-        type: "FeatureCollection",
-        features: [],
-      };
+      throw new Error("Unexpected response format:", response.data);
     } catch (error) {
-      console.error("Error fetching shapefile submissions:", error);
-      // Return empty feature collection if there's an error
-      return {
-        type: "FeatureCollection",
-        features: [],
-      };
+      throw new Error("Error fetching shapefile submissions:", error);
     }
   };
 
@@ -457,8 +423,6 @@ const DrawingTools = () => {
         year: now.getFullYear(),
       };
 
-      console.log("Saving polygon data:", polygonData);
-
       // Send data to backend
       setStatusMessage("Saving polygon to database...");
       const response = await fetch(
@@ -476,14 +440,12 @@ const DrawingTools = () => {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("Error response:", errorText);
         throw new Error(
           `Failed to save polygon: ${response.status} ${response.statusText}`
         );
       }
 
       const result = await response.json();
-      console.log("Polygon saved successfully:", result);
       setStatusMessage("Polygon saved successfully");
 
       // Clear status message after 5 seconds
@@ -493,7 +455,6 @@ const DrawingTools = () => {
 
       return result;
     } catch (error) {
-      console.error("Error saving polygon:", error);
       setStatusMessage(`Error: ${error.message}`);
 
       // Clear error message after 5 seconds
@@ -525,7 +486,6 @@ const DrawingTools = () => {
 
       return coordString;
     } catch (error) {
-      console.error("Error formatting coordinates:", error);
       return "N/A";
     }
   };
@@ -539,13 +499,11 @@ const DrawingTools = () => {
    */
   const loadGeoJSONOnMap = (geojson) => {
     if (!geojson || !map) {
-      console.error("Invalid GeoJSON data or map not initialized");
       setStatusMessage("Error: Invalid GeoJSON data");
       return;
     }
 
     if (!geojson.features) {
-      console.error("GeoJSON data missing features array", geojson);
       setStatusMessage("Error: Invalid GeoJSON format (missing features)");
       return;
     }
@@ -565,9 +523,6 @@ const DrawingTools = () => {
           weight: 3,
         },
         onEachFeature: (feature, layer) => {
-          // Log the feature properties to debug
-          console.log("Feature properties:", feature.properties);
-
           // Check for common shape length field names
           const perimeter =
             feature.properties.shape_leng ||
@@ -600,7 +555,6 @@ const DrawingTools = () => {
 
       // Check if the GeoJSON layer has any layers
       if (geoJsonLayer.getLayers().length === 0) {
-        console.warn("GeoJSON data contains no valid geometries");
         setStatusMessage(
           "Warning: No valid geometries found in the uploaded file"
         );
@@ -665,7 +619,6 @@ const DrawingTools = () => {
         try {
           map.fitBounds(geoServerLayersRef.current.getBounds());
         } catch (e) {
-          console.warn("Could not fit bounds to features:", e);
           if (geoJsonLayer.getLayers()[0]) {
             const firstLayer = geoJsonLayer.getLayers()[0];
             if (firstLayer.getLatLng) {
@@ -677,12 +630,10 @@ const DrawingTools = () => {
         }
       }
 
-      console.log(`Loaded ${geojson.features.length} features onto the map`);
       setStatusMessage(
         `Successfully loaded ${geojson.features.length} features from uploaded file`
       );
     } catch (error) {
-      console.error("Error loading GeoJSON on map:", error);
       setStatusMessage(`Error loading data: ${error.message}`);
     }
   };
@@ -767,7 +718,6 @@ const DrawingTools = () => {
               if (firstPoint.lat !== lastPoint.lat || firstPoint.lng !== lastPoint.lng) {
                 // If the first and last points are not the same, add the first point to close the polygon
                 geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}, ${firstPoint.lng} ${firstPoint.lat}))`;
-                console.log("Closed polygon by adding first point to the end");
               } else {
                 geometryWKT = `POLYGON((${latLngs.map(coord => `${coord.lng} ${coord.lat}`).join(", ")}))`;
               }
@@ -789,24 +739,19 @@ const DrawingTools = () => {
             
             // Add to polygons array
             polygons.push(polygon);
-            console.log(`Added polygon with area ${polygon.formatted_area} and perimeter ${polygon.formatted_length}`);
           } catch (e) {
-            console.error("Error processing polygon for localStorage:", e);
           }
         }
       } catch (error) {
-        console.error("Error saving layer to state:", error);
       }
     });
 
     // Save to state
     setSavedDrawings(layers);
-    console.log(`Saved ${layers.length} drawn items to state`);
     
     // Save polygons to localStorage if we have any
     if (polygons.length > 0) {
       localStorage.setItem("drawn_polygons", JSON.stringify(polygons));
-      console.log(`Saved ${polygons.length} polygons to localStorage`);
       
       // For backward compatibility, also save the first polygon's data
       const firstPolygon = polygons[0];
@@ -824,7 +769,6 @@ const DrawingTools = () => {
         detail: { count: polygons.length } 
       });
       document.dispatchEvent(event);
-      console.log("Dispatched polygonsUpdated event with count:", polygons.length);
     }
 
     // Set hasUnsavedChanges to false since we just saved
@@ -840,8 +784,6 @@ const DrawingTools = () => {
     // Check if we have any saved drawings in state
     if (savedDrawings && savedDrawings.length > 0) {
       try {
-        console.log(`Restoring ${savedDrawings.length} drawn items from state`);
-
         savedDrawings.forEach((item) => {
           let actualLayer;
 
@@ -886,7 +828,6 @@ const DrawingTools = () => {
 
           // Skip if layer creation failed
           if (!actualLayer) {
-            console.warn("Failed to create layer from saved item:", item);
             return;
           }
 
@@ -925,10 +866,8 @@ const DrawingTools = () => {
           ]);
         });
       } catch (error) {
-        console.error("Error restoring drawn items from state:", error);
       }
     } else {
-      console.log("No saved drawings found in state");
     }
   };
 
@@ -1060,10 +999,9 @@ const DrawingTools = () => {
 
         setStatusMessage("GIS data loaded successfully");
       } catch (error) {
-        console.error("Error loading GIS data:", error);
         setStatusMessage(`Error: ${error.message}`);
 
-        // Clear status message after 5 seconds
+        // Clear error message after 5 seconds
         setTimeout(() => {
           setStatusMessage("");
         }, 5000);
@@ -1186,26 +1124,20 @@ const DrawingTools = () => {
     map.addLayer(geoServerLayers);
     geoServerLayersRef.current = geoServerLayers;
 
-    console.log("Setting up draw:created event listener");
     map.on(L.Draw.Event.CREATED, handleDrawCreated);
 
     // Add event listener for draw:drawstop to ensure drawing mode is reset
     map.on(L.Draw.Event.DRAWSTOP, () => {
-      console.log("Draw stopped - resetting drawing mode");
-      // This ensures that when drawing stops (whether completed or canceled),
-      // the drawing mode is reset to null
       setDrawingMode(null);
     });
 
     // Add event listener for when drawing starts
     map.on(L.Draw.Event.DRAWSTART, () => {
-      console.log("Draw started");
     });
 
     // Add event listener for when a circle is created specifically
     map.on("draw:created", (e) => {
       if (e.layerType === "circle") {
-        console.log("Circle created - ensuring drawing mode is reset");
         // Force disable any active drawing tools
         if (drawingLayerRef.current) {
           drawingLayerRef.current.disable();
@@ -1222,7 +1154,6 @@ const DrawingTools = () => {
     // Listen for drawing deleted events from LayersControl
     const handleDrawingDeleted = (event) => {
       const { id } = event.detail;
-      console.log(`Drawing deleted event received for id: ${id}`);
 
       if (drawnItemsRef.current) {
         // Find and remove the layer with the matching id
@@ -1280,7 +1211,6 @@ const DrawingTools = () => {
       const data = await response.json();
       return data.display_name || "Unknown location";
     } catch (error) {
-      console.error("Error fetching location name:", error);
       return "Unknown location";
     }
   };
@@ -1293,7 +1223,6 @@ const DrawingTools = () => {
   const handleDrawCreated = (e) => {
     const layer = e.layer;
     const type = e.layerType;
-    console.log(`Draw created: ${type}`, layer);
 
     // Generate a unique ID for this drawn item
     const uniqueId = uuidv4();
@@ -1383,7 +1312,6 @@ const DrawingTools = () => {
       // Explicitly add the marker to the drawnItems layer group
       if (drawnItemsRef.current && !drawnItemsRef.current.hasLayer(layer)) {
         drawnItemsRef.current.addLayer(layer);
-        console.log("Marker explicitly added to drawnItems layer group");
       }
 
       // Add to drawnItemsData for tracking
@@ -1413,11 +1341,8 @@ const DrawingTools = () => {
             // Update the popup content
             const updatedContent = createPopupContent(layer);
             layer.setPopupContent(updatedContent);
-
-            console.log("Updated marker popup with location:", locationName);
           }
         } catch (error) {
-          console.error("Error getting location name:", error);
           // Set a fallback location name
           layer.feature.properties.locationName = "Location unavailable";
           const updatedContent = createPopupContent(layer);
@@ -1512,7 +1437,6 @@ const DrawingTools = () => {
           if (addInfoLink) {
             addInfoLink.addEventListener("click", (e) => {
               e.preventDefault();
-              console.log("Add information link clicked");
               // Show the form
               setCurrentPolygon(layer);
               setShowPolygonForm(true);
@@ -1564,7 +1488,6 @@ const DrawingTools = () => {
     // Ensure the layer is added to drawnItemsRef.current for all shape types
     if (drawnItemsRef.current && !drawnItemsRef.current.hasLayer(layer)) {
       drawnItemsRef.current.addLayer(layer);
-      console.log(`Added ${type} to drawn items layer group`);
     }
 
     // Save to state to persist drawn items
@@ -1650,7 +1573,6 @@ const DrawingTools = () => {
       data.type !== "FeatureCollection" ||
       !Array.isArray(data.features)
     ) {
-      console.warn("Invalid GeoJSON data format:", data);
       return {
         type: "FeatureCollection",
         features: [],
@@ -1694,7 +1616,6 @@ const DrawingTools = () => {
         );
       }
     } catch (error) {
-      console.error("Error loading data:", error);
       setStatusMessage(`Error: ${error.message}`);
 
       // Clear error message after 5 seconds
@@ -1715,7 +1636,6 @@ const DrawingTools = () => {
    */
   const handleImportGeoJSON = async (e) => {
     // Implementation for importing GeoJSON
-    console.log("Import GeoJSON");
   };
 
   /**
