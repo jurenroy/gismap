@@ -220,7 +220,7 @@ export default function LoginPage() {
   return (
     <div className="flex h-screen">
       {/* Left Panel - Login Form */}
-      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8 relative">
         <img
           src="../src/assets/denr_logo.png"
           alt="DENR Logo"
@@ -390,6 +390,9 @@ export default function LoginPage() {
               Register as Staff
             </a>
           </span>
+        </p>
+        <p className="text-gray-500 text-xs absolute bottom-4 left-1/2 transform -translate-x-1/2">
+          &copy; {new Date().getFullYear()} John Gabriel M. Lacar | Justine Jay A. Cumpio
         </p>
       </div>
 
