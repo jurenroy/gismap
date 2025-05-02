@@ -392,6 +392,9 @@ class RequestFormSerializer(serializers.ModelSerializer):
     reviewing_staff_username = serializers.SerializerMethodField()
     reviewing_staff_id = serializers.SerializerMethodField()
     read_by = serializers.SerializerMethodField()
+    rejected_by_name = serializers.SerializerMethodField()
+    rejected_by_username = serializers.SerializerMethodField()
+    rejected_by_id = serializers.SerializerMethodField()
 
     class Meta:
         model = RequestForm
@@ -401,7 +404,8 @@ class RequestFormSerializer(serializers.ModelSerializer):
                   'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
                   'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
                   'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
-                  'reviewing_staff_id', 'other_remarks', 'last_status', 'read_by', 'is_read']
+                  'reviewing_staff_id', 'rejected_by_name', 'rejected_by_username', 'rejected_by_id',
+                  'other_remarks', 'last_status', 'read_by', 'is_read']
         
     def get_approved_by_name(self, obj):
         if obj.approved_by:
@@ -439,6 +443,19 @@ class RequestFormSerializer(serializers.ModelSerializer):
         
     def get_reviewing_staff_id(self, obj):
         return obj.reviewed_by.id if obj.reviewed_by else None
+
+    def get_rejected_by_name(self, obj):
+        if obj.rejected_by:
+            if obj.rejected_by.first_name and obj.rejected_by.last_name:
+                return f"{obj.rejected_by.first_name} {obj.rejected_by.last_name}"
+            return obj.rejected_by.username
+        return None
+
+    def get_rejected_by_username(self, obj):
+        return obj.rejected_by.username if obj.rejected_by else None
+
+    def get_rejected_by_id(self, obj):
+        return obj.rejected_by.id if obj.rejected_by else None
 
     def get_read_by(self, obj):
         # Return list of user IDs who have read this form

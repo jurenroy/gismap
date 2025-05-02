@@ -361,14 +361,19 @@ const RequestFormsList = ({
                   username: form.approved_by_username,
                 }
               : null,
-          rejected_by:
-            form.status === "rejected"
-              ? {
-                  id: form.rejected_by_id,
-                  name: form.rejected_by_name || "Unknown Staff",
-                  username: form.rejected_by_username,
-                }
-              : null,
+              rejected_by:
+              form.status === "rejected"
+                ? {
+                    id: form.rejected_by_id,
+                    name:
+                      form.rejected_by_name && form.rejected_by_name.trim()
+                        ? form.rejected_by_name
+                        : (form.rejected_by_username && form.rejected_by_username.trim())
+                          ? form.rejected_by_username
+                          : "Unknown Staff",
+                    username: form.rejected_by_username,
+                  }
+                : null,
           review_documents: form.geo_hazard_certificates || [],
           is_read: form.is_read || false,
           read_by: form.read_by || [],
