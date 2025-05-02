@@ -275,11 +275,11 @@ const UserRequestFormsList = ({ userId }) => {
                             <FaFilePdf className="mr-1" /> Download PDF
                           </button>
                         ) : (
-                          <span className="text-gray-400">Pending Certificate</span>
+                          <span className="text-gray-400 flex items-center"><FaFilePdf className="mr-1" /> Download PDF</span>
                         );
                       })()
                     ) : (
-                      <span className="text-gray-400">Pending Certificate</span>
+                      <span className="text-gray-400 flex items-center"><FaFilePdf className="mr-1" /> Download PDF</span>
                     )
                   ) : (
                     <span className="text-gray-400">
