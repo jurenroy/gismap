@@ -39,7 +39,7 @@ from .views import (
     GuestOrderCreateView,
     GuestOrderViewSet,
     SendGuestOrderEmailView,
-    GeoHazardCertificateToggleView
+    GeoHazardCertificateToggleView,
 )
 
 router = DefaultRouter()
@@ -91,7 +91,6 @@ urlpatterns = [
 
     # Admin request forms
     path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
-    path('admin/request-forms/<int:form_id>/toggle-pdf-download/', TogglePdfDownloadView.as_view(), name='toggle-pdf-download'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
     
