@@ -178,24 +178,27 @@ class RequestForm(models.Model):
     rejection_message = models.TextField(null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
+    is_read = models.BooleanField(default=False)
     last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
-    pdf_download_enabled = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
         if not self.index_code:
             self.index_code = generate_index_code(self.transaction_type)
-            
+        
         # Track status changes
         if self.pk:  # Only for existing objects
             old_instance = RequestForm.objects.get(pk=self.pk)
             if old_instance.status != self.status:
+                # Reset read status for all staff on status change
+                super().save(*args, **kwargs)  # Save first so m2m clear works
+                self.read_by.clear()
+                self.is_read = False
                 if self.status == 'on_review':
                     self.review_date = now()
                 elif self.status == 'rejected':
                     self.rejected_date = now()
                 self.last_status = old_instance.status
-                
         super().save(*args, **kwargs)
 
     def mark_as_read(self, user):
@@ -203,6 +206,17 @@ class RequestForm(models.Model):
         if user not in self.read_by.all():
             self.read_by.add(user)
             self.read_at = now()
+            self.is_read = True
+            self.save()
+
+    def mark_as_unread(self, user=None):
+        """Mark the form as unread (optionally for a user)."""
+        if user:
+            self.read_by.remove(user)
+        # If no users have read, set is_read False
+        if self.read_by.count() == 0:
+            self.is_read = False
+            self.read_at = None
             self.save()
 
     def __str__(self):

@@ -401,7 +401,7 @@ class RequestFormSerializer(serializers.ModelSerializer):
                   'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
                   'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
                   'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
-                  'reviewing_staff_id', 'pdf_download_enabled', 'other_remarks', 'last_status', 'read_by']
+                  'reviewing_staff_id', 'other_remarks', 'last_status', 'read_by', 'is_read']
         
     def get_approved_by_name(self, obj):
         if obj.approved_by:
