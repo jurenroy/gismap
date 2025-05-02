@@ -172,12 +172,35 @@ export default function StaffGuestOrders() {
         activeTab === "done" ? order.is_done === true : order.is_done === false;
       return shouldShow;
     })
-    .filter(
-      (order) =>
-        order.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.email?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    .filter((order) => {
+      const query = searchQuery.toLowerCase();
+
+      // Format the created_at date for searching
+      let dateMatches = false;
+      if (order.created_at) {
+        const createdAt = new Date(order.created_at);
+        const createdAtString = createdAt
+          .toLocaleString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })
+          .toLowerCase();
+        const isoDateString = createdAt.toISOString().slice(0, 10);
+        dateMatches =
+          createdAtString.includes(query) || isoDateString.includes(query);
+      }
+
+      return (
+        order.first_name?.toLowerCase().includes(query) ||
+        order.last_name?.toLowerCase().includes(query) ||
+        order.email?.toLowerCase().includes(query) ||
+        dateMatches
+      );
+    });
 
   const cancelLogout = () => {
     setShowLogoutConfirm(false);
@@ -270,7 +293,7 @@ export default function StaffGuestOrders() {
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="Search orders..."
+                    placeholder="Search by name, email, or date and time..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-64 px-4 py-2 pl-4 pr-10 text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:border-[#213555] focus:ring-1 focus:ring-[#213555]"

@@ -102,11 +102,31 @@ export default function StaffMapTemplates() {
     setTemplateToDelete(null);
   };
 
-  const filteredTemplates = mapTemplates.filter(
-    (template) =>
-      template.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      template.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTemplates = mapTemplates.filter((template) => {
+    const query = searchQuery.toLowerCase();
+
+    // Format the created_at date for searching
+    let dateMatches = false;
+    if (template.created_at) {
+      const createdAt = new Date(template.created_at);
+      const createdAtString = createdAt.toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }).toLowerCase();
+      const isoDateString = createdAt.toISOString().slice(0, 10);
+      dateMatches = createdAtString.includes(query) || isoDateString.includes(query);
+    }
+
+    return (
+      template.title.toLowerCase().includes(query) ||
+      template.description.toLowerCase().includes(query) ||
+      dateMatches
+    );
+  });
 
   const cancelLogout = () => {
     setShowLogoutConfirm(false);
