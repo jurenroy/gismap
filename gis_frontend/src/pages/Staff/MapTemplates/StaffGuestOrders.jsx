@@ -20,6 +20,8 @@ export default function StaffGuestOrders() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showFailModal, setShowFailModal] = useState(false);
   const [modalMessage, setModalMessage] = useState("");
+  const [showSendConfirmModal, setShowSendConfirmModal] = useState(false);
+  const [orderToSend, setOrderToSend] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -749,7 +751,16 @@ export default function StaffGuestOrders() {
                   <div className="bg-gray-50 px-6 py-4 sm:px-8 sm:flex sm:flex-row-reverse border-t border-gray-100">
                     <button
                       type="button"
-                      onClick={() => handleSendFiles(selectedOrder.id)}
+                      onClick={() => {
+                        if (Object.values(selectedTemplates).some((selected) => selected)) {
+                          setOrderToSend(selectedOrder);
+                          setShowSendConfirmModal(true);
+                        } else {
+                          setNotifType('error');
+                          setNotifMessage('Please select at least one template to send');
+                          setShowNotifModal(true);
+                        }
+                      }}
                       disabled={sending[selectedOrder.id]}
                       className="w-full inline-flex justify-center items-center rounded-lg border border-transparent px-6 py-3 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-4 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                     >
@@ -1012,6 +1023,57 @@ export default function StaffGuestOrders() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send Files Confirmation Modal */}
+      {showSendConfirmModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Confirm Send Files</h3>
+            <p className="text-gray-600 mb-4">
+              Are you sure you want to send the following files to {orderToSend?.email}?
+            </p>
+            <div className="bg-gray-50 rounded-lg p-4 mb-6">
+              <p className="text-sm font-medium text-gray-700 mb-2">Selected files:</p>
+              <ul className="space-y-2">
+                {orderDetails.templates.map((template) => (
+                  selectedTemplates[template.id] && (
+                    <li key={template.id} className="text-sm text-gray-600 flex items-center">
+                      <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <div>
+                        <p className="font-medium">{template.title}</p>
+                        <p className="text-xs text-gray-500">{template.map_file.split("/").pop()}</p>
+                      </div>
+                    </li>
+                  )
+                ))}
+              </ul>
+            </div>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowSendConfirmModal(false);
+                  setOrderToSend(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setShowSendConfirmModal(false);
+                  handleSendFiles(orderToSend.id);
+                  setOrderToSend(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-[#213555] rounded-md hover:bg-[#213555]/80"
+              >
+                Confirm Send
+              </button>
             </div>
           </div>
         </div>
