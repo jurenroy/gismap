@@ -65,7 +65,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 <div style="margin: 24px 0 0; text-align: left;">
                     <p style="color: #374151; font-size: 16px; margin: 0;">
                         <span style="font-weight: 600;">Best regards,</span><br>
-                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB X GeoHub</span>
                     </p>
                 </div>
             </div>
@@ -101,7 +101,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 <div style="margin: 24px 0 0; text-align: left;">
                     <p style="color: #374151; font-size: 16px; margin: 0;">
                         <span style="font-weight: 600;">Best regards,</span><br>
-                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB X GeoHub</span>
                     </p>
                 </div>
             </div>
@@ -136,7 +136,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 <div style="margin: 24px 0 0; text-align: left;">
                     <p style="color: #374151; font-size: 16px; margin: 0;">
                         <span style="font-weight: 600;">Best regards,</span><br>
-                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB X GeoHub</span>
                     </p>
                 </div>
             </div>
@@ -169,7 +169,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 <div style="margin: 24px 0 0; text-align: left;">
                     <p style="color: #374151; font-size: 16px; margin: 0;">
                         <span style="font-weight: 600;">Best regards,</span><br>
-                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB System</span>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB X GeoHub</span>
                     </p>
                 </div>
             </div>
