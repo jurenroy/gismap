@@ -348,7 +348,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   // Handle file download
   const handleFileDownload = (file) => {
     const token = localStorage.getItem(ACCESS_TOKEN);
-    const downloadUrl = `${API_URL}/api/request-forms/files/${file.id}/download/`;
+    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
 
     // Create a direct download link with the token in the URL
     const downloadLink = document.createElement("a");
