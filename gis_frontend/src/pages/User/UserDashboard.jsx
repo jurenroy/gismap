@@ -803,7 +803,7 @@ const handleSubmit = async (e) => {
       <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop={false} closeOnClick rtl={false} pauseOnFocusLoss draggable pauseOnHover />
       {/* Right Panel with Table and Form */}
       <div
-        className={`flex-1 flex flex-col p-6 overflow-y-auto bg-white transition-all duration-300 ${
+        className={`flex-1 flex flex-col p-1 overflow-y-auto bg-white transition-all duration-300 ${
           isSidebarOpen ? "md:ml-0" : "md:ml-0"
         }`}
       >
@@ -1370,7 +1370,14 @@ const handleSubmit = async (e) => {
             )}
           </form>
         </div>
+        {/* Footer */}
+        <footer className="mt-auto py-4">
+          <p className="text-center text-gray-500 text-xs">
+            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+          </p>
+        </footer>
       </div>
+
     </div>
   );
 }
