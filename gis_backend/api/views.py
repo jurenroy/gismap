@@ -28,7 +28,7 @@ from gis.models import (
     GeoHazardCertificates,
     MapTemplate,
     TemplateReceipt,
-    GuestOrder
+    GuestOrder,
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -1390,9 +1390,10 @@ class CreatePolygonView(APIView):
                             "id": str(polygon.id),
                             "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
                             "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else "",
                             "user_first_name": polygon.request_form.user.first_name if polygon.request_form and polygon.request_form.user else "",
                             "user_last_name": polygon.request_form.user.last_name if polygon.request_form and polygon.request_form.user else "",
-                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
                             "index_code": active_request_form.index_code if active_request_form else "",
                             "request_form_id": str(active_request_form.id) if active_request_form else "",
                             "province": active_request_form.province if active_request_form else "",
@@ -1400,7 +1401,12 @@ class CreatePolygonView(APIView):
                             "barangay": active_request_form.barangay if active_request_form else "",
                             "sitio": active_request_form.sitio if active_request_form else "",
                             "proponent": active_request_form.proponent if active_request_form else "",
-                            "other_remarks": active_request_form.other_remarks if active_request_form else "N/A"
+                            "transaction_type": active_request_form.transaction_type if active_request_form else "",
+                            "status": active_request_form.status if active_request_form else "",
+                            "created_at": active_request_form.created_at.isoformat() if active_request_form and active_request_form.created_at else None,
+                            "other_remarks": active_request_form.other_remarks if active_request_form else "N/A",
+                            "shape_area": polygon.shape_area,
+                            "shape_length": polygon.shape_length
                         }
                         features.append({
                             "type": "Feature",
@@ -2365,16 +2371,48 @@ class RequestFormView(APIView):
         
         
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def get_user_by_request_form(request, request_form_id):
     try:
         request_form = RequestForm.objects.get(id=request_form_id)
-        user = request_form.user  # Adjust this based on your relationship
-        print("Retrieved user:", user)  # Debugging line
-        user_name = f"{user.first_name} {user.last_name}"  # Concatenate first and last name
-        serializer = UserSerializer(user)  # Use a serializer to format the response
-        return Response({**serializer.data, 'user_name': user_name})  # Include the full name
+        user = request_form.user
+
+        # Get polygon data
+        polygons = Polygons.objects.filter(request_form=request_form)
+        polygon_data = []
+        for polygon in polygons:
+            polygon_data.append({
+                'properties': {
+                    'shape_area': polygon.shape_area,
+                    'shape_length': polygon.shape_length,
+                    'latitude': polygon.latitude,
+                    'longitude': polygon.longitude
+                },
+                'geometry': polygon.geometry.geojson if polygon.geometry else None
+            })
+
+        # Get user and request form data
+        user_data = {
+            'user_name': f"{user.first_name} {user.last_name}".strip(),
+            'email': user.email,
+            'phone_number': getattr(user, 'phone_number', None),
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'index_code': request_form.index_code,
+            'transaction_type': request_form.transaction_type,
+            'status': request_form.status,
+            'proponent': request_form.proponent,
+            'other_remarks': request_form.other_remarks,
+            'created_at': request_form.created_at.astimezone(ph_tz).strftime('%Y-%m-%d %I:%M %p') if request_form.created_at else None,
+            'rejection_message': request_form.rejection_message if request_form.status == 'rejected' else None,
+            'polygons': polygon_data
+        }
+
+        return Response(user_data)
     except RequestForm.DoesNotExist:
         return Response({'error': 'Request form not found'}, status=404)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
 
 
 # Admin Stats View

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FaFileDownload,
@@ -43,57 +43,14 @@ const ShapefileDetailPopup = ({
   onDownload,
 }) => {
   const navigate = useNavigate();
-  // --- Map state for popup ---
-  const [showMapSection, setShowMapSection] = useState(false);
-  const [showDrawings, setShowDrawings] = useState(false);
-  const [allPolygons, setAllPolygons] = useState(null);
-  const [mapLoading, setMapLoading] = useState(false);
-  const [mapError, setMapError] = useState(null);
-
-  // --- Map logic ---
-  const fetchAllPolygons = async () => {
-    setMapLoading(true);
-    setMapError(null);
-    try {
-      // Use the same endpoint as the polygon fetch for this request form
-      const response = await api.get(
-        `/api/request-forms/${requestFormId}/polygons/`,
-        {
-          headers: {
-            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-          },
-        }
-      );
-      setAllPolygons(response.data);
-    } catch (err) {
-      setMapError("Failed to load polygons");
-    } finally {
-      setMapLoading(false);
-    }
-  };
-
-  const handleShowMapSection = () => {
-    setShowMapSection((prev) => !prev);
-    setShowDrawings(false);
-    setAllPolygons(null);
-    setMapError(null);
-  };
-
-  const handleShowDrawings = () => {
-    if (!showDrawings) {
-      fetchAllPolygons();
-    }
-    setShowDrawings((prev) => !prev);
-  };
-
-  // State for loading and error handling
+  // --- State variables ---
+  const [showMapSection, setShowMapSection] = useState(true);
+  const [mapReady, setMapReady] = useState(false);
+  const [componentMounted, setComponentMounted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [polygonData, setPolygonData] = useState(null);
-  const [geoJsonData, setGeoJsonData] = useState(null);
   const [files, setFiles] = useState([]);
-  const [mapReady, setMapReady] = useState(false);
-  const [componentMounted, setComponentMounted] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [activeTab, setActiveTab] = useState("map");
@@ -102,218 +59,21 @@ const ShapefileDetailPopup = ({
     message: "",
     action: null,
   });
-  // Add state for download format and loading
   const [downloadFormat, setDownloadFormat] = useState("shp");
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
 
-  // Refs for map and component lifecycle
+  // --- Refs ---
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const polygonLayerRef = useRef(null);
   const isMountedRef = useRef(false);
 
-  // Set isMountedRef to true when component mounts and false when unmounts
-  useEffect(() => {
-    isMountedRef.current = true;
-    setComponentMounted(true);
-
-    return () => {
-      isMountedRef.current = false;
-
-      // Clean up map instance when component unmounts
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
-    };
-  }, []);
-
-  // Function to reset state when popup is closed
-  const resetState = () => {
-    setPolygonData(null);
-    setError(null);
-    setLoading(true);
-    setActiveTab("map");
-
-    // Clear map if it exists
-    if (mapRef.current) {
-      mapRef.current.remove();
-      mapRef.current = null;
-    }
-  };
-
-  // Handle popup close
-  const handleClose = () => {
-    resetState();
-    onClose();
-  };
-
-  // Reset state when popup is closed
-  useEffect(() => {
-    if (!isOpen) {
-      resetState();
-    }
-  }, [isOpen]);
-
-  // Add keydown event listener for Escape key
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        handleClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, handleClose]);
-
-  // Fetch data when popup opens
-  useEffect(() => {
-    if (isOpen && requestFormId) {
-      fetchPolygonData();
-      fetchFiles();
-    } else {
-      // Reset state when popup is closed
-      setPolygonData(null);
-      setFiles([]);
-      setLoading(false);
-      setError(null);
-    }
-  }, [isOpen, requestFormId]);
-
-  const fetchPolygonData = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Fetch user data first
-      const userResponse = await api.get(
-        `/api/request-forms/${requestFormId}/user/`,
-        {
-          headers: {
-            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-          },
-        }
-      );
-
-      // Fetch polygon data
-      const response = await api.get(
-        `/api/request-forms/${requestFormId}/polygons/`,
-        {
-          headers: {
-            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-          },
-        }
-      );
-
-      // If we have user data, add it to the polygon properties
-      if (userResponse.data && response.data?.features?.[0]) {
-        response.data.features[0].properties.user_name =
-          userResponse.data.user_name; // Ensure the name is set
-        response.data.features[0].properties.user_email =
-          userResponse.data.email || "N/A"; // Set email
-        response.data.features[0].properties.user_phone_number =
-          userResponse.data.phone_number || "N/A"; // Set phone number
-      }
-
-      setPolygonData(response.data);
-    } catch (error) {
-      setError("Failed to fetch polygon data. Please try again later.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Function to fetch files associated with the request form
-  const fetchFiles = async () => {
-    try {
-      const response = await api.get(
-        `/api/request-forms/${requestFormId}/files/`,
-        {
-          headers: {
-            Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}`,
-          },
-        }
-      );
-
-      if (response.data && response.data.length > 0) {
-        setFiles(response.data);
-      } else {
-        setFiles([]);
-      }
-    } catch (error) {}
-  };
-
-  // Initialize map when component mounts
-  useEffect(() => {
-    if (!isOpen || !componentMounted || !mapContainerRef.current) return;
-
-    // Initialize the map with disabled zoom
-    if (!mapRef.current) {
-      mapRef.current = L.map(mapContainerRef.current, {
-        zoomControl: false,
-        scrollWheelZoom: false,
-        zoomSnap: 0.5,
-        zoomDelta: 0.5,
-      }).setView([12.8797, 121.774], 6); // Philippines center
-
-      // Enable zoom only when Ctrl key is pressed
-      const handleWheel = (e) => {
-        if (e.originalEvent.ctrlKey) {
-          mapRef.current.scrollWheelZoom.enable();
-        }
-      };
-
-      const handleWheelEnd = (e) => {
-        if (!e.originalEvent.ctrlKey) {
-          mapRef.current.scrollWheelZoom.disable();
-        }
-      };
-
-      mapRef.current.on("wheel", handleWheel);
-      mapRef.current.on("wheelend", handleWheelEnd);
-
-      // Add base layer
-      L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-        attribution: "Google Maps &copy; Google",
-      }).addTo(mapRef.current);
-
-      // Add zoom control
-      L.control.zoom({ position: "topright" }).addTo(mapRef.current);
-
-      setMapReady(true);
-    }
-
-    // Render polygons if data is available
-    if (mapRef.current && polygonData) {
-      renderPolygonsOnMap();
-    }
-
-    // Cleanup function
-    return () => {
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-        setMapReady(false);
-      }
-    };
-  }, [isOpen, componentMounted, polygonData]);
-
-  // Separate effect to handle rendering polygons when data changes
-  useEffect(() => {
-    if (mapRef.current && mapReady && polygonData) {
-      renderPolygonsOnMap();
-    }
-  }, [polygonData, mapReady]);
-
-  const renderPolygonsOnMap = () => {
+  // --- Map logic ---
+  const renderPolygonsOnMap = useCallback(() => {
     if (!mapRef.current || !polygonData) return;
+
+    console.log('Rendering polygons with data:', polygonData); // Debug log
 
     // Clear existing layers
     if (polygonLayerRef.current) {
@@ -440,8 +200,311 @@ const ShapefileDetailPopup = ({
           padding: [20, 20],
         });
       }
+    } catch (error) {
+      console.error('Error rendering polygons:', error);
+      setError(`Error rendering polygons on map: ${error.message}`);
+    }
+  }, [polygonData]);
+
+  const fetchAllPolygons = async () => {
+    setMapLoading(true);
+    setMapError(null);
+    try {
+      // Use the same endpoint as the polygon fetch for this request form
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/polygons/`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+      setAllPolygons(response.data);
+    } catch (err) {
+      setMapError("Failed to load polygons");
+    } finally {
+      setMapLoading(false);
+    }
+  };
+
+  const handleShowMapSection = () => {
+    setShowMapSection((prev) => !prev);
+    setShowDrawings(false);
+    setAllPolygons(null);
+    setMapError(null);
+  };
+
+  const handleShowDrawings = () => {
+    if (!showDrawings) {
+      fetchAllPolygons();
+    }
+    setShowDrawings((prev) => !prev);
+  };
+
+
+
+  // Set isMountedRef to true when component mounts and false when unmounts
+  useEffect(() => {
+    isMountedRef.current = true;
+    setComponentMounted(true);
+
+    // Fetch polygon data when component mounts
+    const fetchPolygonData = async () => {
+      if (!requestFormId) return;
+      
+      try {
+        const response = await api.get(
+          `/api/request-forms/${requestFormId}/polygons/`,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
+            },
+          }
+        );
+
+        // Validate that we received GeoJSON data
+        if (!response.data || !response.data.type || response.data.type !== 'FeatureCollection' || !Array.isArray(response.data.features)) {
+          throw new Error('Invalid GeoJSON data received');
+        }
+
+        // Validate each feature has valid geometry
+        const validFeatures = response.data.features.filter(feature => {
+          return feature && 
+                 feature.type === 'Feature' && 
+                 feature.geometry && 
+                 feature.geometry.type && 
+                 feature.geometry.coordinates;
+        });
+
+        if (validFeatures.length === 0) {
+          throw new Error('No valid polygon features found in the data');
+        }
+
+        setPolygonData({
+          type: 'FeatureCollection',
+          features: validFeatures
+        });
+      } catch (error) {
+        console.error('Error fetching polygon data:', error);
+        setError(`Error fetching polygon data: ${error.message}`);
+      }
+    };
+
+    fetchPolygonData();
+
+    return () => {
+      isMountedRef.current = false;
+
+      // Clean up map instance when component unmounts
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+    };
+  }, [requestFormId]);
+
+  // Function to reset state when popup is closed
+  const resetState = () => {
+    setPolygonData(null);
+    setError(null);
+    setLoading(true);
+    setActiveTab("map");
+
+    // Clear map if it exists
+    if (mapRef.current) {
+      mapRef.current.remove();
+      mapRef.current = null;
+    }
+  };
+
+  // Handle popup close
+  const handleClose = () => {
+    resetState();
+    onClose();
+  };
+
+  // Reset state when popup is closed
+  useEffect(() => {
+    if (!isOpen) {
+      resetState();
+    }
+  }, [isOpen]);
+
+  // Add keydown event listener for Escape key
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        handleClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("keydown", handleKeyDown);
+    }
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, handleClose]);
+
+  // Fetch data when popup opens
+  useEffect(() => {
+    if (isOpen && requestFormId) {
+      fetchPolygonData();
+      fetchFiles();
+      setComponentMounted(true);
+    } else {
+      // Reset state when popup is closed
+      setPolygonData(null);
+      setFiles([]);
+      setLoading(false);
+      setError(null);
+      setComponentMounted(false);
+    }
+  }, [isOpen, requestFormId]);
+
+  const fetchPolygonData = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/polygons/`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
+      if (!response.data) {
+        setError("No polygon data available");
+        return;
+      }
+
+      // Validate that we received GeoJSON data
+      if (!response.data.type || response.data.type !== 'FeatureCollection' || !Array.isArray(response.data.features)) {
+        console.error('Invalid GeoJSON data:', response.data);
+        setError('Invalid GeoJSON data received from server');
+        return;
+      }
+
+      // Validate each feature has valid geometry
+      const validFeatures = response.data.features.filter(feature => {
+        return feature && 
+               feature.type === 'Feature' && 
+               feature.geometry && 
+               feature.geometry.type && 
+               feature.geometry.coordinates;
+      });
+
+      if (validFeatures.length === 0) {
+        setError('No valid polygon features found in the data');
+        return;
+      }
+
+      const geoJsonData = {
+        type: 'FeatureCollection',
+        features: validFeatures
+      };
+
+      setPolygonData(geoJsonData);
+    } catch (error) {
+      console.error("Error fetching polygon data:", error);
+      setError("Failed to load polygon data");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Function to fetch files associated with the request form
+  const fetchFiles = async () => {
+    try {
+      const response = await api.get(
+        `/api/request-forms/${requestFormId}/files/`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem(ACCESS_TOKEN)}`,
+          },
+        }
+      );
+
+      if (response.data && response.data.length > 0) {
+        setFiles(response.data);
+      } else {
+        setFiles([]);
+      }
     } catch (error) {}
   };
+
+  // Initialize map when component mounts
+  useEffect(() => {
+    if (!isOpen || !componentMounted || !mapContainerRef.current) return;
+
+    // Initialize the map with disabled zoom
+    if (!mapRef.current) {
+      // Wait for the container to be ready
+      setTimeout(() => {
+        if (!mapContainerRef.current) return;
+
+        mapRef.current = L.map(mapContainerRef.current, {
+          zoomControl: false,
+          scrollWheelZoom: false,
+          zoomSnap: 0.5,
+          zoomDelta: 0.5
+        }).setView([12.8797, 121.774], 6); // Philippines center
+
+        // Enable zoom only when Ctrl key is pressed
+        const handleWheel = (e) => {
+          if (e.originalEvent.ctrlKey) {
+            mapRef.current.scrollWheelZoom.enable();
+          }
+        };
+
+        const handleWheelEnd = (e) => {
+          if (!e.originalEvent.ctrlKey) {
+            mapRef.current.scrollWheelZoom.disable();
+          }
+        };
+
+        mapRef.current.on("wheel", handleWheel);
+        mapRef.current.on("wheelend", handleWheelEnd);
+
+        // Add base layer
+        L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+          attribution: "Google Maps &copy; Google"
+        }).addTo(mapRef.current);
+
+        // Add zoom control
+        L.control.zoom({ position: "topright" }).addTo(mapRef.current);
+
+        setMapReady(true);
+
+        // Render polygons if data is available
+        if (polygonData) {
+          renderPolygonsOnMap();
+        }
+      }, 100);
+    }
+
+    // Cleanup function
+    return () => {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        setMapReady(false);
+      }
+    };
+  }, [isOpen, componentMounted, polygonData, renderPolygonsOnMap]);
+
+  // Separate effect to handle rendering polygons when data changes
+  useEffect(() => {
+    if (mapRef.current && mapReady && polygonData) {
+      renderPolygonsOnMap();
+    }
+  }, [polygonData, mapReady]);
+
+
 
   const handleAction = (action) => {
     switch (action) {
@@ -655,8 +718,7 @@ const ShapefileDetailPopup = ({
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_name ||
-                              "N/A"
+                            ? `${polygonData.features[0].properties.request_form_user_first_name || ''} ${polygonData.features[0].properties.request_form_user_last_name || ''}`.trim() || 'N/A'
                             : "N/A"}
                         </span>
                       </div>
@@ -666,9 +728,9 @@ const ShapefileDetailPopup = ({
                         </span>
                         <span>
                           {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_email ||
-                              "N/A"
+                          polygonData.features.length > 0 &&
+                          polygonData.features[0].properties.request_form_user_email
+                            ? polygonData.features[0].properties.request_form_user_email
                             : "N/A"}
                         </span>
                       </div>
@@ -678,9 +740,9 @@ const ShapefileDetailPopup = ({
                         </span>
                         <span>
                           {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .user_phone_number || "N/A"
+                          polygonData.features.length > 0 &&
+                          polygonData.features[0].properties.request_form_user_phone_number
+                            ? polygonData.features[0].properties.request_form_user_phone_number
                             : "N/A"}
                         </span>
                       </div>
@@ -816,21 +878,21 @@ const ShapefileDetailPopup = ({
                         </span>
                       </div>
                       <div className="flex items-center mb-1">
-                        <span className="font-medium min-w-[180px]">
-                          Sitio:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.sitio
-                            : "N/A"}
-                        </span>
-                      </div>
+                      <span className="font-medium min-w-[180px]">Sitio:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.sitio
+                          : "N/A"}
+                      </span>
+                    </div>
                       {/* Display shape details for each polygon */}
                       <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {polygonData &&
-                          polygonData.features &&
-                          polygonData.features.map((feature, index) => (
+                        {polygonData?.features?.map((polygon, index) => {
+                          const coordinates = polygon.geometry?.coordinates?.[0]?.[0];
+                          const area = polygon.properties?.shape_area;
+                          const length = polygon.properties?.shape_length;
+                          
+                          return (
                             <div
                               key={index}
                               className="p-3 border border-gray-200 rounded-md"
@@ -840,14 +902,10 @@ const ShapefileDetailPopup = ({
                               </h4>
                               <div className="space-y-2">
                                 <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">
-                                    Area:
-                                  </span>
+                                  <span className="font-medium min-w-[100px]">Area:</span>
                                   <span>
-                                    {feature.properties.shape_area
-                                      ? `${parseFloat(
-                                          feature.properties.shape_area
-                                        ).toFixed(2)} sq. meters`
+                                    {area
+                                      ? `${parseFloat(area).toFixed(2)} sq. meters`
                                       : "Not available"}
                                   </span>
                                 </div>
@@ -856,10 +914,8 @@ const ShapefileDetailPopup = ({
                                     Length:
                                   </span>
                                   <span>
-                                    {feature.properties.shape_length
-                                      ? `${parseFloat(
-                                          feature.properties.shape_length
-                                        ).toFixed(2)} meters`
+                                    {length
+                                      ? `${parseFloat(length).toFixed(2)} meters`
                                       : "Not available"}
                                   </span>
                                 </div>
@@ -868,10 +924,8 @@ const ShapefileDetailPopup = ({
                                     Lat:
                                   </span>
                                   <span>
-                                    {feature.properties.latitude
-                                      ? parseFloat(
-                                          feature.properties.latitude
-                                        ).toFixed(6)
+                                    {coordinates?.[1]
+                                      ? parseFloat(coordinates[1]).toFixed(6)
                                       : "Not available"}
                                   </span>
                                 </div>
@@ -880,16 +934,15 @@ const ShapefileDetailPopup = ({
                                     Long:
                                   </span>
                                   <span>
-                                    {feature.properties.longitude
-                                      ? parseFloat(
-                                          feature.properties.longitude
-                                        ).toFixed(6)
+                                    {coordinates?.[0]
+                                      ? parseFloat(coordinates[0]).toFixed(6)
                                       : "Not available"}
                                   </span>
                                 </div>
                               </div>
                             </div>
-                          ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
