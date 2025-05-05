@@ -461,6 +461,35 @@ class RequestFormSerializer(serializers.ModelSerializer):
         # Return list of user IDs who have read this form
         return [user.id for user in obj.read_by.all()]
 
+
+
+class PolygonsGeoJSONSerializer(GeoFeatureModelSerializer):
+    request_form_user_first_name = serializers.SerializerMethodField()
+    request_form_user_last_name = serializers.SerializerMethodField()
+
+    def get_request_form_user_first_name(self, obj):
+        if obj.request_form and obj.request_form.user:
+            return obj.request_form.user.first_name
+        return ''
+
+    def get_request_form_user_last_name(self, obj):
+        if obj.request_form and obj.request_form.user:
+            return obj.request_form.user.last_name
+        return ''
+
+    class Meta:
+        model = Polygons
+        geo_field = "geometry"
+        id_field = "id"
+        fields = ("id", "transaction_id", "request_form", "geometry_type", "shape_length", 
+                 "shape_area", "latitude", "longitude", "request_form_user_first_name", 
+                 "request_form_user_last_name")
+
+    def to_representation(self, instance):
+        feature = super().to_representation(instance)
+        feature["id"] = str(getattr(instance, "id", None))
+        return feature
+
 class ActivityLogSerializer(ModelSerializer):
     staff_first_name = SerializerMethodField()
     staff_last_name = SerializerMethodField()

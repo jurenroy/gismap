@@ -263,18 +263,14 @@ def validate_superuser(request):
         return Response({'error': str(e)}, 
                        status=500)
 
+from .serializers import PolygonsGeoJSONSerializer
+
 class PolygonViewSet(viewsets.ModelViewSet):
     queryset = Polygons.objects.all()
-    serializer_class = PolygonsSerializer
+    serializer_class = PolygonsGeoJSONSerializer
     permission_classes = [AllowAny]  # Allow unauthenticated access
+    # No need to override list(), GeoFeatureModelSerializer returns correct GeoJSON
 
-    def list(self, request):
-        queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
-        return Response({
-            'type': 'FeatureCollection',
-            'features': serializer.data
-        })
     
     def retrieve(self, request, pk=None):
         try:
@@ -298,19 +294,40 @@ class PolygonViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def by_request_form(self, request):
         request_form_id = request.query_params.get('request_form_id')
-        if not request_form_id:
-            return Response({'error': 'request_form_id is required'}, status=400)
         
-        try:
-            polygon = Polygons.objects.filter(request_form_id=request_form_id).first()
-            if not polygon:
-                return Response({'error': 'No polygon found for this request form'}, status=404)
-            
-            serializer = self.get_serializer(polygon)
-            return Response(serializer.data)
-        except Exception as e:
-            return Response({'error': str(e)}, status=500)
-
+        if request_form_id:
+            # Get polygons for specific request form
+            polygons = Polygons.objects.filter(request_form_id=request_form_id)
+        else:
+            # Get all polygons
+            polygons = Polygons.objects.all()
+        
+        # Convert QuerySet to list to ensure proper serialization
+        polygons = list(polygons)
+        
+        print(f"Found {len(polygons)} polygons")
+        
+        # Serialize each polygon and flatten any nested FeatureCollections
+        features = []
+        for polygon in polygons:
+            data = PolygonsGeoJSONSerializer(polygon).data
+            # If we got a FeatureCollection instead of a Feature, extract its features
+            if isinstance(data, dict) and data.get('type') == 'FeatureCollection':
+                features.extend(data.get('features', []))
+            else:
+                features.append(data)
+        
+        if features:
+            print("First feature sample:")
+            print(features[0])
+        
+        response_data = {
+            "type": "FeatureCollection",
+            "features": features
+        }
+        
+        print(f"Returning FeatureCollection with {len(features)} features")
+        return Response(response_data)
 
 class GeoServerWFSView(APIView):
     permission_classes = [AllowAny]
@@ -765,59 +782,39 @@ class ExportPolygonView(APIView):
                 for i, polygon in enumerate(polygons):
                     # Convert from WKT to GeoJSON
                     # Try different possible geometry field names
-                    try:
-                        if hasattr(polygon, 'geometry'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
-                        elif hasattr(polygon, 'geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
-                        elif hasattr(polygon, 'the_geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
-                        else:
-                            # Try to find any geometry field
-                            geom_field = None
-                            for field in polygon._meta.fields:
-                                if field.get_internal_type() == 'GeometryField':
-                                    geom_field = field.name
-                                    break
+                    if hasattr(polygon, 'geometry'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
+                    elif hasattr(polygon, 'geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
+                    else:
+                        # Try to find any geometry field
+                        geom_field = None
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom_field = field.name
+                                break
                             
-                            if geom_field:
-                                geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                            else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
-                                continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
+                        if geom_field:
+                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                            logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
+                        else:
+                            logger.error("No geometry field found in polygon")
+                            continue
+                
+                    # Write GeoJSON to file
+                    try:
+                        with open(geojson_path, 'w') as f:
+                            json.dump(geojson_data, f)
+                        logger.info(f"GeoJSON file created at: {geojson_path}")
                     except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
+                        logger.error(f"Error writing GeoJSON file: {str(e)}")
+                        return Response({'error': f'Error writing GeoJSON file: {str(e)}'}, status=500)
                     
-                    # Create feature
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": i + 1,
-                            "name": f"Polygon {i + 1}"
-                        }
-                    }
-                    features.append(feature)
-                
-                # Create GeoJSON FeatureCollection
-                geojson_data = {
-                    "type": "FeatureCollection",
-                    "features": features
-                }
-                
-                # Write GeoJSON to file
-                with open(geojson_path, 'w') as f:
-                    json.dump(geojson_data, f)
-                
-                logger.info(f"GeoJSON file created at: {geojson_path}")
-                
-                # Create SHP files inside a directory
-                shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
-                os.makedirs(shp_dir, exist_ok=True)
+                    # Create SHP files inside a directory
+                    shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
+                    os.makedirs(shp_dir, exist_ok=True)
                 
                 shapefile_path = os.path.join(shp_dir, "polygons.shp")
                 
@@ -1366,31 +1363,10 @@ class CreatePolygonView(APIView):
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                                 logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
                             else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
+                                logger.error("No geometry field found in polygon")
                                 continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
-                    except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
-                    
-                    # Create a GeoJSON Feature for each polygon
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": polygon.id,
-                            "shape_length": polygon.shape_length,
-                            "shape_area": polygon.shape_area,
-                            "latitude": polygon.latitude,
-                            "longitude": polygon.longitude,
-                            "index_code": request_form.index_code,
-                            "transaction_type": request_form.transaction_type,
-                            "status": request_form.status,
-                            "rejection_message": request_form.rejection_message if request_form.status == "rejected" else None,
-                            "created_at": request_form.created_at.strftime('%Y-%m-%d') if request_form.created_at else 'Unknown date',
-                            "user_name": f"{request.user.first_name} {request.user.last_name}" if request.user else "Unknown User",
-                            "user_email": request.user.email if request.user else "",
+                        
+                        properties = {
                             "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
                             "province": request_form.province,
                             "municipal": request_form.municipal,
@@ -1399,8 +1375,32 @@ class CreatePolygonView(APIView):
                             "proponent": request_form.proponent,
                             "other_remarks": request_form.other_remarks or "N/A"
                         }
-                    }
-                    features.append(feature)
+                        features.append({
+                            "type": "Feature",
+                            "geometry": json.loads(geom.ExportToJson()),
+                            "properties": properties
+                        })
+                    except Exception as e:
+                        logger.error(f"Error processing polygon geometry: {str(e)}")
+                        continue
+                                
+                        if geom_field:
+                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                            logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
+                        else:
+                            logger.error("No geometry field found in polygon")
+                            continue
+                        
+                        properties = {
+                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
+                            "province": request_form.province,
+                            "municipal": request_form.municipal,
+                            "barangay": request_form.barangay,
+                            "sitio": request_form.sitio,
+                            "proponent": request_form.proponent,
+                            "other_remarks": request_form.other_remarks or "N/A"
+                        }
+                        features.append(feature)
                 
                 # Create the FeatureCollection
                 feature_collection = {

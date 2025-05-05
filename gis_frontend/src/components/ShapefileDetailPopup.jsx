@@ -33,6 +33,7 @@ const ShapefileDetailPopup = ({
   requestFormId,
   onDownload,
 }) => {
+  const navigate = useNavigate();
   // --- Map state for popup ---
   const [showMapSection, setShowMapSection] = useState(false);
   const [showDrawings, setShowDrawings] = useState(false);
@@ -1017,7 +1018,7 @@ return (
                 {/* View on Full Map Button */}
                 <div style={{ margin: '2rem 0', padding: '1rem', background: '#f9f9f9', borderRadius: 8 }}>
                   <button
-                    onClick={() => navigate(`/map-view/${requestFormId}`)}
+                    onClick={() => window.open(`/map-view/${requestFormId}`, '_blank')}
                     style={{
                       padding: '10px 24px',
                       background: '#1976d2',
