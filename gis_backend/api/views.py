@@ -1406,7 +1406,11 @@ class CreatePolygonView(APIView):
                             "created_at": active_request_form.created_at.isoformat() if active_request_form and active_request_form.created_at else None,
                             "other_remarks": active_request_form.other_remarks if active_request_form else "N/A",
                             "shape_area": polygon.shape_area,
-                            "shape_length": polygon.shape_length
+                            "shape_length": polygon.shape_length,
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else ""
                         }
                         features.append({
                             "type": "Feature",
