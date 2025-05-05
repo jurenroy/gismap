@@ -688,11 +688,11 @@ const RequestFormsList = ({
       case "on_review":
         return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
       case "approved":
-        return `Approved (By: ${
+        return `Released (By: ${
           form.approved_by?.name || form.approved_by_name || "Unknown Staff"
         })`;
       case "rejected":
-        return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`;
+        return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`; //DIRI I CHANGE ANG TEXT HAAAAA
       default:
         return form.status;
     }

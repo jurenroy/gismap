@@ -149,7 +149,7 @@ const UserRequestFormsList = ({ userId }) => {
   const getStatusText = (status) => {
     const statusMap = {
       pending: "Pending",
-      approved: "Approved",
+      approved: "Released",
       rejected: "Rejected",
       on_review: "Under Review",
     };
