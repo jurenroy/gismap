@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FaFileDownload,
   FaMapMarkedAlt,
@@ -10,6 +11,7 @@ import {
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
 import DownloadAllPDFsButton from "./DownloadAllPDFsButton";
+import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
 import "leaflet/dist/leaflet.css";
 import ConfirmationModal from "./ConfirmationModal";
 import L from "leaflet";
@@ -31,6 +33,44 @@ const ShapefileDetailPopup = ({
   requestFormId,
   onDownload,
 }) => {
+  // --- Map state for popup ---
+  const [showMapSection, setShowMapSection] = useState(false);
+  const [showDrawings, setShowDrawings] = useState(false);
+  const [allPolygons, setAllPolygons] = useState(null);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState(null);
+
+  // --- Map logic ---
+  const fetchAllPolygons = async () => {
+    setMapLoading(true);
+    setMapError(null);
+    try {
+      // Use the same endpoint as the polygon fetch for this request form
+      const response = await api.get(`/api/request-forms/${requestFormId}/polygons/`, {
+        headers: { Authorization: `Token ${localStorage.getItem(ACCESS_TOKEN)}` },
+      });
+      setAllPolygons(response.data);
+    } catch (err) {
+      setMapError('Failed to load polygons');
+    } finally {
+      setMapLoading(false);
+    }
+  };
+
+  const handleShowMapSection = () => {
+    setShowMapSection((prev) => !prev);
+    setShowDrawings(false);
+    setAllPolygons(null);
+    setMapError(null);
+  };
+
+  const handleShowDrawings = () => {
+    if (!showDrawings) {
+      fetchAllPolygons();
+    }
+    setShowDrawings((prev) => !prev);
+  };
+
   // State for loading and error handling
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -554,616 +594,460 @@ const ShapefileDetailPopup = ({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className="fixed inset-0 bg-black opacity-50 z-0"
-        onClick={handleClose}
-      ></div>
-      <div className="fixed inset-0 overflow-y-auto z-50">
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
-            <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-50">
-              <h2 className="text-xl font-semibold">Details</h2>
-              <button
-                onClick={handleClose}
-                className="text-white hover:text-red-300"
-              >
-                <FaTimesCircle size={20} />
-              </button>
-            </div>
-            <div className="p-4">
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555] mb-4"></div>
-                  <p className="text-lg text-[#213555]">
-                    Loading shapefile data...
-                  </p>
-                  <p className="text-sm text-gray-500 mt-2">
-                    This may take a few moments
-                  </p>
+return (
+  <div className="fixed inset-0 z-50 flex items-center justify-center">
+    {/* Modal overlay */}
+    <div className="fixed inset-0 bg-black opacity-50 z-0" onClick={handleClose}></div>
+    <div className="fixed inset-0 overflow-y-auto z-50">
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
+          {/* Modal header */}
+          <div className="bg-[#213555] text-white p-4 flex justify-between items-center sticky top-0 z-50">
+            <h2 className="text-xl font-semibold">Details</h2>
+            <button onClick={handleClose} className="text-white hover:text-red-300">
+              <FaTimesCircle size={20} />
+            </button>
+          </div>
+          {/* Modal content */}
+          <div className="p-4">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555] mb-4"></div>
+                <p className="text-lg text-[#213555]">Loading shapefile data...</p>
+                <p className="text-sm text-gray-500 mt-2">This may take a few moments</p>
+              </div>
+            ) : error ? (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                <strong className="font-bold">Error: </strong>
+                <span className="block sm:inline">{error}</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4">
+                {/* User Information */}
+                <div className="bg-gray-100 rounded-lg p-4">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
+                    <FaUser className="mr-2" />
+                    User Information
+                  </h3>
+                  <div className="grid grid-cols-1 gap-1">
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Name:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.user_name || "N/A"
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Email:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.user_email || "N/A"
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Phone Number:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.user_phone_number || "N/A"
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Index Code:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.index_code
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Type:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.transaction_type
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium w-[180px]">Proponent:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.proponent
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Status:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.status
+                          : "N/A"}
+                      </span>
+                    </div>
+                    {polygonData?.features &&
+                      polygonData.features.length > 0 &&
+                      polygonData.features[0].properties.status === "rejected" && (
+                        <div className="flex items-center">
+                          <span className="font-medium min-w-[180px] text-red-500">Rejection Reason:</span>
+                          <span className="text-red-500">
+                            {polygonData.features[0].properties.rejection_message || "No reason provided"}
+                          </span>
+                        </div>
+                      )}
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Other Remarks:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.other_remarks || "N/A"
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Date Submitted:</span>
+                      <span>
+                        {polygonData && polygonData.features && polygonData.features.length > 0 && polygonData.features[0].properties.created_at
+                          ? new Date(polygonData.features[0].properties.created_at).toLocaleDateString("en-US", {
+                              year: "numeric",
+                              month: "2-digit",
+                              day: "2-digit",
+                            })
+                          : "N/A"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              ) : error ? (
-                <div
-                  className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative"
-                  role="alert"
-                >
-                  <strong className="font-bold">Error: </strong>
-                  <span className="block sm:inline">{error}</span>
+
+                {/* Location Details and Polygon Data */}
+                <div className="bg-gray-100 rounded-lg p-4">
+                  <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
+                    <FaMapMarkedAlt className="mr-2" />
+                    Location Details
+                  </h3>
+                  <div className="grid grid-cols-1 gap-1">
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Province:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.province
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Municipality:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.municipal
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center">
+                      <span className="font-medium min-w-[180px]">Barangay:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.barangay
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center mb-1">
+                      <span className="font-medium min-w-[180px]">Sitio:</span>
+                      <span>
+                        {polygonData?.features && polygonData.features.length > 0
+                          ? polygonData.features[0].properties.sitio
+                          : "N/A"}
+                      </span>
+                    </div>
+                    {/* Display shape details for each polygon */}
+                    <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {polygonData && polygonData.features && polygonData.features.map((feature, index) => (
+                        <div key={index} className="p-3 border border-gray-200 rounded-md">
+                          <h4 className="font-semibold text-[#213555] mb-2">Polygon {index + 1}</h4>
+                          <div className="space-y-2">
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[100px]">Area:</span>
+                              <span>
+                                {feature.properties.shape_area
+                                  ? `${parseFloat(feature.properties.shape_area).toFixed(2)} sq. meters`
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[100px]">Length:</span>
+                              <span>
+                                {feature.properties.shape_length
+                                  ? `${parseFloat(feature.properties.shape_length).toFixed(2)} meters`
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[100px]">Lat:</span>
+                              <span>
+                                {feature.properties.latitude
+                                  ? parseFloat(feature.properties.latitude).toFixed(6)
+                                  : "Not available"}
+                              </span>
+                            </div>
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[100px]">Long:</span>
+                              <span>
+                                {feature.properties.longitude
+                                  ? parseFloat(feature.properties.longitude).toFixed(6)
+                                  : "Not available"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4">
-                  <div className="bg-gray-100 rounded-lg p-4">
-                    <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
-                      <FaUser className="mr-2" />
-                      User Information
-                    </h3>
-                    <div className="grid grid-cols-1 gap-1">
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Name:</span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_name ||
-                              "N/A"
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Email:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_email ||
-                              "N/A"
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Phone Number:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .user_phone_number || "N/A"
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Index Code:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.index_code
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">Type:</span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .transaction_type
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium w-[180px]">
-                          Proponent:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.proponent
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Status:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.status
-                            : "N/A"}
-                        </span>
-                      </div>
-                      {polygonData?.features &&
-                        polygonData.features.length > 0 &&
-                        polygonData.features[0].properties.status ===
-                          "rejected" && (
-                          <div className="flex items-center">
-                            <span className="font-medium min-w-[180px] text-red-500">
-                              Rejection Reason:
-                            </span>
-                            <span className="text-red-500">
-                              {polygonData.features[0].properties
-                                .rejection_message || "No reason provided"}
-                            </span>
+
+                {/* Map Preview and Export Polygon Section */}
+                <div className="mb-1">
+                  <h3 className="text-lg font-semibold text-[#213555] ml-1 mb-2">Map Preview</h3>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div
+                      className="flex-1 relative h-64 w-full rounded-lg border border-gray-300 shadow-inner"
+                      ref={mapContainerRef}
+                      style={{ minHeight: "500px", minWidth: "65%", position: "relative", zIndex: 0 }}
+                    >
+                      <div className="h-full">
+                        {loading ? (
+                          <div className="flex h-full items-center justify-center">
+                            <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500"></div>
+                          </div>
+                        ) : error ? (
+                          <div className="flex h-full items-center justify-center">
+                            <div className="text-red-500">{error}</div>
+                          </div>
+                        ) : (
+                          <div className="h-full relative">
+                            <div
+                              id="geometry-counts"
+                              className="absolute bottom-4 left-4 bg-white p-2 rounded-md shadow-md z-[1000]"
+                            >
+                              {/* Geometry counts will be populated by renderPolygonsOnMap */}
+                            </div>
+                            {!mapReady && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-70">
+                                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555]"></div>
+                              </div>
+                            )}
                           </div>
                         )}
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Other Remarks:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .other_remarks || "N/A"
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Date Submitted:
-                        </span>
-                        <span>
-                          {polygonData &&
-                          polygonData.features &&
-                          polygonData.features.length > 0 &&
-                          polygonData.features[0].properties.created_at
-                            ? new Date(
-                                polygonData.features[0].properties.created_at
-                              ).toLocaleDateString("en-US", {
-                                year: "numeric",
-                                month: "2-digit",
-                                day: "2-digit",
-                              })
-                            : "N/A"}
-                        </span>
                       </div>
                     </div>
-                  </div>
-
-                  <div className="bg-gray-100 rounded-lg p-4">
-                    <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
-                      <FaMapMarkedAlt className="mr-2" />
-                      Location Details
-                    </h3>
-                    <div className="grid grid-cols-1 gap-1">
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Province:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.province
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Municipality:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.municipal
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center">
-                        <span className="font-medium min-w-[180px]">
-                          Barangay:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.barangay
-                            : "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center mb-1">
-                        <span className="font-medium min-w-[180px]">
-                          Sitio:
-                        </span>
-                        <span>
-                          {polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.sitio
-                            : "N/A"}
-                        </span>
-                      </div>
-
-                      {/* Display shape details for each polygon */}
-                      <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {polygonData &&
-                          polygonData.features &&
-                          polygonData.features.map((feature, index) => (
-                            <div
-                              key={index}
-                              className="p-3 border border-gray-200 rounded-md"
-                            >
-                              <h4 className="font-semibold text-[#213555] mb-2">
-                                Polygon {index + 1}
-                              </h4>
-                              <div className="space-y-2">
-                                <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">
-                                    Area:
-                                  </span>
-                                  <span>
-                                    {feature.properties.shape_area
-                                      ? `${parseFloat(
-                                          feature.properties.shape_area
-                                        ).toFixed(2)} sq. meters`
-                                      : "Not available"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">
-                                    Length:
-                                  </span>
-                                  <span>
-                                    {feature.properties.shape_length
-                                      ? `${parseFloat(
-                                          feature.properties.shape_length
-                                        ).toFixed(2)} meters`
-                                      : "Not available"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">
-                                    Lat:
-                                  </span>
-                                  <span>
-                                    {feature.properties.latitude
-                                      ? parseFloat(
-                                          feature.properties.latitude
-                                        ).toFixed(6)
-                                      : "Not available"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">
-                                    Long:
-                                  </span>
-                                  <span>
-                                    {feature.properties.longitude
-                                      ? parseFloat(
-                                          feature.properties.longitude
-                                        ).toFixed(6)
-                                      : "Not available"}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-1">
-                      <h3 className="text-lg font-semibold text-[#213555] ml-1 mb-2">
-                        Map Preview
-                      </h3>
-
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <div
-                          className="flex-1 relative h-64 w-full rounded-lg border border-gray-300 shadow-inner"
-                          ref={mapContainerRef}
-                          style={{
-                            minHeight: "500px",
-                            minWidth: "65%",
-                            position: "relative",
-                            zIndex: 0,
-                          }}
-                        >
-                          <div className="h-full">
-                            {loading ? (
-                              <div className="flex h-full items-center justify-center">
-                                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500"></div>
-                              </div>
-                            ) : error ? (
-                              <div className="flex h-full items-center justify-center">
-                                <div className="text-red-500">{error}</div>
-                              </div>
-                            ) : (
-                              <div className="h-full relative">
-                                <div
-                                  id="geometry-counts"
-                                  className="absolute bottom-4 left-4 bg-white p-2 rounded-md shadow-md z-[1000]"
+                    {/* Export Polygon Section */}
+                    <div className="w-full sm:w-1/4 mt-10">
+                      <div className="bg-gray-100 rounded-lg p-4">
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="flex items-center text-lg font-semibold text-[#213555]">
+                            <FaFileDownload className="mr-2" />
+                            Export Polygon Data
+                          </h3>
+                        </div>
+                        {polygonData && polygonData.features && polygonData.features.length > 0 ? (
+                          <>
+                            <p className="text-sm text-gray-600 mb-4">Download the polygon data in your preferred format:</p>
+                            <div className="space-y-4">
+                              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                                <select
+                                  className="flex-1 border border-gray-300 rounded px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#213555]"
+                                  value={downloadFormat}
+                                  onChange={(e) => setDownloadFormat(e.target.value)}
                                 >
-                                  {/* Geometry counts will be populated by renderPolygonsOnMap */}
-                                </div>
-                                {!mapReady && (
-                                  <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-70">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#213555]"></div>
-                                  </div>
-                                )}
+                                  <option value="shp">Shapefile (.zip)</option>
+                                  <option value="kml">KML (.kml)</option>
+                                  <option value="gpx">GPX (.gpx)</option>
+                                  <option value="geojson">GeoJSON (.geojson)</option>
+                                </select>
                               </div>
-                            )}
-                          </div>
-                        </div>
-                        {/* Export Polygon Section */}
-                        <div className="w-full sm:w-1/4 mt-10">
-                          <div className="bg-gray-100 rounded-lg p-4">
-                            <div className="flex items-center justify-between mb-4">
-                              <h3 className="flex items-center text-lg font-semibold text-[#213555]">
-                                <FaFileDownload className="mr-2" />
-                                Export Polygon Data
-                              </h3>
-                            </div>
-
-                            {polygonData &&
-                            polygonData.features &&
-                            polygonData.features.length > 0 ? (
-                              <>
-                                <p className="text-sm text-gray-600 mb-4">
-                                  Download the polygon data in your preferred
-                                  format:
-                                </p>
-
-                                <div className="space-y-4">
-                                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                                    <select
-                                      className="flex-1 border border-gray-300 rounded px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#213555]"
-                                      value={downloadFormat}
-                                      onChange={(e) =>
-                                        setDownloadFormat(e.target.value)
-                                      }
-                                    >
-                                      <option value="shp">
-                                        Shapefile (.zip)
-                                      </option>
-                                      <option value="kml">KML (.kml)</option>
-                                      <option value="gpx">GPX (.gpx)</option>
-                                      <option value="geojson">
-                                        GeoJSON (.geojson)
-                                      </option>
-                                    </select>
-                                  </div>
-
-                                  <div className="flex justify-center">
-                                    <button
-                                      onClick={() =>
-                                        handleExportPolygon(downloadFormat)
-                                      }
-                                      disabled={isDownloading}
-                                      className="w-full sm:w-auto bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center justify-center"
-                                    >
-                                      {isDownloading ? (
-                                        <>
-                                          <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
-                                          Downloading...
-                                        </>
-                                      ) : (
-                                        <>
-                                          <FaDownload className="mr-2" />{" "}
-                                          Download
-                                        </>
-                                      )}
-                                    </button>
-                                  </div>
-
-                                  {downloadError && (
-                                    <div className="text-red-500 text-sm">
-                                      {downloadError}
-                                    </div>
+                              <div className="flex justify-center">
+                                <button
+                                  onClick={() => handleExportPolygon(downloadFormat)}
+                                  disabled={isDownloading}
+                                  className="w-full sm:w-auto bg-[#213555] text-white px-4 py-2 rounded hover:bg-[#4F709C] disabled:bg-gray-400 flex items-center justify-center"
+                                >
+                                  {isDownloading ? (
+                                    <>
+                                      <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
+                                      Downloading...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <FaDownload className="mr-2" /> Download
+                                    </>
                                   )}
-
-                                  <div className="text-xs text-gray-500">
-                                    <p className="font-semibold mb-2">
-                                      Format descriptions:
-                                    </p>
-                                    <div className="space-y-2">
-                                      <div className="flex items-start gap-2">
-                                        <span className="font-medium">
-                                          Shapefile (.zip)
-                                        </span>
-                                        <span className="text-gray-500">
-                                          Standard GIS format, compatible with
-                                          most GIS software
-                                        </span>
-                                      </div>
-                                      <div className="flex items-start gap-2">
-                                        <span className="font-medium">
-                                          KML (.kml)
-                                        </span>
-                                        <span className="text-gray-500">
-                                          Google Earth/Maps format for
-                                          displaying geographic data
-                                        </span>
-                                      </div>
-                                      <div className="flex items-start gap-2">
-                                        <span className="font-medium">
-                                          GPX (.gpx)
-                                        </span>
-                                        <span className="text-gray-500">
-                                          GPS Exchange Format, compatible with
-                                          GPS devices
-                                        </span>
-                                      </div>
-                                      <div className="flex items-start gap-2">
-                                        <span className="font-medium">
-                                          GeoJSON (.geojson)
-                                        </span>
-                                        <span className="text-gray-500">
-                                          Lightweight format for web mapping
-                                          applications
-                                        </span>
-                                      </div>
-                                    </div>
+                                </button>
+                              </div>
+                              {downloadError && (
+                                <div className="text-red-500 text-sm">{downloadError}</div>
+                              )}
+                              <div className="text-xs text-gray-500">
+                                <p className="font-semibold mb-2">Format descriptions:</p>
+                                <div className="space-y-2">
+                                  <div className="flex items-start gap-2">
+                                    <span className="font-medium">Shapefile (.zip)</span>
+                                    <span className="text-gray-500">Standard GIS format, compatible with most GIS software</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <span className="font-medium">KML (.kml)</span>
+                                    <span className="text-gray-500">Google Earth/Maps format for displaying geographic data</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <span className="font-medium">GPX (.gpx)</span>
+                                    <span className="text-gray-500">GPS Exchange Format, compatible with GPS devices</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <span className="font-medium">GeoJSON (.geojson)</span>
+                                    <span className="text-gray-500">Lightweight format for web mapping applications</span>
                                   </div>
                                 </div>
-                              </>
-                            ) : (
-                              <p className="text-gray-500 text-center py-4">
-                                No polygon data available for export
-                              </p>
-                            )}
-                          </div>
-                        </div>
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="text-gray-500 text-center py-4">No polygon data available for export</p>
+                        )}
                       </div>
                     </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="text-lg font-semibold text-[#213555] flex items-center m-0">
-                        <FaFileAlt className="mr-2" />
-                        Attached Files
-                      </h3>
-                      <DownloadAllPDFsButton
-                        files={files}
-                        firstName={
-                          polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.first_name ||
-                              polygonData.features[0].properties.user_name?.split(
-                                " "
-                              )[0] ||
-                              ""
-                            : ""
-                        }
-                        lastName={
-                          polygonData?.features &&
-                          polygonData.features.length > 0
-                            ? polygonData.features[0].properties.last_name ||
-                              polygonData.features[0].properties.user_name
-                                ?.split(" ")
-                                .slice(1)
-                                .join(" ") ||
-                              ""
-                            : ""
-                        }
-                      />
-                    </div>
-                    {files && files.length > 0 ? (
-                      <ul className="divide-y divide-gray-200">
-                        {files.map((file, index) => (
-                          <li key={index} className="py-1">
-                            <div className="flex justify-between items-center">
-                              <div className="flex-1">
-                                <p className="font-medium text-gray-900">
-                                  {file.file_name || file.name}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                  Type:{" "}
-                                  {file.file_type?.toUpperCase() || "Unknown"} |
-                                  Uploaded:{" "}
-                                  {file.uploaded_at
-                                    ? new Date(
-                                        file.uploaded_at
-                                      ).toLocaleDateString("en-US", {
-                                        year: "numeric",
-                                        month: "2-digit",
-                                        day: "2-digit",
-                                      })
-                                    : "Unknown date"}
-                                </p>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  const token =
-                                    localStorage.getItem(ACCESS_TOKEN);
-
-                                  // Method 1: Direct download with token in URL
-                                  try {
-                                    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
-
-                                    // Create a direct download link with the token in the URL
-                                    const downloadLink =
-                                      document.createElement("a");
-                                    downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(
-                                      token
-                                    )}`;
-                                    downloadLink.target = "_blank";
-                                    downloadLink.download =
-                                      file.file_name ||
-                                      `file_${file.id}.${file.file_type}`;
-
-                                    // Add to document, click and cleanup
-                                    document.body.appendChild(downloadLink);
-                                    downloadLink.click();
-
-                                    // Clean up
-                                    setTimeout(() => {
-                                      document.body.removeChild(downloadLink);
-                                    }, 1000);
-                                  } catch (error) {
-                                    // Fallback: Use API with Blob response
-                                    api
-                                      .get(
-                                        `/api/request-forms/files/${file.id}/download/`,
-                                        {
-                                          headers: {
-                                            Authorization: `JWT ${token}`,
-                                          },
-                                          responseType: "blob",
-                                        }
-                                      )
-                                      .then((response) => {
-                                        // Create a blob URL for the file
-                                        const blob = new Blob([response.data]);
-                                        const url =
-                                          window.URL.createObjectURL(blob);
-
-                                        // Create a download link
-                                        const link =
-                                          document.createElement("a");
-                                        link.href = url;
-                                        link.download =
-                                          file.file_name ||
-                                          `file_${file.id}.${file.file_type}`;
-
-                                        // Add to document, click and cleanup
-                                        document.body.appendChild(link);
-                                        link.click();
-
-                                        // Clean up
-                                        setTimeout(() => {
-                                          window.URL.revokeObjectURL(url);
-                                          document.body.removeChild(link);
-                                        }, 1000);
-                                      })
-                                      .catch((error) => {
-                                        alert(
-                                          "Failed to download file. Please try again."
-                                        );
-                                      });
-                                  }
-                                }}
-                                className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
-                              >
-                                <FaDownload className="mr-1" /> Download
-                              </button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-gray-500 mx-1">No files attached</p>
-                    )}
                   </div>
                 </div>
-              )}
-            </div>
+
+                {/* Attached Files Section */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <h3 className="text-lg font-semibold text-[#213555] flex items-center m-0">
+                      <FaFileAlt className="mr-2" />
+                      Attached Files
+                    </h3>
+                    <DownloadAllPDFsButton
+                      files={files}
+                      firstName={
+                        polygonData?.features &&
+                        polygonData.features.length > 0
+                          ? polygonData.features[0].properties.first_name ||
+                            polygonData.features[0].properties.user_name?.split(" ")[0] ||
+                            ""
+                          : ""
+                      }
+                      lastName={
+                        polygonData?.features &&
+                        polygonData.features.length > 0
+                          ? polygonData.features[0].properties.last_name ||
+                            polygonData.features[0].properties.user_name
+                              ?.split(" ")
+                              .slice(1)
+                              .join(" ") ||
+                            ""
+                          : ""
+                      }
+                    />
+                  </div>
+                  {files && files.length > 0 ? (
+                    <ul className="divide-y divide-gray-200">
+                      {files.map((file, index) => (
+                        <li key={index} className="py-1">
+                          <div className="flex justify-between items-center">
+                            <div className="flex-1">
+                              <p className="font-medium text-gray-900">{file.file_name || file.name}</p>
+                              <p className="text-sm text-gray-500">
+                                Type: {file.file_type?.toUpperCase() || "Unknown"} | Uploaded:{" "}
+                                {file.uploaded_at
+                                  ? new Date(file.uploaded_at).toLocaleDateString("en-US", {
+                                      year: "numeric",
+                                      month: "2-digit",
+                                      day: "2-digit",
+                                    })
+                                  : "Unknown date"}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                const token = localStorage.getItem(ACCESS_TOKEN);
+                                try {
+                                  const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
+                                  const downloadLink = document.createElement("a");
+                                  downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
+                                  downloadLink.target = "_blank";
+                                  downloadLink.download = file.file_name || `file_${file.id}.${file.file_type}`;
+                                  document.body.appendChild(downloadLink);
+                                  downloadLink.click();
+                                  setTimeout(() => {
+                                    document.body.removeChild(downloadLink);
+                                  }, 1000);
+                                } catch (error) {
+                                  api
+                                    .get(`/api/request-forms/files/${file.id}/download/`, {
+                                      headers: { Authorization: `JWT ${token}` },
+                                      responseType: "blob",
+                                    })
+                                    .then((response) => {
+                                      const blob = new Blob([response.data]);
+                                      const url = window.URL.createObjectURL(blob);
+                                      const link = document.createElement("a");
+                                      link.href = url;
+                                      link.download = file.file_name || `file_${file.id}.${file.file_type}`;
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      setTimeout(() => {
+                                        window.URL.revokeObjectURL(url);
+                                        document.body.removeChild(link);
+                                      }, 1000);
+                                    })
+                                    .catch(() => {
+                                      alert("Failed to download file. Please try again.");
+                                    });
+                                }
+                              }}
+                              className="bg-[#213555] text-white px-3 py-1 rounded text-sm hover:bg-[#4F709C] flex items-center"
+                            >
+                              <FaDownload className="mr-1" /> Download
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-gray-500 mx-1">No files attached</p>
+                  )}
+                </div>
+
+                {/* View on Full Map Button */}
+                <div style={{ margin: '2rem 0', padding: '1rem', background: '#f9f9f9', borderRadius: 8 }}>
+                  <button
+                    onClick={() => navigate(`/map-view/${requestFormId}`)}
+                    style={{
+                      padding: '10px 24px',
+                      background: '#1976d2',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontWeight: 'bold',
+                      fontSize: '16px'
+                    }}
+                  >
+                    View on Full Map
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-      {/* Confirmation Modal */}
-      <ConfirmationModal
-        isOpen={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
-        onConfirm={confirmAction}
-        title={modalConfig.title}
-        message={modalConfig.message}
-      />
     </div>
-  );
-};
+    {/* Confirmation Modal */}
+    <ConfirmationModal
+      isOpen={showConfirmModal}
+      onClose={() => setShowConfirmModal(false)}
+      onConfirm={confirmAction}
+      title={modalConfig.title}
+      message={modalConfig.message}
+    />
+  </div>
+);
+}
 
 export default ShapefileDetailPopup;

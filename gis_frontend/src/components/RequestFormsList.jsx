@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
+// --- Map dependencies ---
+
 import { API_URL, ACCESS_TOKEN } from "../constants";
 import {
   FaDownload,
@@ -34,13 +36,56 @@ const RequestFormsList = ({
   addActivityLog,
   onStatusChange,
 }) => {
+  // --- Existing state and logic follows here ---
+
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
+  // State for selected form and popup visibility
   const [selectedForm, setSelectedForm] = useState(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+
+  // Open ShapefileDetailPopup for a given form and mark as read if needed
+  const handleViewDetails = async (form) => {
+    setSelectedForm(form);
+    setIsPopupOpen(true);
+
+    // If the form is not read, mark it as read
+    if (!form.is_read) {
+      try {
+        const response = await axios.post(
+          `${API_URL}/unread-forms/${form.id}/`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken")
+              }`,
+            },
+          }
+        );
+
+        if (response.status === 200) {
+          // Update the form's read status in the local state
+          setRequestForms((prevForms) =>
+            prevForms.map((f) =>
+              f.id === form.id ? { ...f, is_read: true } : f
+            )
+          );
+        }
+      } catch (error) {}
+    }
+  };
+
+  // Close the popup and clear selected form
+  const closePopup = () => {
+    setIsPopupOpen(false);
+    setSelectedForm(null);
+  };
+
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [modalConfig, setModalConfig] = useState({
@@ -635,43 +680,7 @@ const RequestFormsList = ({
     }
   };
 
-  const handleViewDetails = async (form) => {
-    setSelectedForm(form);
-    setIsPopupOpen(true);
-
-    // If the form is not read, mark it as read
-    if (!form.is_read) {
-      try {
-        const response = await axios.post(
-          `${API_URL}/unread-forms/${form.id}/`,
-          {},
-          {
-            headers: {
-              Authorization: `Bearer ${
-                localStorage.getItem("staffAccessToken") ||
-                localStorage.getItem("adminAccessToken")
-              }`,
-            },
-          }
-        );
-
-        if (response.status === 200) {
-          // Update the form's read status in the local state
-          setRequestForms((prevForms) =>
-            prevForms.map((f) =>
-              f.id === form.id ? { ...f, is_read: true } : f
-            )
-          );
-        }
-      } catch (error) {}
-    }
-  };
-
-  const closePopup = () => {
-    setIsPopupOpen(false);
-    setSelectedForm(null);
-  };
-
+  // Returns a user-friendly display string for the form's status
   const getStatusDisplay = (form) => {
     switch (form.status) {
       case "pending":
@@ -1304,6 +1313,7 @@ const RequestFormsList = ({
             </div>
 
             {/* Shapefile Detail Popup */}
+            {/* Shapefile Detail Popup - shows details and 'View on Full Map' button */}
             <ShapefileDetailPopup
               isOpen={isPopupOpen}
               onClose={closePopup}
@@ -1317,4 +1327,42 @@ const RequestFormsList = ({
   );
 };
 
+// --- Map Section JSX ---
+const renderMapSection = () => (
+  <div style={{ margin: '2rem 0', padding: '1rem', background: '#f9f9f9', borderRadius: 8 }}>
+    <h2 style={{ marginBottom: 8 }}>Open Map</h2>
+    <button
+      onClick={handleShowDrawings}
+      style={{ marginBottom: 12, padding: '6px 16px', background: '#1976d2', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+    >
+      {showDrawings ? 'Hide All Drawings' : 'Show All Drawings'}
+    </button>
+    {mapLoading && <div>Loading polygons...</div>}
+    {mapError && <div style={{ color: 'red' }}>{mapError}</div>}
+    <div style={{ height: 400, width: '100%', marginTop: 12 }}>
+      <MapContainer
+        center={[13.41, 122.56]} // Default center, adjust as needed
+        zoom={7}
+        scrollWheelZoom={true}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        {showDrawings && allPolygons && (
+          <GeoJSON data={allPolygons} style={{ color: '#e53935', weight: 2, fillOpacity: 0.2 }} />
+        )}
+      </MapContainer>
+    </div>
+  </div>
+);
+
+// --- Insert map section button and conditional rendering into main JSX ---
+// Find a logical spot in the main return (e.g., above the forms list):
+// ...
+// <button onClick={handleShowMapSection}>Open Map</button>
+// {showMapSection && renderMapSection()}
+
 export default RequestFormsList;
+
