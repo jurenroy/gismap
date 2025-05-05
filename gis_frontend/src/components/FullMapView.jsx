@@ -4,6 +4,8 @@ import { MapContainer, TileLayer, GeoJSON, useMap } from "react-leaflet";
 import api from "../api";
 import { ACCESS_TOKEN } from "../constants";
 import "leaflet/dist/leaflet.css";
+import CloseMap from "./CloseMap";
+import CustomZoomControl from "./CustomZoomControl";
 
 function FitBoundsOnPolygon({ polygons }) {
   const map = useMap();
@@ -132,28 +134,68 @@ const FullMapView = () => {
       >
         {showAll ? 'Show Only This Request Polygons' : 'Show All Polygons'}
       </button>
+      {/* Legend */}
+      <div style={{ 
+        position: 'absolute', 
+        zIndex: 1000, 
+        top: 75, 
+        right: 20, 
+        padding: '8px 12px', 
+        background: 'white', 
+        border: '1px solid rgba(0,0,0,0.1)', 
+        borderRadius: 4,
+        boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+        minWidth: '150px'
+      }}>
+        <div style={{ fontSize: 13, marginBottom: 8, fontWeight: 'bold', color: '#333' }}>Legend</div>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6, fontSize: 12 }}>
+          <div style={{ 
+            width: 10, 
+            height: 10, 
+            borderRadius: '50%', 
+            background: '#e53935', 
+            marginRight: 8,
+            border: '1px solid rgba(0,0,0,0.1)'
+          }}></div>
+          <span style={{ color: '#555' }}>Requested Polygons</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}>
+          <div style={{ 
+            width: 10, 
+            height: 10, 
+            borderRadius: '50%', 
+            background: '#1976d2', 
+            marginRight: 8,
+            border: '1px solid rgba(0,0,0,0.1)'
+          }}></div>
+          <span style={{ color: '#555' }}>Overlaid Polygons</span>
+        </div>
+      </div>
       {loading && <div>Loading map...</div>}
       {error && <div style={{ color: "red" }}>{error}</div>}
       <MapContainer
-        center={[13.41, 122.56]}
-        zoom={12}
-        scrollWheelZoom={true}
+        center={[12.8797, 121.7740]}
+        zoom={6}
         style={{ height: "100%", width: "100%" }}
+        zoomControl={false} /* Disable default zoom control */
       >
         <TileLayer
           url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
           attribution=" Google Maps"
         />
+        <CustomZoomControl />
         {/* Requested polygons always shown (red) */}
         {isValidGeoJSON(polygons) && (
           <GeoJSON 
             data={polygons} 
             style={{ color: "#e53935", weight: 2, fillOpacity: 0.2 }}
             onEachFeature={(feature, layer) => {
-              const firstName = feature.properties.request_form_user_first_name || '';
-              const lastName = feature.properties.request_form_user_last_name || '';
+              const firstName = feature.properties.request_form_user_first_name || feature.properties.user_first_name || '';
+              const lastName = feature.properties.request_form_user_last_name || feature.properties.user_last_name || '';
               const fullName = [firstName, lastName].filter(Boolean).join(' ') || 'Unknown User';
-              layer.bindTooltip(fullName);
+              const indexCode = feature.properties.index_code || '';
+              const id = feature.properties.id || '';
+              layer.bindTooltip(`Client: ${fullName}<br>ID: ${id}<br>Index Code: (${indexCode})`, { permanent: false });
               layer.bindPopup('<b>Requested Polygon</b>');
             }}
           />
@@ -163,16 +205,22 @@ const FullMapView = () => {
           <GeoJSON
             data={{
               type: "FeatureCollection",
-              features: allPolygons.features.filter(
-                f => !polygons.features.some(rf => String(rf.id) === String(f.id))
-              ),
+              features: allPolygons.features.filter(f => {
+                // Filter out polygons that match any of the requested polygons by ID
+                return !polygons.features.some(rf => {
+                  // Compare IDs to determine if it's the same polygon
+                  return f.properties.id === rf.properties.id;
+                });
+              }),
             }}
             style={{ color: "#1976d2", weight: 2, fillOpacity: 0.2 }}
             onEachFeature={(feature, layer) => {
-              const firstName = feature.properties.request_form_user_first_name || '';
-              const lastName = feature.properties.request_form_user_last_name || '';
+              const firstName = feature.properties.request_form_user_first_name || feature.properties.user_first_name || '';
+              const lastName = feature.properties.request_form_user_last_name || feature.properties.user_last_name || '';
               const fullName = [firstName, lastName].filter(Boolean).join(' ') || 'Unknown User';
-              layer.bindTooltip(fullName);
+              const indexCode = feature.properties.index_code || '';
+              const id = feature.properties.id || '';
+              layer.bindTooltip(`Client: ${fullName}<br>ID: ${id}<br>Index Code: (${indexCode})`, { permanent: false });
             }}
           />
         )}
@@ -182,6 +230,8 @@ const FullMapView = () => {
         </div>
         {/* Fit bounds based on requested polygons */}
         {isValidGeoJSON(polygons) && <FitBoundsOnPolygon polygons={polygons} />}
+
+        <CloseMap />
       </MapContainer>
     </div>
   );

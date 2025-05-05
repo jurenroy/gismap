@@ -297,25 +297,42 @@ class PolygonViewSet(viewsets.ModelViewSet):
         
         if request_form_id:
             # Get polygons for specific request form
-            polygons = Polygons.objects.filter(request_form_id=request_form_id)
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').filter(request_form_id=request_form_id)
         else:
             # Get all polygons
-            polygons = Polygons.objects.all()
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').all()
         
         # Convert QuerySet to list to ensure proper serialization
         polygons = list(polygons)
         
         print(f"Found {len(polygons)} polygons")
         
-        # Serialize each polygon and flatten any nested FeatureCollections
+        # Create GeoJSON features with proper properties
         features = []
         for polygon in polygons:
-            data = PolygonsGeoJSONSerializer(polygon).data
-            # If we got a FeatureCollection instead of a Feature, extract its features
-            if isinstance(data, dict) and data.get('type') == 'FeatureCollection':
-                features.extend(data.get('features', []))
-            else:
-                features.append(data)
+            # Get request form info
+            request_form = polygon.request_form
+            user = request_form.user if request_form else None
+            
+            # Create GeoJSON feature
+            feature = {
+                'type': 'Feature',
+                'id': str(polygon.id),  # Ensure ID is included
+                'geometry': json.loads(polygon.geometry.json) if hasattr(polygon, 'geometry') else None,
+                'properties': {
+                    'id': str(polygon.id),
+                    'request_form_id': str(request_form.id) if request_form else '',
+                    'index_code': request_form.index_code if request_form else '',
+                    'request_form_user_first_name': user.first_name if user else '',
+                    'request_form_user_last_name': user.last_name if user else '',
+                    'province': request_form.province if request_form else '',
+                    'municipal': request_form.municipal if request_form else '',
+                    'barangay': request_form.barangay if request_form else '',
+                    'sitio': request_form.sitio if request_form else '',
+                    'proponent': request_form.proponent if request_form else '',
+                }
+            }
+            features.append(feature)
         
         if features:
             print("First feature sample:")
@@ -1366,14 +1383,24 @@ class CreatePolygonView(APIView):
                                 logger.error("No geometry field found in polygon")
                                 continue
                         
+                        # Get the appropriate request form (either from parameter or polygon)
+                        active_request_form = request_form if request_form else polygon.request_form
+                        
                         properties = {
+                            "id": str(polygon.id),
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "user_first_name": polygon.request_form.user.first_name if polygon.request_form and polygon.request_form.user else "",
+                            "user_last_name": polygon.request_form.user.last_name if polygon.request_form and polygon.request_form.user else "",
                             "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
-                            "province": request_form.province,
-                            "municipal": request_form.municipal,
-                            "barangay": request_form.barangay,
-                            "sitio": request_form.sitio,
-                            "proponent": request_form.proponent,
-                            "other_remarks": request_form.other_remarks or "N/A"
+                            "index_code": active_request_form.index_code if active_request_form else "",
+                            "request_form_id": str(active_request_form.id) if active_request_form else "",
+                            "province": active_request_form.province if active_request_form else "",
+                            "municipal": active_request_form.municipal if active_request_form else "",
+                            "barangay": active_request_form.barangay if active_request_form else "",
+                            "sitio": active_request_form.sitio if active_request_form else "",
+                            "proponent": active_request_form.proponent if active_request_form else "",
+                            "other_remarks": active_request_form.other_remarks if active_request_form else "N/A"
                         }
                         features.append({
                             "type": "Feature",
@@ -1383,23 +1410,6 @@ class CreatePolygonView(APIView):
                     except Exception as e:
                         logger.error(f"Error processing polygon geometry: {str(e)}")
                         continue
-                                
-                        if geom_field:
-                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                            logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                        else:
-                            logger.error("No geometry field found in polygon")
-                            continue
-                        
-                        properties = {
-                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
-                            "province": request_form.province,
-                            "municipal": request_form.municipal,
-                            "barangay": request_form.barangay,
-                            "sitio": request_form.sitio,
-                            "proponent": request_form.proponent,
-                            "other_remarks": request_form.other_remarks or "N/A"
-                        }
                         features.append(feature)
                 
                 # Create the FeatureCollection
