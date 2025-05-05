@@ -945,8 +945,7 @@ const handleSubmit = async (e) => {
                   name="sitio"
                   value={sitio}
                   onChange={(e) => setSitio(e.target.value)}
-                  placeholder="Sitio"
-                  required
+                  placeholder="Sitio/Purok"
                   disabled={!isDropdownOpen}
                 />
               </div>
@@ -1047,7 +1046,7 @@ const handleSubmit = async (e) => {
                   name="proponent"
                   value={proponent}
                   onChange={(e) => setProponent(e.target.value)}
-                  placeholder="Proponent"
+                  placeholder="Proponents/Company Name"
                   required
                   disabled={!isDropdownOpen}
                 />
@@ -1226,6 +1225,8 @@ const handleSubmit = async (e) => {
                 <br />
                 If you have a map attachment file, you can upload it by going to
                 the map page.
+                <br />
+                <span className="italic text-xs">Like KML, KMZ, GPX, GeoJSON, and other formats are supported.</span>
               </p>
               <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mt-4">
                 <button
