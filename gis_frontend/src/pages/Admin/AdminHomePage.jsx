@@ -26,6 +26,7 @@ import {
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import Switch from "react-switch";
+import RequestFormsList from "../../components/RequestFormsList";
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -1339,6 +1340,20 @@ const AdminHomePage = () => {
           </div>
         </div>
       </div>
+
+      <RequestFormsList
+        filter="pending"
+        showSuccessModal={showSuccessModal}
+        setShowSuccessModal={setShowSuccessModal}
+        successMessage={successMessage}
+        setSuccessMessage={setSuccessMessage}
+        onStatusChange={() => {
+          // Refresh the stats
+          fetchStats();
+          // Refresh the activity logs
+          fetchActivityLogs();
+        }}
+      />
 
       <AdminDetailsModal
         isOpen={isModalOpen}

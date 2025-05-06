@@ -40,6 +40,8 @@ from .views import (
     GuestOrderViewSet,
     SendGuestOrderEmailView,
     GeoHazardCertificateToggleView,
+    StaffListView,
+    StaffRequestFormsView
 )
 
 router = DefaultRouter()
@@ -60,6 +62,7 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
+    path('staff/list/', StaffListView.as_view(), name='staff-list'),
     
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
@@ -84,6 +87,8 @@ urlpatterns = [
     path('request-forms/', RequestFormView.as_view(), name='request-forms-list'),
     path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
     path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),
+
+    path('staff/request-forms/', StaffRequestFormsView.as_view(), name='staff-request-forms'),
 
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),

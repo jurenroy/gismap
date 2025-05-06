@@ -12,33 +12,47 @@ function StaffProtectedRoute({ children }) {
   useEffect(() => {
     const verifyAdmin = async () => {
       try {
-        const token = localStorage.getItem("adminAccessToken");
+        const token =
+          localStorage.getItem("staffAccessToken") ||
+          localStorage.getItem("adminAccessToken");
         const authData = JSON.parse(
           localStorage.getItem("adminAuthData") || "{}"
         );
 
+        console.log("[StaffProtectedRoute] Selected token:", token);
         if (!token) {
+          console.warn("[StaffProtectedRoute] No staff or admin access token found");
           setIsVerifying(false);
           return;
         }
 
-        const response = await api.get("/auth/users/me/", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        let response;
+        try {
+          response = await api.get("/auth/users/me/", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+          console.log("[StaffProtectedRoute] /auth/users/me/ response:", response.data);
+        } catch (err) {
+          console.error("[StaffProtectedRoute] Error calling /auth/users/me/:", err, err?.response?.data);
+          throw err;
+        }
 
         // Check if user is staff or superadmin (role_id 1 or 2)
         if (response.data.role_id !== 1 && response.data.role_id !== 2) {
+          console.warn("[StaffProtectedRoute] Not a valid user role:", response.data.role_id);
           throw new Error("Not a valid user role");
         }
 
         // Update user role based on role_id
         const role = response.data.role_id === 1 ? "superadmin" : "staff";
+        console.log("[StaffProtectedRoute] User role determined:", role);
 
         setUserRole(role);
         setIsAuthorized(true);
       } catch (error) {
+        console.error("[StaffProtectedRoute] Verification failed:", error);
         // Clear all admin data on verification failure
         localStorage.removeItem("adminAccessToken");
         localStorage.removeItem("adminRefreshToken");

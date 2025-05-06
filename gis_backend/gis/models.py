@@ -65,12 +65,20 @@ class Permission(models.Model):
     
 # Create your models here.
 class User(AbstractUser):
+    TRANSACTION_TYPES = [
+        ('CERTIFICATION', 'CERTIFICATION'),
+        ('GEOHAZARD IDENTIFICATION SURVEY', 'GEOHAZARD IDENTIFICATION SURVEY'),
+        ('MEGASCOPIC ANALYSIS', 'MEGASCOPIC ANALYSIS'),
+        ('EGGAR REVIEW', 'EGGAR REVIEW'),
+    ]
+    
     middle_name = models.CharField(max_length=150, null=True, blank=True)
     is_deactivated = models.BooleanField(default=False)
     is_activated = models.BooleanField(default=False)
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=11, default="")
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
+    assigned_transaction_types = models.JSONField(default=list, blank=True, help_text="List of transaction types this staff member can handle")
 
     def save(self, *args, **kwargs):
         # Log the incoming data

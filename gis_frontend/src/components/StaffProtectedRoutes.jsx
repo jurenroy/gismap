@@ -10,7 +10,9 @@ function StaffProtectedRoute({ children }) {
   const checkAuth = async () => {
     try {
       // Get the admin token from localStorage
-      const token = localStorage.getItem('adminAccessToken');
+      const token = 
+      localStorage.getItem("staffAccessToken") ||
+      localStorage.getItem("adminAccessToken");
       
       if (!token) {
         console.log("No admin access token found");

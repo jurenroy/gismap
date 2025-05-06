@@ -295,11 +295,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def get_token(self, user):
         token = super().get_token(user)
-        is_admin_login = self.context['request'].data.get('is_admin_login', False)
         
         # Add custom claims
-        token['is_staff'] = user.is_staff
-        token['is_admin_session'] = is_admin_login  # Add this to distinguish admin sessions
+        token['role_id'] = user.role_id if user.role else None
         token['username'] = user.username
         token['user_id'] = user.id
         return token
@@ -431,18 +429,18 @@ class RequestFormSerializer(serializers.ModelSerializer):
             return obj.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
         return None
         
-    def get_reviewing_staff_name(self, obj):
-        if obj.reviewed_by:
-            if obj.reviewed_by.first_name and obj.reviewed_by.last_name:
-                return f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}"
-            return obj.reviewed_by.username
-        return None
-        
-    def get_reviewing_staff_username(self, obj):
-        return obj.reviewed_by.username if obj.reviewed_by else None
-        
     def get_reviewing_staff_id(self, obj):
-        return obj.reviewed_by.id if obj.reviewed_by else None
+        return obj.reviewing_staff.id if obj.reviewing_staff else None
+
+    def get_reviewing_staff_name(self, obj):
+        if obj.reviewing_staff:
+            if obj.reviewing_staff.first_name and obj.reviewing_staff.last_name:
+                return f"{obj.reviewing_staff.first_name} {obj.reviewing_staff.last_name}"
+            return obj.reviewing_staff.username
+        return None
+
+    def get_reviewing_staff_username(self, obj):
+        return obj.reviewing_staff.username if obj.reviewing_staff else None
 
     def get_rejected_by_name(self, obj):
         if obj.rejected_by:

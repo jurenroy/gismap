@@ -110,9 +110,12 @@ export default function LoginPage() {
       if (response.status === 200) {
         const { access, refresh } = response.data;
 
-        // Store tokens in both admin-specific and regular storage
-        localStorage.setItem("adminAccessToken", access);
-        localStorage.setItem("adminRefreshToken", refresh);
+        // Always clear special tokens before setting
+        localStorage.removeItem("adminAccessToken");
+        localStorage.removeItem("adminRefreshToken");
+        localStorage.removeItem("staffAccessToken");
+
+        // Store generic tokens for all users
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
 
@@ -170,18 +173,33 @@ export default function LoginPage() {
             JSON.stringify(userPermissions)
           );
 
-          // Redirect based on role
+          // Set tokens based on role
           if (userResponse.data.role_id === 1) {
+            // Superadmin: use admin tokens
+            localStorage.setItem("adminAccessToken", access);
+            localStorage.setItem("adminRefreshToken", refresh);
+            localStorage.removeItem("staffAccessToken");
             return navigate("/superadmin/homepage");
           }
           if (userResponse.data.role_id === 2) {
+            // Staff: use staff tokens
+            localStorage.setItem("staffAccessToken", access);
+            localStorage.removeItem("adminAccessToken");
+            localStorage.removeItem("adminRefreshToken");
             return navigate("/staff/homepage");
           }
           if (userResponse.data.role_id === 3) {
+            // Regular user: only generic tokens
+            localStorage.removeItem("adminAccessToken");
+            localStorage.removeItem("adminRefreshToken");
+            localStorage.removeItem("staffAccessToken");
             return navigate("/user/homepage");
           }
 
           // Default redirect for unknown roles
+          localStorage.removeItem("adminAccessToken");
+          localStorage.removeItem("adminRefreshToken");
+          localStorage.removeItem("staffAccessToken");
           return navigate("/");
         } catch (userError) {
           throw new Error("Failed to verify user status");

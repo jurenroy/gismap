@@ -282,7 +282,7 @@ const StaffHomePage = () => {
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("Pending");
+  const [activeFilter, setActiveFilter] = useState("On Review");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [stats, setStats] = useState({
@@ -363,7 +363,7 @@ const StaffHomePage = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem("adminAccessToken");
+        const token = localStorage.getItem("staffAccessToken");
         if (!token) {
           navigate("/");
           return;
@@ -468,7 +468,7 @@ const StaffHomePage = () => {
 
         {/* Filter Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mt-8 sm:mt-16 mb-8">
-          {["Pending", "On Review", "Rejected", "Approved", "All"].map(
+          {["On Review", "Rejected", "Approved"].map(
             (filter) => (
               <button
                 key={filter}
