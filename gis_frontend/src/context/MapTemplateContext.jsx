@@ -30,21 +30,12 @@ export function MapTemplateProvider({ children }) {
     const fetchTemplates = async () => {
       try {
         const data = await getMapTemplates(true); // true for public/guest access
-        console.log('Raw API response:', JSON.stringify(data, null, 2));
-        setTemplates(data.map(template => {
-          console.log('Template data:', {
-            id: template.id,
-            title: template.title,
-            preview_image: template.preview_image,
-            map_file: template.map_file
-          });
-          return {
-            ...template,
-            isPurchased: false // Initialize as not purchased for guest view
-          };
-        }));
+        setTemplates(data.map(template => ({
+          ...template,
+          isPurchased: false // Initialize as not purchased for guest view
+        })));
       } catch (error) {
-        console.error('Error fetching templates:', error);
+        // Handle error silently
       }
     };
 

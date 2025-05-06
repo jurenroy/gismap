@@ -11,6 +11,8 @@ import {
   FaUpload,
   FaTrash,
   FaUser,
+  FaCheckCircle,
+  FaHourglassHalf,
 } from "react-icons/fa";
 import api from "../api";
 import { ACCESS_TOKEN, API_URL } from "../constants";
@@ -125,7 +127,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
       // Clean up map instance when component unmounts
       if (mapRef.current) {
-        console.log("Cleaning up map instance");
         mapRef.current.remove();
         mapRef.current = null;
       }
@@ -134,7 +135,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
   // Function to reset state when popup is closed
   const resetState = () => {
-    console.log("Resetting UserShapefileDetailPopup state");
     setPolygonData(null);
     setError(null);
     setLoading(true);
@@ -142,7 +142,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
     // Clear map if it exists
     if (mapRef.current) {
-      console.log("Clearing map");
       mapRef.current.remove();
       mapRef.current = null;
     }
@@ -190,7 +189,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       );
       setPolygonData(response.data);
     } catch (error) {
-      console.error("Error fetching polygon data:", error);
       setError("Failed to fetch polygon data");
     } finally {
       setLoading(false);
@@ -205,15 +203,11 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         },
       });
       setStatus(response.data.status);
-    } catch (error) {
-      console.error("Error fetching request form status:", error);
-    }
+    } catch (error) {}
   };
 
   // Function to fetch files associated with the request form
   const fetchFiles = async () => {
-    console.log(`=== FETCHING FILES FOR REQUEST FORM ID: ${requestFormId} ===`);
-
     try {
       const response = await api.get(
         `/api/request-forms/${requestFormId}/files/`,
@@ -224,23 +218,12 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         }
       );
 
-      console.log("Files response:", response.data);
-
       if (response.data && response.data.length > 0) {
-        console.log(`Found ${response.data.length} files`);
         setFiles(response.data);
       } else {
-        console.log("No files found for this request form");
         setFiles([]);
       }
-    } catch (error) {
-      console.error("Error fetching files:", error);
-      console.error(
-        "Error details:",
-        error.response ? error.response.data : "No response data"
-      );
-      // Don't set error state here to avoid blocking the UI
-    }
+    } catch (error) {}
   };
 
   // Initialize map when popup is open and container is ready
@@ -255,11 +238,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
     }
 
     if (!polygonData) {
-      console.log("No polygon data available for map");
       return;
     }
-
-    console.log("=== INITIALIZING MAP WITH POLYGON DATA ===");
 
     // Create map instance with disabled zoom
     const map = L.map(mapContainerRef.current, {
@@ -300,8 +280,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       polygonData.features &&
       polygonData.features.length > 0
     ) {
-      console.log("Adding GeoJSON data to map");
-
       try {
         const geoJsonLayer = L.geoJSON(polygonData, {
           style: {
@@ -349,13 +327,8 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
 
         // Fit map to bounds of the GeoJSON layer
         map.fitBounds(geoJsonLayer.getBounds());
-        console.log("Map fitted to GeoJSON bounds");
-      } catch (error) {
-        console.error("Error adding GeoJSON to map:", error);
-      }
+      } catch (error) {}
     } else {
-      console.log("No features found in polygon data for map");
-
       // If no polygon data, center map on default location
       map.setView([14.5995, 120.9842], 13);
     }
@@ -366,7 +339,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
     // Cleanup function
     return () => {
       if (mapRef.current) {
-        console.log("Cleaning up map");
         mapRef.current.remove();
         mapRef.current = null;
       }
@@ -376,7 +348,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   // Handle file download
   const handleFileDownload = (file) => {
     const token = localStorage.getItem(ACCESS_TOKEN);
-    const downloadUrl = `${API_URL}/api/request-forms/files/${file.id}/download/`;
+    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
 
     // Create a direct download link with the token in the URL
     const downloadLink = document.createElement("a");
@@ -504,7 +476,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
       // Close the popup after successful update
       onClose();
     } catch (error) {
-      console.error("Error updating request form:", error);
       toast.error(
         error.response?.data?.message ||
           "Failed to update request form. Please try again."
@@ -551,7 +522,6 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
         }
       }
     } catch (error) {
-      console.error("Error deleting request:", error);
       toast.error(error.response?.data?.message || "Failed to delete request");
     } finally {
       setDeleteLoading(false);
@@ -600,7 +570,85 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 m-2 gap-6">
-                  <div className="bg-gray-100 rounded-lg p-4 mb-4">
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "rejected" && (
+                    <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow flex items-center">
+                      <FaTimesCircle className="mr-3 text-red-500" size={22} />
+                      <div>
+                        <span className="font-bold">Note:</span> This request
+                        was <span className="font-bold">rejected</span>. Once
+                        rejected, you can't edit this request. Please submit new
+                        request form.
+                        <br />
+                        <span>
+                          <span className="font-bold">
+                            Reason:{" "}
+                            {polygonData.features[0].properties
+                              .rejection_message || "No reason provided"}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "approved" && (
+                    <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow flex items-center">
+                      <FaCheckCircle
+                        className="mr-3 text-green-500"
+                        size={22}
+                      />
+                      <div>
+                        <span className="font-bold">Note:</span> This request
+                        has been <span className="font-bold">approved</span>.
+                        You can download the file after paying the required
+                        amount and proceed with your mining activities in
+                        accordance with the approved area.
+                        <br />
+                        <span className="text-sm mt-1 block">
+                          Please ensure compliance with all mining regulations
+                          and environmental guidelines.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "pending" && (
+                    <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded shadow flex items-center">
+                      <FaHourglassHalf
+                        className="mr-3 text-yellow-500"
+                        size={22}
+                      />
+                      <div>
+                        <span className="font-bold">Note:</span> This request is
+                        currently <span className="font-bold">pending</span>.
+                        <br />
+                        <span className="text-sm mt-1 block">
+                          Please wait for a response. You will be notified
+                          through email once a decision has been made. You can
+                          edit or delete your request while it's pending.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {polygonData?.features?.[0]?.properties?.status ===
+                    "on_review" && (
+                    <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded shadow flex items-center">
+                      <FaHourglassHalf
+                        className="mr-3 text-blue-500"
+                        size={22}
+                      />
+                      <div>
+                        <span className="font-bold">Note:</span> This request is
+                        currently{" "}
+                        <span className="font-bold">under review</span>.<br />
+                        <span className="text-sm mt-1 block">
+                          Our team is reviewing your submission. You will be
+                          notified through email once a decision has been made.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="bg-gray-100 rounded-lg p-4">
                     <div className="flex justify-between items-center mb-4">
                       <h3 className="text-lg font-semibold text-[#213555] flex items-center">
                         <FaUser className="mr-2" />
@@ -609,98 +657,92 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                     </div>
                     <div className="grid grid-cols-1 gap-1">
                       <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">Name:</span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? `${polygonData.features[0].properties.request_form_user_first_name || ''} ${polygonData.features[0].properties.request_form_user_last_name || ''}`.trim() || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">
-                          Name:
+                          Email:
                         </span>
                         <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.user_name ||
-                                "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Email:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.user_email ||
-                                "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Phone Number:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties
-                                  .user_phone_number || "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Index Code:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.index_code
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Type:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties
-                                  .transaction_type
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">
-                            Proponent:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.proponent
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium w-[180px]">
-                            Other Remarks:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.other_remarks || "N/A"
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Status:
-                          </span>
-                          <span>
-                            {polygonData?.features &&
-                            polygonData.features.length > 0
-                              ? polygonData.features[0].properties.status
-                              : "N/A"}
-                          </span>
-                        </div>
-                        {polygonData?.features &&
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.request_form_user_email || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Phone Number:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.request_form_user_phone_number || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Index Code:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.index_code
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">Type:</span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .transaction_type
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">
+                          Proponent:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.proponent
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium w-[180px]">
+                          Other Remarks:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties
+                                .other_remarks || "N/A"
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Status:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.status
+                            : "N/A"}
+                        </span>
+                      </div>
+                      {/* {polygonData?.features &&
                           polygonData.features.length > 0 &&
                           polygonData.features[0].properties.status ===
                             "rejected" && (
@@ -713,27 +755,27 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                   .rejection_message || "No reason provided"}
                               </span>
                             </div>
-                          )}
-                        <div className="flex items-center">
-                          <span className="font-medium min-w-[180px]">
-                            Date Submitted:
-                          </span>
-                          <span>
-                            {polygonData &&
-                            polygonData.features &&
-                            polygonData.features.length > 0 &&
-                            polygonData.features[0].properties.created_at
-                              ? new Date(
-                                  polygonData.features[0].properties.created_at
-                                ).toLocaleDateString("en-US", {
-                                  year: "numeric",
-                                  month: "2-digit",
-                                  day: "2-digit",
-                                })
-                              : "N/A"}
-                          </span>
-                        </div>
+                          )} */}
+                      <div className="flex items-center">
+                        <span className="font-medium min-w-[180px]">
+                          Date Submitted:
+                        </span>
+                        <span>
+                          {polygonData &&
+                          polygonData.features &&
+                          polygonData.features.length > 0 &&
+                          polygonData.features[0].properties.created_at
+                            ? new Date(
+                                polygonData.features[0].properties.created_at
+                              ).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                              })
+                            : "N/A"}
+                        </span>
                       </div>
+                    </div>
                   </div>
 
                   <div className="bg-gray-100 rounded-lg p-4">
@@ -820,50 +862,40 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                             </h4>
                             <div className="space-y-2">
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Shape Area:
-                                </span>
+                                <span className="font-medium min-w-[100px]">Area:</span>
                                 <span>
                                   {feature.properties.shape_area
-                                    ? `${parseFloat(
-                                        feature.properties.shape_area
-                                      ).toFixed(2)} sq. meters`
+                                    ? `${parseFloat(feature.properties.shape_area).toFixed(2)} sq. meters`
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Shape Length:
+                                <span className="font-medium min-w-[100px]">
+                                  Length:
                                 </span>
                                 <span>
                                   {feature.properties.shape_length
-                                    ? `${parseFloat(
-                                        feature.properties.shape_length
-                                      ).toFixed(2)} meters`
+                                    ? `${parseFloat(feature.properties.shape_length).toFixed(2)} meters`
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Latitude:
+                                <span className="font-medium min-w-[100px]">
+                                  Lat:
                                 </span>
                                 <span>
-                                  {feature.properties.latitude
-                                    ? parseFloat(
-                                        feature.properties.latitude
-                                      ).toFixed(6)
+                                  {feature.geometry?.coordinates?.[0]?.[0]?.[1]
+                                    ? parseFloat(feature.geometry.coordinates[0][0][1]).toFixed(6)
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Longitude:
+                                <span className="font-medium min-w-[100px]">
+                                  Long:
                                 </span>
                                 <span>
-                                  {feature.properties.longitude
-                                    ? parseFloat(
-                                        feature.properties.longitude
-                                      ).toFixed(6)
+                                  {feature.geometry?.coordinates?.[0]?.[0]?.[0]
+                                    ? parseFloat(feature.geometry.coordinates[0][0][0]).toFixed(6)
                                     : "Not available"}
                                 </span>
                               </div>

@@ -6,6 +6,7 @@ import UserMapPage from "./pages/User/UserMapPage.jsx";
 import Dashboard from "./pages/User/UserDashboard.jsx";
 import AdminHomePage from "./pages/Admin/AdminHomePage.jsx";
 import StaffHomePage from "./pages/Staff/StaffHomePage.jsx";
+import FullMapView from "./components/FullMapView.jsx";
 import StaffRegister from "./pages/Staff/StaffRegister.jsx";
 import LoginPage from "./pages/Authentication/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFound";
@@ -75,6 +76,16 @@ const router = createBrowserRouter([
       </AdminProtectedRoute>
     ),
   },
+  // FULL MAP VIEW FOR STAFF
+  {
+    path: "/map-view/:requestFormId",
+    element: (
+      <AdminProtectedRoute>
+        <FullMapView />
+      </AdminProtectedRoute>
+    ),
+  },
+
   // STAFF GUEST ORDERS
   {
     path: "/staff/guest-orders",

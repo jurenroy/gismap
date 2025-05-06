@@ -107,51 +107,34 @@ const GeoUploadButton = () => {
                 // Convert KML to GeoJSON using toGeoJSON library
                 const parser = new window.DOMParser();
                 const kmlDoc = parser.parseFromString(fileContent, 'text/xml');
-                console.log('Parsed KML document:', kmlDoc);
 
                 // Check if the KML is valid
                 const kmlError = kmlDoc.getElementsByTagName('parsererror');
                 if (kmlError.length > 0) {
-                  console.error('KML parsing error:', kmlError[0].textContent);
                   throw new Error('Invalid KML file format');
                 }
 
                 // Check for Placemarks (features)
                 const placemarks = kmlDoc.getElementsByTagName('Placemark');
-                console.log('Found placemarks:', placemarks.length);
                 if (placemarks.length === 0) {
                   throw new Error('No Placemarks found in KML file');
                 }
                 
                 const geojson = toGeoJSON.kml(kmlDoc);
-                console.log('Converted GeoJSON:', geojson);
                 
                 // Validate and fix the GeoJSON
                 if (!geojson || !geojson.features || geojson.features.length === 0) {
-                  console.error('Invalid GeoJSON:', geojson);
                   throw new Error('No valid features found in KML file');
                 }
 
-                // Log each feature for debugging
-                geojson.features.forEach((feature, index) => {
-                  console.log(`Feature ${index + 1}:`, {
-                    type: feature.geometry?.type,
-                    coordinates: feature.geometry?.coordinates,
-                    properties: feature.properties
-                  });
-                });
-
                 // Ensure all polygons are properly closed and coordinates are valid
                 geojson.features = geojson.features.map(feature => {
-                  console.log('Processing feature:', feature);
                   if (feature.geometry && feature.geometry.type === 'Polygon') {
                     feature.geometry.coordinates = feature.geometry.coordinates.map(ring => {
-                      console.log('Processing ring:', ring);
                       // Ensure the ring is closed
                       if (ring.length > 0 && 
                           (ring[0][0] !== ring[ring.length - 1][0] || 
                            ring[0][1] !== ring[ring.length - 1][1])) {
-                        console.log('Closing ring by adding first point:', ring[0]);
                         ring.push([ring[0][0], ring[0][1]]);
                       }
                       return ring;
@@ -177,7 +160,13 @@ const GeoUploadButton = () => {
         });
       }
 
-      // Create a GeoJSON layer
+      // Clear any existing layers
+      window.drawnItemsLayerGroup.clearLayers();
+
+      // Prepare array to store all uploaded polygons for submission
+      const drawnPolygons = [];
+
+      // Create a GeoJSON layer and add each feature as a separate layer to drawnItemsLayerGroup
       const geoJsonLayer = L.geoJSON(geoJsonData, {
         style: {
           color: '#E52020',
@@ -190,37 +179,27 @@ const GeoUploadButton = () => {
             const latlngs = layer.getLatLngs()[0];
             const area = L.GeometryUtil.geodesicArea(latlngs);
             const perimeter = calculatePerimeter(layer);
-            
+
             // Store metrics in feature properties
             feature.properties.shape_area = area.toFixed(7);
             feature.properties.shape_leng = perimeter.toFixed(8);
-            
+
             // Get center coordinates
             const center = layer.getBounds().getCenter();
             feature.properties.latitude = center.lat;
             feature.properties.longitude = center.lng;
 
-            // Store in localStorage for submission
-            localStorage.setItem("shape_area", area.toFixed(7));
-            localStorage.setItem("shape_length", perimeter.toFixed(8));
-            localStorage.setItem("latitude", center.lat.toFixed(6));
-            localStorage.setItem("longitude", center.lng.toFixed(6));
-            localStorage.setItem("geometry_type", "Polygon");
-            localStorage.setItem("polygonCompleted", "true");
-            localStorage.setItem("geo_file_uploaded", "true");
-
             // Store the actual coordinates for the polygon
             const coordinates = latlngs.map(latlng => [latlng.lng, latlng.lat]);
             // Ensure the polygon is closed (first and last points are the same)
-            if (coordinates.length > 0 && 
-                (coordinates[0][0] !== coordinates[coordinates.length - 1][0] || 
+            if (coordinates.length > 0 &&
+                (coordinates[0][0] !== coordinates[coordinates.length - 1][0] ||
                  coordinates[0][1] !== coordinates[coordinates.length - 1][1])) {
               coordinates.push([coordinates[0][0], coordinates[0][1]]);
             }
-            localStorage.setItem("coordinates", JSON.stringify(coordinates));
 
-            // Store polygon data for submission
-            const drawnPolygons = [{
+            // Add to drawnPolygons array
+            drawnPolygons.push({
               type: "Feature",
               geometry: {
                 type: "Polygon",
@@ -232,11 +211,10 @@ const GeoUploadButton = () => {
                 latitude: center.lat.toFixed(6),
                 longitude: center.lng.toFixed(6)
               }
-            }];
-            localStorage.setItem("drawn_polygons", JSON.stringify(drawnPolygons));
+            });
 
-            // Store the layer in React state
-            setUploadedLayer(layer);
+            // Add each polygon layer individually to drawnItemsLayerGroup
+            window.drawnItemsLayerGroup.addLayer(layer);
 
             // Create popup content
             const popupContent = `<div class="popup-content m-2">
@@ -250,8 +228,15 @@ const GeoUploadButton = () => {
         }
       });
 
-      // Add to map and fit bounds
-      window.drawnItemsLayerGroup.addLayer(geoJsonLayer);
+      // Store all drawn polygons for submission
+      localStorage.setItem("drawn_polygons", JSON.stringify(drawnPolygons));
+      localStorage.setItem("geo_file_uploaded", "true");
+
+      // Fit map to bounds if there are features
+      if (geoJsonLayer.getLayers().length > 0) {
+        const bounds = geoJsonLayer.getBounds();
+        map.fitBounds(bounds);
+      }
       const bounds = geoJsonLayer.getBounds();
       map.fitBounds(bounds);
 
@@ -261,11 +246,11 @@ const GeoUploadButton = () => {
         polygonCount++;
       });
 
-      setStatusMessage(
-        <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
-          {`${polygonCount} polygon(s) drawn`}
-        </div>
-      );
+      // setStatusMessage(
+      //   <div className={`p-2 rounded-lg text-sm bg-green-100 text-green-800`}>
+      //     {`${polygonCount} polygon(s) drawn`}
+      //   </div>
+      // );
       setIsLoading(false);
       setIsSuccess(true);
 

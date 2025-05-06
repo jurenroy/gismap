@@ -38,7 +38,8 @@ from .views import (
     UnreadFormsView,
     GuestOrderCreateView,
     GuestOrderViewSet,
-    SendGuestOrderEmailView
+    SendGuestOrderEmailView,
+    GeoHazardCertificateToggleView,
 )
 
 router = DefaultRouter()
@@ -92,7 +93,7 @@ urlpatterns = [
     path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
-
+    
     # Upload request file (PDF, SHP, KML, GPX, etc.)
     path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
     
@@ -121,12 +122,12 @@ urlpatterns = [
     path('unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
     path('unread-forms/<int:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
     
+    # Certificate toggle endpoint
+    path('geohazard-certificates/<int:certificate_id>/toggle/', GeoHazardCertificateToggleView.as_view(), name='geohazard-certificate-toggle'),
     
     path('guest-orders/<int:order_id>/send_email/', SendGuestOrderEmailView.as_view(), name='send_guest_order_email'),
     
     # Guest Order endpoints
     path('guest-order/', GuestOrderCreateView.as_view(), name='guest-order'),
     path('guest-order/<int:order_id>/', GuestOrderCreateView.as_view(), name='guest-order-detail'),
-    
-    
 ]

@@ -16,6 +16,12 @@ export default function StaffGuestOrders() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [orders, setOrders] = useState([]);
+  const [selectedTemplates, setSelectedTemplates] = useState({});
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showFailModal, setShowFailModal] = useState(false);
+  const [modalMessage, setModalMessage] = useState("");
+  const [showSendConfirmModal, setShowSendConfirmModal] = useState(false);
+  const [orderToSend, setOrderToSend] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -54,6 +60,7 @@ export default function StaffGuestOrders() {
   const closeModal = () => {
     setSelectedOrder(null);
     setOrderDetails(null);
+    setSelectedTemplates({}); // Reset selected templates
   };
 
   useEffect(() => {
@@ -79,7 +86,7 @@ export default function StaffGuestOrders() {
       });
       if (!response.ok) throw new Error("Failed to fetch guest orders");
       const data = await response.json();
-      console.log("Fetched orders from backend:", data.results || data); // <-- ADD THIS
+
       setOrders(data.results || data);
     } catch (err) {
       setError(err.message);
@@ -91,6 +98,19 @@ export default function StaffGuestOrders() {
   const handleSendFiles = async (orderId) => {
     setSending((prev) => ({ ...prev, [orderId]: true }));
     try {
+      // Filter only selected templates
+      const selectedTemplateIds = orderDetails.templates
+        .filter((template) => selectedTemplates[template.id])
+        .map((template) => template.id);
+
+      if (selectedTemplateIds.length === 0) {
+        setModalMessage("Please select at least one template to send");
+        setShowFailModal(true);
+        setSending((prev) => ({ ...prev, [orderId]: false }));
+        return;
+      }
+
+      // Send the files
       const res = await fetch(
         `${BASE_URL}/api/guest-orders/${orderId}/send_email/`,
         {
@@ -99,6 +119,9 @@ export default function StaffGuestOrders() {
             Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
             "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            template_ids: selectedTemplateIds,
+          }),
         }
       );
 
@@ -106,30 +129,35 @@ export default function StaffGuestOrders() {
       try {
         data = await res.json();
       } catch {
-        setNotifType("error");
-        setNotifMessage("Unexpected server response");
-        setShowNotifModal(true);
+        setModalMessage("Unexpected server response");
+        setShowFailModal(true);
         return;
       }
 
       if (data.success) {
-        setNotifType("success");
-        setNotifMessage(data.message || "Files sent successfully!");
-        setShowNotifModal(true);
-        // Mark the order as finished in the orders state
+        // Mark the order as done
+        await fetch(`${BASE_URL}/api/guest-orders/${orderId}/`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            is_done: true,
+          }),
+        });
 
+        setModalMessage(data.message || "Files sent successfully!");
+        setShowSuccessModal(true);
         fetchOrders();
         closeModal();
       } else {
-        setNotifType("error");
-        setNotifMessage(data.message || "Failed to send files");
-        setShowNotifModal(true);
+        setModalMessage(data.message || "Failed to send files");
+        setShowFailModal(true);
       }
     } catch (error) {
-      console.error("Error sending files:", error);
-      setNotifType("error");
-      setNotifMessage("Failed to send files. Please try again.");
-      setShowNotifModal(true);
+      setModalMessage("Failed to send files. Please try again.");
+      setShowFailModal(true);
     } finally {
       setSending((prev) => ({ ...prev, [orderId]: false }));
     }
@@ -137,28 +165,44 @@ export default function StaffGuestOrders() {
 
   useEffect(() => {
     fetchOrders();
-
   }, []);
-
-
 
   // Filter and search orders
   const displayedOrders = orders
-    .filter(order => {
-      console.log(`Filtering order ${order.id}: is_done=${order.is_done}, activeTab=${activeTab}`);
-      const shouldShow = activeTab === "done" ? order.is_done === true : order.is_done === false;
-      console.log(`Order ${order.id} should show: ${shouldShow}`);
+    .filter((order) => {
+      const shouldShow =
+        activeTab === "done" ? order.is_done === true : order.is_done === false;
       return shouldShow;
     })
-    .filter(order =>
-      order.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.email?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  
-  console.log('Filtered orders:', displayedOrders);
+    .filter((order) => {
+      const query = searchQuery.toLowerCase();
 
+      // Format the created_at date for searching
+      let dateMatches = false;
+      if (order.created_at) {
+        const createdAt = new Date(order.created_at);
+        const createdAtString = createdAt
+          .toLocaleString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })
+          .toLowerCase();
+        const isoDateString = createdAt.toISOString().slice(0, 10);
+        dateMatches =
+          createdAtString.includes(query) || isoDateString.includes(query);
+      }
 
+      return (
+        order.first_name?.toLowerCase().includes(query) ||
+        order.last_name?.toLowerCase().includes(query) ||
+        order.email?.toLowerCase().includes(query) ||
+        dateMatches
+      );
+    });
 
   const cancelLogout = () => {
     setShowLogoutConfirm(false);
@@ -251,7 +295,7 @@ export default function StaffGuestOrders() {
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="Search orders..."
+                    placeholder="Search by name, email, or date and time..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-64 px-4 py-2 pl-4 pr-10 text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:border-[#213555] focus:ring-1 focus:ring-[#213555]"
@@ -277,134 +321,184 @@ export default function StaffGuestOrders() {
           </header>
 
           {/* Main Content Area */}
-          <main className="flex-1 overflow-auto mt-1 p-10">
-            <div className="max-w-8xl mx-auto">
-              {loading && (
-                <div className="text-center py-8 text-gray-500">
-                  Loading orders...
+          <main className="flex-1 overflow-auto mt-1 p-10 pb-16">
+            {loading && (
+              <div className="text-center py-8 text-gray-500">
+                Loading orders...
+              </div>
+            )}
+            {error && (
+              <div className="text-center py-8 text-red-500">{error}</div>
+            )}
+            {!loading && !error && (
+              <div>
+                {/* Tabs for Active/Done Orders */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                      activeTab === "active"
+                        ? "border-[#213555] text-[#213555] bg-white"
+                        : "border-transparent text-gray-500 bg-gray-100"
+                    }`}
+                    onClick={() => setActiveTab("active")}
+                  >
+                    Active Orders
+                  </button>
+                  <button
+                    className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                      activeTab === "done"
+                        ? "border-[#213555] text-[#213555] bg-white"
+                        : "border-transparent text-gray-500 bg-gray-100"
+                    }`}
+                    onClick={() => setActiveTab("done")}
+                  >
+                    Done Orders
+                  </button>
                 </div>
-              )}
-              {error && (
-                <div className="text-center py-8 text-red-500">{error}</div>
-              )}
-              {!loading && !error && (
-                <div>
-                  {/* Tabs for Active/Done Orders */}
-                  <div className="flex gap-2 mb-4">
-                    <button
-                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
-                        activeTab === "active"
-                          ? "border-[#213555] text-[#213555] bg-white"
-                          : "border-transparent text-gray-500 bg-gray-100"
-                      }`}
-                      onClick={() => setActiveTab("active")}
-                    >
-                      Active Orders
-                    </button>
-                    <button
-                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
-                        activeTab === "done"
-                          ? "border-[#213555] text-[#213555] bg-white"
-                          : "border-transparent text-gray-500 bg-gray-100"
-                      }`}
-                      onClick={() => setActiveTab("done")}
-                    >
-                      Done Orders
-                    </button>
-                  </div>
 
-                  {/* Main Orders Table */}
-                  <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-                    <table className="min-w-full divide-y divide-gray-200">
-                      <thead className="bg-[#213555]">
-                        <tr>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Customer
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Title
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Total
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Payment
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Date
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Actions
-                          </th>
+                {/* Main Orders Table */}
+                <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-[#213555]">
+                      <tr>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Customer
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Title
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Total
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Payment
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Date
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {displayedOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className={`hover:bg-gray-50 transition-colors ${
+                            order.is_done ? "bg-gray-100" : "bg-white"
+                          }`}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div
+                              className={`text-sm font-medium ${
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }`}
+                            >
+                              {order.first_name} {order.last_name}
+                            </div>
+                            <div
+                              className={`text-sm ${
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }`}
+                            >
+                              {order.email}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }
+                            >
+                              {order.title}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-green-600"
+                              }
+                            >
+                              ₱{Number(order.order_total).toLocaleString()}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div
+                              className={`text-sm font-medium ${
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }`}
+                            >
+                              {order.payment_method}
+                            </div>
+                            <div
+                              className={`text-sm ${
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }`}
+                            >
+                              {order.payment_reference}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }
+                            >
+                              {order.created_at &&
+                                new Date(order.created_at).toLocaleString(
+                                  "en-US",
+                                  {
+                                    month: "long",
+                                    day: "numeric",
+                                    year: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  }
+                                )}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div className="flex items-center justify-center space-x-2">
+                              <button
+                                onClick={() => openModal(order)}
+                                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
+                              >
+                                View Details
+                              </button>
+                            </div>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-gray-200">
-                        {displayedOrders.map((order) => (
-                          <tr
-                            key={order.id}
-                            className={`hover:bg-gray-50 transition-colors ${order.is_done ? "bg-gray-100" : "bg-white"}`}
-                          >
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
-                                {order.first_name} {order.last_name}
-                              </div>
-                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
-                                {order.email}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span className={order.is_done ? 'text-gray-500' : 'text-gray-900'}>
-                                {order.title}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span className={order.is_done ? 'text-gray-500' : 'text-green-600'}>
-                                ₱{Number(order.order_total).toLocaleString()}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className={`text-sm font-medium ${order.is_done ? 'text-gray-500' : 'text-gray-900'}`}>
-                                {order.payment_method}
-                              </div>
-                              <div className={`text-sm ${order.is_done ? 'text-gray-400' : 'text-gray-500'}`}>
-                                {order.payment_reference}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
-                              <span className={order.is_done ? 'text-gray-400' : 'text-gray-500'}>
-                                {order.created_at &&
-                                  new Date(order.created_at).toLocaleString(
-                                    "en-US",
-                                    {
-                                      month: "long",
-                                      day: "numeric",
-                                      year: "numeric",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                      hour12: true,
-                                    }
-                                  )}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className="flex items-center justify-center space-x-2">
-                                <button
-                                  onClick={() => openModal(order)}
-                                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
-                                >
-                                  View Details
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </main>
+
+          {/* Footer */}
+          <footer className="py-4 mt-auto">
+            <p className="text-center text-gray-500 text-xs">
+              &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            </p>
+          </footer>
+
           {selectedOrder && (
             <div className="fixed inset-0 z-50 overflow-hidden">
               <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
@@ -588,9 +682,34 @@ export default function StaffGuestOrders() {
                                   key={template.id}
                                   className="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow duration-200"
                                 >
-                                  <h5 className="font-semibold text-lg mb-4 text-gray-800">
-                                    {template.title}
-                                  </h5>
+                                  <div className="flex items-center justify-between mb-4">
+                                    <h5 className="font-semibold text-lg text-gray-800">
+                                      {template.title}
+                                    </h5>
+                                    <div className="flex items-center">
+                                      <input
+                                        type="checkbox"
+                                        id={`template-${template.id}`}
+                                        checked={
+                                          selectedTemplates[template.id] ||
+                                          false
+                                        }
+                                        onChange={(e) => {
+                                          setSelectedTemplates((prev) => ({
+                                            ...prev,
+                                            [template.id]: e.target.checked,
+                                          }));
+                                        }}
+                                        className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                      />
+                                      <label
+                                        htmlFor={`template-${template.id}`}
+                                        className="ml-2 text-sm text-gray-600"
+                                      >
+                                        Select for sending
+                                      </label>
+                                    </div>
+                                  </div>
                                   <div className="grid grid-cols-2 gap-6">
                                     {template.preview_image && (
                                       <div>
@@ -638,7 +757,16 @@ export default function StaffGuestOrders() {
                   <div className="bg-gray-50 px-6 py-4 sm:px-8 sm:flex sm:flex-row-reverse border-t border-gray-100">
                     <button
                       type="button"
-                      onClick={() => handleSendFiles(selectedOrder.id)}
+                      onClick={() => {
+                        if (Object.values(selectedTemplates).some((selected) => selected)) {
+                          setOrderToSend(selectedOrder);
+                          setShowSendConfirmModal(true);
+                        } else {
+                          setNotifType('error');
+                          setNotifMessage('Please select at least one template to send');
+                          setShowNotifModal(true);
+                        }
+                      }}
                       disabled={sending[selectedOrder.id]}
                       className="w-full inline-flex justify-center items-center rounded-lg border border-transparent px-6 py-3 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-4 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                     >
@@ -823,6 +951,135 @@ export default function StaffGuestOrders() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-green-500">
+            <div className="flex items-center mb-6">
+              <div className="bg-green-100 p-2 rounded-full">
+                <svg
+                  className="w-6 h-6 text-green-500"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                Success
+              </h3>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">{modalMessage}</p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className="px-6 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fail Modal */}
+      {showFailModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+          <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-md mx-4 border-t-4 border-red-500">
+            <div className="flex items-center mb-6">
+              <div className="bg-red-100 p-2 rounded-full">
+                <svg
+                  className="w-6 h-6 text-red-500"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold ml-3 text-gray-800">
+                Error
+              </h3>
+            </div>
+            <div className="space-y-6">
+              <p className="text-gray-600 text-center">{modalMessage}</p>
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowFailModal(false)}
+                  className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send Files Confirmation Modal */}
+      {showSendConfirmModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Confirm Send Files</h3>
+            <p className="text-gray-600 mb-4">
+              Are you sure you want to send the following files to {orderToSend?.email}?
+            </p>
+            <div className="bg-gray-50 rounded-lg p-4 mb-6">
+              <p className="text-sm font-medium text-gray-700 mb-2">Selected files:</p>
+              <ul className="space-y-2">
+                {orderDetails.templates.map((template) => (
+                  selectedTemplates[template.id] && (
+                    <li key={template.id} className="text-sm text-gray-600 flex items-center">
+                      <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <div>
+                        <p className="font-medium">{template.title}</p>
+                        <p className="text-xs text-gray-500">{template.map_file.split("/").pop()}</p>
+                      </div>
+                    </li>
+                  )
+                ))}
+              </ul>
+            </div>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setShowSendConfirmModal(false);
+                  setOrderToSend(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setShowSendConfirmModal(false);
+                  handleSendFiles(orderToSend.id);
+                  setOrderToSend(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-[#213555] rounded-md hover:bg-[#213555]/80"
+              >
+                Confirm Send
+              </button>
             </div>
           </div>
         </div>

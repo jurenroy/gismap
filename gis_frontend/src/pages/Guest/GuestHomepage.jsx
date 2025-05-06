@@ -16,21 +16,16 @@ export function CartProvider({ children }) {
   const MAX_ORDER_AMOUNT = 999999999.99;
 
   const getCartTotal = () => {
-    return cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
+    return cartItems.reduce((total, item) => total + Number(item.price), 0);
   };
 
   const isCartTotalValid = () => {
     return getCartTotal() <= MAX_ORDER_AMOUNT;
   };
 
-  const addToCart = (template, quantity) => {
+  const addToCart = (template) => {
     // Calculate new total before adding
-    const potentialTotal = cartItems.reduce((total, item) => {
-      if (item.id === template.id) {
-        return total + (item.price * (item.quantity + quantity));
-      }
-      return total + (item.price * item.quantity);
-    }, 0);
+    const potentialTotal = getCartTotal() + Number(template.price);
 
     if (potentialTotal > MAX_ORDER_AMOUNT) {
       alert(`Cannot add item. Total order amount would exceed the maximum limit of ${MAX_ORDER_AMOUNT.toLocaleString()}`);
@@ -40,41 +35,14 @@ export function CartProvider({ children }) {
     setCartItems(prevItems => {
       const existingItem = prevItems.find(item => item.id === template.id);
       if (existingItem) {
-        return prevItems.map(item =>
-          item.id === template.id
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
+        return prevItems; // Item already exists, don't add again
       }
-      return [...prevItems, { ...template, quantity }];
+      return [...prevItems, template];
     });
   };
 
   const removeFromCart = (templateId) => {
     setCartItems(prevItems => prevItems.filter(item => item.id !== templateId));
-  };
-
-  const updateQuantity = (templateId, newQuantity) => {
-    // Calculate new total with updated quantity
-    const potentialTotal = cartItems.reduce((total, item) => {
-      if (item.id === templateId) {
-        return total + (item.price * newQuantity);
-      }
-      return total + (item.price * item.quantity);
-    }, 0);
-
-    if (potentialTotal > MAX_ORDER_AMOUNT) {
-      alert(`Cannot update quantity. Total order amount would exceed the maximum limit of ${MAX_ORDER_AMOUNT.toLocaleString()}`);
-      return;
-    }
-
-    setCartItems(prevItems =>
-      prevItems.map(item =>
-        item.id === templateId
-          ? { ...item, quantity: Math.max(1, newQuantity) }
-          : item
-      )
-    );
   };
 
   const clearCart = () => {
@@ -86,7 +54,6 @@ export function CartProvider({ children }) {
       cartItems,
       addToCart,
       removeFromCart,
-      updateQuantity,
       clearCart,
       getCartTotal,
       isCartOpen,
@@ -110,7 +77,6 @@ export default function GuestHomepage() {
   const [error, setError] = useState(null);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [quantity, setQuantity] = useState(1);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutForm, setCheckoutForm] = useState({
     firstName: "",
@@ -128,7 +94,7 @@ export default function GuestHomepage() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showFailedModal, setShowFailedModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const { cartItems, addToCart, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen, clearCart, isCartTotalValid } = useCart();
+  const { cartItems, addToCart, removeFromCart, getCartTotal, isCartOpen, setIsCartOpen, clearCart, isCartTotalValid } = useCart();
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
@@ -355,7 +321,7 @@ export default function GuestHomepage() {
         </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-auto mt-1 p-10">
+        <main className="flex-1 overflow-auto mt-1 p-10 pb-16">
           <div className="max-w-8xl mx-auto">
             {/* Map Templates Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -446,21 +412,6 @@ export default function GuestHomepage() {
                               </div>
                             </div>
                             <div className="flex items-center space-x-4">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                                  className="px-2 py-1 bg-gray-200 rounded"
-                                >
-                                  -
-                                </button>
-                                <span className="w-8 text-center">{item.quantity}</span>
-                                <button
-                                  onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                  className="px-2 py-1 bg-gray-200 rounded"
-                                >
-                                  +
-                                </button>
-                              </div>
                               <button
                                 onClick={() => removeFromCart(item.id)}
                                 className="text-red-500 hover:text-red-700"
@@ -811,7 +762,6 @@ export default function GuestHomepage() {
                       onClick={() => {
                         setShowDetailsModal(false);
                         setSelectedTemplate(null);
-                        setQuantity(1);
                       }}
                       className="text-gray-500 hover:text-gray-700"
                     >
@@ -830,31 +780,9 @@ export default function GuestHomepage() {
                     <p className="text-gray-600">{selectedTemplate.description}</p>
                   </div>
 
-                  <div className="mb-4">
+                  <div className="mb-6">
                     <h3 className="text-lg font-semibold mb-2">Price</h3>
                     <p className="text-2xl font-bold text-[#213555]">₱{Number(selectedTemplate.price).toLocaleString()}</p>
-                  </div>
-
-                  <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-2">Purchase Quantity</h3>
-                    <div className="flex items-center gap-4">
-                      <button
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="px-3 py-1 bg-gray-200 rounded-md"
-                      >
-                        -
-                      </button>
-                      <span className="text-lg font-semibold">{quantity}</span>
-                      <button
-                        onClick={() => setQuantity(quantity + 1)}
-                        className="px-3 py-1 bg-gray-200 rounded-md"
-                      >
-                        +
-                      </button>
-                    </div>
-                    <p className="text-gray-600 mt-2">
-                      Total: ₱{(Number(selectedTemplate.price) * quantity).toLocaleString()}
-                    </p>
                   </div>
 
                   <div className="flex justify-end gap-4">
@@ -862,7 +790,6 @@ export default function GuestHomepage() {
                       onClick={() => {
                         setShowDetailsModal(false);
                         setSelectedTemplate(null);
-                        setQuantity(1);
                       }}
                       className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
                     >
@@ -870,10 +797,9 @@ export default function GuestHomepage() {
                     </button>
                     <button
                       onClick={() => {
-                        addToCart(selectedTemplate, quantity);
+                        addToCart(selectedTemplate);
                         setShowDetailsModal(false);
                         setSelectedTemplate(null);
-                        setQuantity(1);
                         setIsCartOpen(true);
                       }}
                       className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
@@ -886,6 +812,13 @@ export default function GuestHomepage() {
             )}
           </div>
         </main>
+
+        {/* Footer */}
+        <footer className="py-4 mt-auto">
+          <p className="text-center text-gray-500 text-xs">
+            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+          </p>
+        </footer>
       </div>
     </div>
   );

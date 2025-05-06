@@ -1,3 +1,4 @@
+import pytz
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from rest_framework import serializers, generics
 from gis.models import User, Polygons, Staff, RequestForm, Role, ActivityLog, GeoHazardCertificates, RequestFile, MapTemplate, TemplateReceipt, GuestOrder
@@ -8,6 +9,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 import logging
 from django.contrib.auth.hashers import make_password
+import pytz
 
 logger = logging.getLogger(__name__)
 
@@ -349,15 +351,28 @@ class GuestOrderSerializer(serializers.ModelSerializer):
         return polygon
 
 class GeoHazardDocumentSerializer(serializers.ModelSerializer):
+    is_enabled = serializers.BooleanField()
+    
     class Meta:
         model = GeoHazardCertificates
-        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at']
+        fields = ['id', 'file', 'document_type', 'uploaded_at', 'uploaded_by', 'opened_at', 
+                 'is_enabled', 'enabled_at', 'enabled_by']
 
     def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        if instance.file:
-            representation['file'] = instance.file.url
-        return representation
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if instance.file and request:
+            data['file'] = request.build_absolute_uri(instance.file.url)
+        if instance.enabled_by:
+            data['enabled_by_name'] = instance.enabled_by.get_full_name()
+        if instance.opened_at:
+            ph_tz = pytz.timezone('Asia/Manila')
+            data['opened_at'] = instance.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
+        if instance.uploaded_by:
+            data['uploaded_by'] = instance.uploaded_by.username
+        # Explicitly include is_enabled
+        data['is_enabled'] = instance.is_enabled
+        return data
 
 class RequestFileSerializer(serializers.ModelSerializer):
     class Meta:
@@ -376,15 +391,21 @@ class RequestFormSerializer(serializers.ModelSerializer):
     reviewing_staff_name = serializers.SerializerMethodField()
     reviewing_staff_username = serializers.SerializerMethodField()
     reviewing_staff_id = serializers.SerializerMethodField()
-    
+    read_by = serializers.SerializerMethodField()
+    rejected_by_name = serializers.SerializerMethodField()
+    rejected_by_username = serializers.SerializerMethodField()
+    rejected_by_id = serializers.SerializerMethodField()
+
     class Meta:
         model = RequestForm
         fields = ['id', 'transaction_id', 'user', 'transaction_type', 'index_code', 'barangay', 'municipal', 
                   'province', 'sitio', 'proponent', 'status', 'created_at', 'opened_at', 'approved_at', 
+                  'review_date', 'rejected_date',  # Added new date fields
                   'approved_by', 'reviewed_by', 'reviewing_staff', 'rejected_by', 'rejection_message', 'files', 
                   'polygons', 'geo_hazard_certificates', 'approved_by_name', 'user_name', 'user_email', 
                   'user_phone_number', 'date_submitted', 'reviewing_staff_name', 'reviewing_staff_username', 
-                  'reviewing_staff_id']
+                  'reviewing_staff_id', 'rejected_by_name', 'rejected_by_username', 'rejected_by_id',
+                  'other_remarks', 'last_status', 'read_by', 'is_read']
         
     def get_approved_by_name(self, obj):
         if obj.approved_by:
@@ -405,7 +426,10 @@ class RequestFormSerializer(serializers.ModelSerializer):
         return obj.user.phone_number if hasattr(obj.user, 'phone_number') else ""
         
     def get_date_submitted(self, obj):
-        return obj.created_at.strftime("%Y-%m-%d %H:%M:%S") if obj.created_at else None
+        if obj.created_at:
+            ph_tz = pytz.timezone('Asia/Manila')
+            return obj.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
+        return None
         
     def get_reviewing_staff_name(self, obj):
         if obj.reviewed_by:
@@ -419,6 +443,52 @@ class RequestFormSerializer(serializers.ModelSerializer):
         
     def get_reviewing_staff_id(self, obj):
         return obj.reviewed_by.id if obj.reviewed_by else None
+
+    def get_rejected_by_name(self, obj):
+        if obj.rejected_by:
+            if obj.rejected_by.first_name and obj.rejected_by.last_name:
+                return f"{obj.rejected_by.first_name} {obj.rejected_by.last_name}"
+            return obj.rejected_by.username
+        return None
+
+    def get_rejected_by_username(self, obj):
+        return obj.rejected_by.username if obj.rejected_by else None
+
+    def get_rejected_by_id(self, obj):
+        return obj.rejected_by.id if obj.rejected_by else None
+
+    def get_read_by(self, obj):
+        # Return list of user IDs who have read this form
+        return [user.id for user in obj.read_by.all()]
+
+
+
+class PolygonsGeoJSONSerializer(GeoFeatureModelSerializer):
+    request_form_user_first_name = serializers.SerializerMethodField()
+    request_form_user_last_name = serializers.SerializerMethodField()
+
+    def get_request_form_user_first_name(self, obj):
+        if obj.request_form and obj.request_form.user:
+            return obj.request_form.user.first_name
+        return ''
+
+    def get_request_form_user_last_name(self, obj):
+        if obj.request_form and obj.request_form.user:
+            return obj.request_form.user.last_name
+        return ''
+
+    class Meta:
+        model = Polygons
+        geo_field = "geometry"
+        id_field = "id"
+        fields = ("id", "transaction_id", "request_form", "geometry_type", "shape_length", 
+                 "shape_area", "latitude", "longitude", "request_form_user_first_name", 
+                 "request_form_user_last_name")
+
+    def to_representation(self, instance):
+        feature = super().to_representation(instance)
+        feature["id"] = str(getattr(instance, "id", None))
+        return feature
 
 class ActivityLogSerializer(ModelSerializer):
     staff_first_name = SerializerMethodField()

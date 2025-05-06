@@ -165,46 +165,62 @@ class RequestForm(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
     approved_at = models.DateTimeField(null=True, blank=True)
+    review_date = models.DateTimeField(null=True, blank=True)  # Track when status changes to "on_review"
+    rejected_date = models.DateTimeField(null=True, blank=True)  # Track when status changes to "rejected"
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, 
-                                  null=True, blank=True, related_name="approved_requests")
+                                   null=True, blank=True, related_name="approved_requests")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                  null=True, blank=True, related_name="reviewed_requests")
+                                   null=True, blank=True, related_name="reviewed_requests")
     reviewing_staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                      null=True, blank=True, related_name="reviewing_forms")
+                                       null=True, blank=True, related_name="reviewing_forms")
     rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                  null=True, blank=True, related_name="rejected_requests")
+                                   null=True, blank=True, related_name="rejected_requests")
     rejection_message = models.TextField(null=True, blank=True)
-    is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     read_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="read_forms", blank=True)
+    is_read = models.BooleanField(default=False)
     last_status = models.CharField(max_length=15, choices=STATUS_CHOICES, null=True, blank=True)
 
     def save(self, *args, **kwargs):
         # Auto-generate index_code if not provided
         if not self.index_code:
             self.index_code = generate_index_code(self.transaction_type)
-            
+        
         # Track status changes
         if self.pk:  # Only for existing objects
             old_instance = RequestForm.objects.get(pk=self.pk)
             if old_instance.status != self.status:
+                # Reset read status for all staff on status change
+                super().save(*args, **kwargs)  # Save first so m2m clear works
+                self.read_by.clear()
+                self.is_read = False
+                if self.status == 'on_review':
+                    self.review_date = now()
+                elif self.status == 'rejected':
+                    self.rejected_date = now()
                 self.last_status = old_instance.status
-                self.is_read = False  # Mark as unread on status change
-                self.read_at = None
-                self.read_by.clear()  # Clear read_by when status changes
-                
         super().save(*args, **kwargs)
 
     def mark_as_read(self, user):
+        """Mark the form as read by a user."""
         if user not in self.read_by.all():
             self.read_by.add(user)
-            if not self.read_at:
-                self.read_at = now()
-                self.is_read = True
-                self.save(update_fields=['read_at', 'is_read'])
+            self.read_at = now()
+            self.is_read = True
+            self.save()
+
+    def mark_as_unread(self, user=None):
+        """Mark the form as unread (optionally for a user)."""
+        if user:
+            self.read_by.remove(user)
+        # If no users have read, set is_read False
+        if self.read_by.count() == 0:
+            self.is_read = False
+            self.read_at = None
+            self.save()
 
     def __str__(self):
-        return f"{self.transaction_type} - {self.index_code}"
+        return f"{self.index_code} - {self.user.username} - {self.status}"
 
 
 def upload_to(instance, filename):
@@ -379,11 +395,18 @@ class GeoHazardCertificates(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
     opened_at = models.DateTimeField(null=True, blank=True)  # Track when PDF is first downloaded
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    is_enabled = models.BooleanField(default=False)  # For GIR certificates, defaults to False
+    enabled_at = models.DateTimeField(null=True, blank=True)  # When the certificate was enabled
+    enabled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='enabled_certificates')
 
     def __str__(self):
         return f"{self.document_type} document for {self.request_form}"
-    
-    
+
+    def save(self, *args, **kwargs):
+        # For GIR, SLF, and CRT transactions, default is_enabled to False
+        if not self.pk and self.request_form.transaction_type in ['GIR', 'SLF', 'CRT']:
+            self.is_enabled = False
+        super().save(*args, **kwargs)
     
 class GuestOrder(models.Model):
     PAYMENT_METHOD_CHOICES = [
