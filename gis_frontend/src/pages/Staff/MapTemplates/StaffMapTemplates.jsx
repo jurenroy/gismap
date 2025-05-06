@@ -277,7 +277,7 @@ export default function StaffMapTemplates() {
         </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-auto mt-1 p-10">
+        <main className="flex-1 overflow-auto mt-1 p-10 pb-16">
           <div className="max-w-8xl mx-auto">
             {/* Map Templates Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -349,6 +349,13 @@ export default function StaffMapTemplates() {
             </div>
           </div>
         </main>
+
+        {/* Footer */}
+        <footer className="py-4 mt-auto">
+          <p className="text-center text-gray-500 text-xs">
+            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+          </p>
+        </footer>
       </div>
 
       <AddTemplateModal

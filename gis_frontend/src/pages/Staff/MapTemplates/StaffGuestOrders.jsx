@@ -321,178 +321,184 @@ export default function StaffGuestOrders() {
           </header>
 
           {/* Main Content Area */}
-          <main className="flex-1 overflow-auto mt-1 p-10">
-            <div className="max-w-8xl mx-auto">
-              {loading && (
-                <div className="text-center py-8 text-gray-500">
-                  Loading orders...
+          <main className="flex-1 overflow-auto mt-1 p-10 pb-16">
+            {loading && (
+              <div className="text-center py-8 text-gray-500">
+                Loading orders...
+              </div>
+            )}
+            {error && (
+              <div className="text-center py-8 text-red-500">{error}</div>
+            )}
+            {!loading && !error && (
+              <div>
+                {/* Tabs for Active/Done Orders */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                      activeTab === "active"
+                        ? "border-[#213555] text-[#213555] bg-white"
+                        : "border-transparent text-gray-500 bg-gray-100"
+                    }`}
+                    onClick={() => setActiveTab("active")}
+                  >
+                    Active Orders
+                  </button>
+                  <button
+                    className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
+                      activeTab === "done"
+                        ? "border-[#213555] text-[#213555] bg-white"
+                        : "border-transparent text-gray-500 bg-gray-100"
+                    }`}
+                    onClick={() => setActiveTab("done")}
+                  >
+                    Done Orders
+                  </button>
                 </div>
-              )}
-              {error && (
-                <div className="text-center py-8 text-red-500">{error}</div>
-              )}
-              {!loading && !error && (
-                <div>
-                  {/* Tabs for Active/Done Orders */}
-                  <div className="flex gap-2 mb-4">
-                    <button
-                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
-                        activeTab === "active"
-                          ? "border-[#213555] text-[#213555] bg-white"
-                          : "border-transparent text-gray-500 bg-gray-100"
-                      }`}
-                      onClick={() => setActiveTab("active")}
-                    >
-                      Active Orders
-                    </button>
-                    <button
-                      className={`px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-colors duration-200 ${
-                        activeTab === "done"
-                          ? "border-[#213555] text-[#213555] bg-white"
-                          : "border-transparent text-gray-500 bg-gray-100"
-                      }`}
-                      onClick={() => setActiveTab("done")}
-                    >
-                      Done Orders
-                    </button>
-                  </div>
 
-                  {/* Main Orders Table */}
-                  <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-                    <table className="min-w-full divide-y divide-gray-200">
-                      <thead className="bg-[#213555]">
-                        <tr>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Customer
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Title
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Total
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Payment
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Date
-                          </th>
-                          <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
-                            Actions
-                          </th>
+                {/* Main Orders Table */}
+                <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-[#213555]">
+                      <tr>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Customer
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Title
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Total
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Payment
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Date
+                        </th>
+                        <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {displayedOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className={`hover:bg-gray-50 transition-colors ${
+                            order.is_done ? "bg-gray-100" : "bg-white"
+                          }`}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div
+                              className={`text-sm font-medium ${
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }`}
+                            >
+                              {order.first_name} {order.last_name}
+                            </div>
+                            <div
+                              className={`text-sm ${
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }`}
+                            >
+                              {order.email}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }
+                            >
+                              {order.title}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-green-600"
+                              }
+                            >
+                              ₱{Number(order.order_total).toLocaleString()}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div
+                              className={`text-sm font-medium ${
+                                order.is_done
+                                  ? "text-gray-500"
+                                  : "text-gray-900"
+                              }`}
+                            >
+                              {order.payment_method}
+                            </div>
+                            <div
+                              className={`text-sm ${
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }`}
+                            >
+                              {order.payment_reference}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                            <span
+                              className={
+                                order.is_done
+                                  ? "text-gray-400"
+                                  : "text-gray-500"
+                              }
+                            >
+                              {order.created_at &&
+                                new Date(order.created_at).toLocaleString(
+                                  "en-US",
+                                  {
+                                    month: "long",
+                                    day: "numeric",
+                                    year: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  }
+                                )}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div className="flex items-center justify-center space-x-2">
+                              <button
+                                onClick={() => openModal(order)}
+                                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
+                              >
+                                View Details
+                              </button>
+                            </div>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-gray-200">
-                        {displayedOrders.map((order) => (
-                          <tr
-                            key={order.id}
-                            className={`hover:bg-gray-50 transition-colors ${
-                              order.is_done ? "bg-gray-100" : "bg-white"
-                            }`}
-                          >
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div
-                                className={`text-sm font-medium ${
-                                  order.is_done
-                                    ? "text-gray-500"
-                                    : "text-gray-900"
-                                }`}
-                              >
-                                {order.first_name} {order.last_name}
-                              </div>
-                              <div
-                                className={`text-sm ${
-                                  order.is_done
-                                    ? "text-gray-400"
-                                    : "text-gray-500"
-                                }`}
-                              >
-                                {order.email}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span
-                                className={
-                                  order.is_done
-                                    ? "text-gray-500"
-                                    : "text-gray-900"
-                                }
-                              >
-                                {order.title}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                              <span
-                                className={
-                                  order.is_done
-                                    ? "text-gray-500"
-                                    : "text-green-600"
-                                }
-                              >
-                                ₱{Number(order.order_total).toLocaleString()}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div
-                                className={`text-sm font-medium ${
-                                  order.is_done
-                                    ? "text-gray-500"
-                                    : "text-gray-900"
-                                }`}
-                              >
-                                {order.payment_method}
-                              </div>
-                              <div
-                                className={`text-sm ${
-                                  order.is_done
-                                    ? "text-gray-400"
-                                    : "text-gray-500"
-                                }`}
-                              >
-                                {order.payment_reference}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
-                              <span
-                                className={
-                                  order.is_done
-                                    ? "text-gray-400"
-                                    : "text-gray-500"
-                                }
-                              >
-                                {order.created_at &&
-                                  new Date(order.created_at).toLocaleString(
-                                    "en-US",
-                                    {
-                                      month: "long",
-                                      day: "numeric",
-                                      year: "numeric",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                      hour12: true,
-                                    }
-                                  )}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                              <div className="flex items-center justify-center space-x-2">
-                                <button
-                                  onClick={() => openModal(order)}
-                                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
-                                >
-                                  View Details
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </main>
+
+          {/* Footer */}
+          <footer className="py-4 mt-auto">
+            <p className="text-center text-gray-500 text-xs">
+              &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            </p>
+          </footer>
+
           {selectedOrder && (
             <div className="fixed inset-0 z-50 overflow-hidden">
               <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">

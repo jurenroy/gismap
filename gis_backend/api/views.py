@@ -28,7 +28,7 @@ from gis.models import (
     GeoHazardCertificates,
     MapTemplate,
     TemplateReceipt,
-    GuestOrder
+    GuestOrder,
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -263,18 +263,14 @@ def validate_superuser(request):
         return Response({'error': str(e)}, 
                        status=500)
 
+from .serializers import PolygonsGeoJSONSerializer
+
 class PolygonViewSet(viewsets.ModelViewSet):
     queryset = Polygons.objects.all()
-    serializer_class = PolygonsSerializer
+    serializer_class = PolygonsGeoJSONSerializer
     permission_classes = [AllowAny]  # Allow unauthenticated access
+    # No need to override list(), GeoFeatureModelSerializer returns correct GeoJSON
 
-    def list(self, request):
-        queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
-        return Response({
-            'type': 'FeatureCollection',
-            'features': serializer.data
-        })
     
     def retrieve(self, request, pk=None):
         try:
@@ -298,19 +294,57 @@ class PolygonViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def by_request_form(self, request):
         request_form_id = request.query_params.get('request_form_id')
-        if not request_form_id:
-            return Response({'error': 'request_form_id is required'}, status=400)
         
-        try:
-            polygon = Polygons.objects.filter(request_form_id=request_form_id).first()
-            if not polygon:
-                return Response({'error': 'No polygon found for this request form'}, status=404)
+        if request_form_id:
+            # Get polygons for specific request form
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').filter(request_form_id=request_form_id)
+        else:
+            # Get all polygons
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').all()
+        
+        # Convert QuerySet to list to ensure proper serialization
+        polygons = list(polygons)
+        
+        print(f"Found {len(polygons)} polygons")
+        
+        # Create GeoJSON features with proper properties
+        features = []
+        for polygon in polygons:
+            # Get request form info
+            request_form = polygon.request_form
+            user = request_form.user if request_form else None
             
-            serializer = self.get_serializer(polygon)
-            return Response(serializer.data)
-        except Exception as e:
-            return Response({'error': str(e)}, status=500)
-
+            # Create GeoJSON feature
+            feature = {
+                'type': 'Feature',
+                'id': str(polygon.id),  # Ensure ID is included
+                'geometry': json.loads(polygon.geometry.json) if hasattr(polygon, 'geometry') else None,
+                'properties': {
+                    'id': str(polygon.id),
+                    'request_form_id': str(request_form.id) if request_form else '',
+                    'index_code': request_form.index_code if request_form else '',
+                    'request_form_user_first_name': user.first_name if user else '',
+                    'request_form_user_last_name': user.last_name if user else '',
+                    'province': request_form.province if request_form else '',
+                    'municipal': request_form.municipal if request_form else '',
+                    'barangay': request_form.barangay if request_form else '',
+                    'sitio': request_form.sitio if request_form else '',
+                    'proponent': request_form.proponent if request_form else '',
+                }
+            }
+            features.append(feature)
+        
+        if features:
+            print("First feature sample:")
+            print(features[0])
+        
+        response_data = {
+            "type": "FeatureCollection",
+            "features": features
+        }
+        
+        print(f"Returning FeatureCollection with {len(features)} features")
+        return Response(response_data)
 
 class GeoServerWFSView(APIView):
     permission_classes = [AllowAny]
@@ -765,59 +799,39 @@ class ExportPolygonView(APIView):
                 for i, polygon in enumerate(polygons):
                     # Convert from WKT to GeoJSON
                     # Try different possible geometry field names
-                    try:
-                        if hasattr(polygon, 'geometry'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
-                        elif hasattr(polygon, 'geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
-                        elif hasattr(polygon, 'the_geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
-                        else:
-                            # Try to find any geometry field
-                            geom_field = None
-                            for field in polygon._meta.fields:
-                                if field.get_internal_type() == 'GeometryField':
-                                    geom_field = field.name
-                                    break
+                    if hasattr(polygon, 'geometry'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
+                    elif hasattr(polygon, 'geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
+                    else:
+                        # Try to find any geometry field
+                        geom_field = None
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom_field = field.name
+                                break
                             
-                            if geom_field:
-                                geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                            else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
-                                continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
+                        if geom_field:
+                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                            logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
+                        else:
+                            logger.error("No geometry field found in polygon")
+                            continue
+                
+                    # Write GeoJSON to file
+                    try:
+                        with open(geojson_path, 'w') as f:
+                            json.dump(geojson_data, f)
+                        logger.info(f"GeoJSON file created at: {geojson_path}")
                     except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
+                        logger.error(f"Error writing GeoJSON file: {str(e)}")
+                        return Response({'error': f'Error writing GeoJSON file: {str(e)}'}, status=500)
                     
-                    # Create feature
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": i + 1,
-                            "name": f"Polygon {i + 1}"
-                        }
-                    }
-                    features.append(feature)
-                
-                # Create GeoJSON FeatureCollection
-                geojson_data = {
-                    "type": "FeatureCollection",
-                    "features": features
-                }
-                
-                # Write GeoJSON to file
-                with open(geojson_path, 'w') as f:
-                    json.dump(geojson_data, f)
-                
-                logger.info(f"GeoJSON file created at: {geojson_path}")
-                
-                # Create SHP files inside a directory
-                shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
-                os.makedirs(shp_dir, exist_ok=True)
+                    # Create SHP files inside a directory
+                    shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
+                    os.makedirs(shp_dir, exist_ok=True)
                 
                 shapefile_path = os.path.join(shp_dir, "polygons.shp")
                 
@@ -1366,41 +1380,47 @@ class CreatePolygonView(APIView):
                                 geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                                 logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
                             else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
+                                logger.error("No geometry field found in polygon")
                                 continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
-                    except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
-                    
-                    # Create a GeoJSON Feature for each polygon
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": polygon.id,
-                            "shape_length": polygon.shape_length,
+                        
+                        # Get the appropriate request form (either from parameter or polygon)
+                        active_request_form = request_form if request_form else polygon.request_form
+                        
+                        properties = {
+                            "id": str(polygon.id),
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else "",
+                            "user_first_name": polygon.request_form.user.first_name if polygon.request_form and polygon.request_form.user else "",
+                            "user_last_name": polygon.request_form.user.last_name if polygon.request_form and polygon.request_form.user else "",
+                            "index_code": active_request_form.index_code if active_request_form else "",
+                            "request_form_id": str(active_request_form.id) if active_request_form else "",
+                            "province": active_request_form.province if active_request_form else "",
+                            "municipal": active_request_form.municipal if active_request_form else "",
+                            "barangay": active_request_form.barangay if active_request_form else "",
+                            "sitio": active_request_form.sitio if active_request_form else "",
+                            "proponent": active_request_form.proponent if active_request_form else "",
+                            "transaction_type": active_request_form.transaction_type if active_request_form else "",
+                            "status": active_request_form.status if active_request_form else "",
+                            "created_at": active_request_form.created_at.isoformat() if active_request_form and active_request_form.created_at else None,
+                            "other_remarks": active_request_form.other_remarks if active_request_form else "N/A",
                             "shape_area": polygon.shape_area,
-                            "latitude": polygon.latitude,
-                            "longitude": polygon.longitude,
-                            "index_code": request_form.index_code,
-                            "transaction_type": request_form.transaction_type,
-                            "status": request_form.status,
-                            "rejection_message": request_form.rejection_message if request_form.status == "rejected" else None,
-                            "created_at": request_form.created_at.strftime('%Y-%m-%d') if request_form.created_at else 'Unknown date',
-                            "user_name": f"{request.user.first_name} {request.user.last_name}" if request.user else "Unknown User",
-                            "user_email": request.user.email if request.user else "",
-                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
-                            "province": request_form.province,
-                            "municipal": request_form.municipal,
-                            "barangay": request_form.barangay,
-                            "sitio": request_form.sitio,
-                            "proponent": request_form.proponent,
-                            "other_remarks": request_form.other_remarks or "N/A"
+                            "shape_length": polygon.shape_length,
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else ""
                         }
-                    }
-                    features.append(feature)
+                        features.append({
+                            "type": "Feature",
+                            "geometry": json.loads(geom.ExportToJson()),
+                            "properties": properties
+                        })
+                    except Exception as e:
+                        logger.error(f"Error processing polygon geometry: {str(e)}")
+                        continue
+                        features.append(feature)
                 
                 # Create the FeatureCollection
                 feature_collection = {
@@ -2355,16 +2375,48 @@ class RequestFormView(APIView):
         
         
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def get_user_by_request_form(request, request_form_id):
     try:
         request_form = RequestForm.objects.get(id=request_form_id)
-        user = request_form.user  # Adjust this based on your relationship
-        print("Retrieved user:", user)  # Debugging line
-        user_name = f"{user.first_name} {user.last_name}"  # Concatenate first and last name
-        serializer = UserSerializer(user)  # Use a serializer to format the response
-        return Response({**serializer.data, 'user_name': user_name})  # Include the full name
+        user = request_form.user
+
+        # Get polygon data
+        polygons = Polygons.objects.filter(request_form=request_form)
+        polygon_data = []
+        for polygon in polygons:
+            polygon_data.append({
+                'properties': {
+                    'shape_area': polygon.shape_area,
+                    'shape_length': polygon.shape_length,
+                    'latitude': polygon.latitude,
+                    'longitude': polygon.longitude
+                },
+                'geometry': polygon.geometry.geojson if polygon.geometry else None
+            })
+
+        # Get user and request form data
+        user_data = {
+            'user_name': f"{user.first_name} {user.last_name}".strip(),
+            'email': user.email,
+            'phone_number': getattr(user, 'phone_number', None),
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'index_code': request_form.index_code,
+            'transaction_type': request_form.transaction_type,
+            'status': request_form.status,
+            'proponent': request_form.proponent,
+            'other_remarks': request_form.other_remarks,
+            'created_at': request_form.created_at.astimezone(ph_tz).strftime('%Y-%m-%d %I:%M %p') if request_form.created_at else None,
+            'rejection_message': request_form.rejection_message if request_form.status == 'rejected' else None,
+            'polygons': polygon_data
+        }
+
+        return Response(user_data)
     except RequestForm.DoesNotExist:
         return Response({'error': 'Request form not found'}, status=404)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
 
 
 # Admin Stats View

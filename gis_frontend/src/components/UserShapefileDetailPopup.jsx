@@ -348,7 +348,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
   // Handle file download
   const handleFileDownload = (file) => {
     const token = localStorage.getItem(ACCESS_TOKEN);
-    const downloadUrl = `${API_URL}/api/request-forms/files/${file.id}/download/`;
+    const downloadUrl = `${API_URL}/request-forms/files/${file.id}/download/`;
 
     // Create a direct download link with the token in the URL
     const downloadLink = document.createElement("a");
@@ -661,8 +661,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_name ||
-                              "N/A"
+                            ? `${polygonData.features[0].properties.request_form_user_first_name || ''} ${polygonData.features[0].properties.request_form_user_last_name || ''}`.trim() || "N/A"
                             : "N/A"}
                         </span>
                       </div>
@@ -673,8 +672,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? polygonData.features[0].properties.user_email ||
-                              "N/A"
+                            ? polygonData.features[0].properties.request_form_user_email || "N/A"
                             : "N/A"}
                         </span>
                       </div>
@@ -685,8 +683,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .user_phone_number || "N/A"
+                            ? polygonData.features[0].properties.request_form_user_phone_number || "N/A"
                             : "N/A"}
                         </span>
                       </div>
@@ -865,50 +862,40 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                             </h4>
                             <div className="space-y-2">
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Shape Area:
-                                </span>
+                                <span className="font-medium min-w-[100px]">Area:</span>
                                 <span>
                                   {feature.properties.shape_area
-                                    ? `${parseFloat(
-                                        feature.properties.shape_area
-                                      ).toFixed(2)} sq. meters`
+                                    ? `${parseFloat(feature.properties.shape_area).toFixed(2)} sq. meters`
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Shape Length:
+                                <span className="font-medium min-w-[100px]">
+                                  Length:
                                 </span>
                                 <span>
                                   {feature.properties.shape_length
-                                    ? `${parseFloat(
-                                        feature.properties.shape_length
-                                      ).toFixed(2)} meters`
+                                    ? `${parseFloat(feature.properties.shape_length).toFixed(2)} meters`
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Latitude:
+                                <span className="font-medium min-w-[100px]">
+                                  Lat:
                                 </span>
                                 <span>
-                                  {feature.properties.latitude
-                                    ? parseFloat(
-                                        feature.properties.latitude
-                                      ).toFixed(6)
+                                  {feature.geometry?.coordinates?.[0]?.[0]?.[1]
+                                    ? parseFloat(feature.geometry.coordinates[0][0][1]).toFixed(6)
                                     : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
-                                <span className="font-medium min-w-[120px]">
-                                  Longitude:
+                                <span className="font-medium min-w-[100px]">
+                                  Long:
                                 </span>
                                 <span>
-                                  {feature.properties.longitude
-                                    ? parseFloat(
-                                        feature.properties.longitude
-                                      ).toFixed(6)
+                                  {feature.geometry?.coordinates?.[0]?.[0]?.[0]
+                                    ? parseFloat(feature.geometry.coordinates[0][0][0]).toFixed(6)
                                     : "Not available"}
                                 </span>
                               </div>

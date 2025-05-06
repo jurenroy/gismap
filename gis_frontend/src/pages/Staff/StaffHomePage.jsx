@@ -411,9 +411,9 @@ const StaffHomePage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5EFE7]">
+    <div className="min-h-screen bg-[#F5EFE7] flex flex-col">
       <NavBar />
-      <div className="mx-4 sm:mx-8 md:mx-12 lg:mx-20 pb-8">
+      <div className="flex-grow mx-4 sm:mx-8 md:mx-12 lg:mx-20 pb-8">
         {/* Header */}
         <div className="flex justify-between items-center mx-1 mb-4">
           <div className="flex items-center space-x-4">
@@ -509,6 +509,13 @@ const StaffHomePage = () => {
           />
         </div>
       </div>
+
+      {/* Footer */}
+      <footer className="mt-auto py-4">
+        <p className="text-center text-gray-500 text-xs">
+          &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+        </p>
+      </footer>
 
       {/* Success Modal */}
       {showSuccessModal && (

@@ -803,7 +803,7 @@ const handleSubmit = async (e) => {
       <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop={false} closeOnClick rtl={false} pauseOnFocusLoss draggable pauseOnHover />
       {/* Right Panel with Table and Form */}
       <div
-        className={`flex-1 flex flex-col p-6 overflow-y-auto bg-white transition-all duration-300 ${
+        className={`flex-1 flex flex-col p-1 overflow-y-auto bg-white transition-all duration-300 ${
           isSidebarOpen ? "md:ml-0" : "md:ml-0"
         }`}
       >
@@ -945,8 +945,7 @@ const handleSubmit = async (e) => {
                   name="sitio"
                   value={sitio}
                   onChange={(e) => setSitio(e.target.value)}
-                  placeholder="Sitio"
-                  required
+                  placeholder="Sitio/Purok"
                   disabled={!isDropdownOpen}
                 />
               </div>
@@ -1047,7 +1046,7 @@ const handleSubmit = async (e) => {
                   name="proponent"
                   value={proponent}
                   onChange={(e) => setProponent(e.target.value)}
-                  placeholder="Proponent"
+                  placeholder="Proponents/Company Name"
                   required
                   disabled={!isDropdownOpen}
                 />
@@ -1077,9 +1076,10 @@ const handleSubmit = async (e) => {
                     <option value="" className="text-gray-500">
                       Select type of request
                     </option>
-                    <option value="CRT">CRT</option>
-                    <option value="GIR">GIR</option>
-                    <option value="SLF">SLF</option>
+                    <option value="CERTIFICATION">CERTIFICATION</option>
+                    <option value="GEOHAZARD IDENTIFICATION SURVEY">GEOHAZARD IDENTIFICATION SURVEY</option>
+                    <option value="MEGASCOPIC ANALYSIS">MEGASCOPIC ANALYSIS</option>
+                    <option value="EGGAR REVIEW">EGGAR REVIEW</option>
                   </select>
                 </div>
               </div>
@@ -1226,6 +1226,8 @@ const handleSubmit = async (e) => {
                 <br />
                 If you have a map attachment file, you can upload it by going to
                 the map page.
+                <br />
+                <span className="italic text-xs">Like KML, KMZ, GPX, GeoJSON, and other formats are supported.</span>
               </p>
               <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mt-4">
                 <button
@@ -1370,7 +1372,14 @@ const handleSubmit = async (e) => {
             )}
           </form>
         </div>
+        {/* Footer */}
+        <footer className="mt-auto py-4">
+          <p className="text-center text-gray-500 text-xs">
+            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+          </p>
+        </footer>
       </div>
+
     </div>
   );
 }
