@@ -166,6 +166,7 @@ const RequestFormsList = ({
         form.user_name?.toLowerCase().includes(query) ||
         form.user_email?.toLowerCase().includes(query) ||
         form.index_code?.toLowerCase().includes(query) ||
+        form.transaction_type?.toLowerCase().includes(query) ||
         createdAtString.includes(query) ||
         isoDateString.includes(query)
       );
@@ -940,7 +941,7 @@ const RequestFormsList = ({
                 type="text"
                 value={searchQuery}
                 onChange={handleSearchChange}
-                placeholder="Search by name, email, index code, or date and time"
+                placeholder="Search by name, email, index code, transaction type, or date"
                 className="w-96 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />

@@ -1076,9 +1076,10 @@ const handleSubmit = async (e) => {
                     <option value="" className="text-gray-500">
                       Select type of request
                     </option>
-                    <option value="CRT">CRT</option>
-                    <option value="GIR">GIR</option>
-                    <option value="SLF">SLF</option>
+                    <option value="CERTIFICATION">CERTIFICATION</option>
+                    <option value="GEOHAZARD IDENTIFICATION SURVEY">GEOHAZARD IDENTIFICATION SURVEY</option>
+                    <option value="MEGASCOPIC ANALYSIS">MEGASCOPIC ANALYSIS</option>
+                    <option value="EGGAR REVIEW">EGGAR REVIEW</option>
                   </select>
                 </div>
               </div>

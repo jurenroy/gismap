@@ -136,24 +136,33 @@ class Staff(models.Model):
         
         
         
+# Mapping for index code generation
+TRANSACTION_TYPE_CODES = {
+    'CERTIFICATION': 'CERT',
+    'GEOHAZARD IDENTIFICATION SURVEY': 'GIR',
+    'MEGASCOPIC ANALYSIS': 'MEGA',
+    'EGGAR REVIEW': 'EGGA'
+}
+
 class RequestForm(models.Model):
     """Model for request forms submitted by users."""
     TRANSACTION_TYPES = [
-        ('CRT', 'CRT'),
-        ('GIR', 'GIR'),
-        ('SLF', 'SLF'),
+        ('CERTIFICATION', 'CERTIFICATION'),
+        ('GEOHAZARD IDENTIFICATION SURVEY', 'GEOHAZARD IDENTIFICATION SURVEY'),
+        ('MEGASCOPIC ANALYSIS', 'MEGASCOPIC ANALYSIS'),
+        ('EGGAR REVIEW', 'EGGAR REVIEW'),
     ]
 
     STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('on_review', 'On Review'),
-        ('approved', 'Approved'),
-        ('rejected', 'Rejected'),
+        ('release', 'Release'),
+        ('lacking', 'Lacking'),
     ]
 
     transaction_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="requests")
-    transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPES)
+    transaction_type = models.CharField(max_length=100, choices=TRANSACTION_TYPES)
     index_code = models.CharField(max_length=50, unique=True, blank=True)  # Auto-generated
     barangay = models.CharField(max_length=255)
     municipal = models.CharField(max_length=255)
@@ -317,8 +326,11 @@ def generate_index_code(transaction_type):
     from datetime import datetime
     year_month = datetime.now().strftime("%Y%m")  # Format as YYYYMM without slashes
     count = RequestForm.objects.filter(transaction_type=transaction_type).count() + 1
-    # Use the transaction_type directly as the prefix
-    return f"{transaction_type}-{year_month}{count:04d}"  # Example: CRT-2025030001
+    # Get the abbreviated code from TRANSACTION_TYPE_CODES
+    type_code = TRANSACTION_TYPE_CODES.get(transaction_type)
+    if not type_code:
+        raise ValueError(f"Invalid transaction type: {transaction_type}")
+    return f"{type_code}-{year_month}{count:04d}"  # Example: CERT-2025030001
 
 
 # Activity Log Model this is an additional table in the database
