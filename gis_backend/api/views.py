@@ -1690,9 +1690,19 @@ class AdminRequestFormsView(APIView):
                 })
             
             elif action == 'review':
+                # Get the staff member to assign
+                reviewing_staff_id = request.data.get('reviewing_staff_id')
+                if not reviewing_staff_id:
+                    return Response({"error": "reviewing_staff_id is required"}, status=400)
+                    
+                try:
+                    reviewing_staff = User.objects.get(id=reviewing_staff_id)
+                except User.DoesNotExist:
+                    return Response({"error": "Staff member not found"}, status=404)
+                    
                 form.status = 'on_review'
-                form.reviewed_by = staff
-                form.reviewing_staff = staff
+                form.reviewed_by = staff  # This is the admin who assigned it
+                form.reviewing_staff = reviewing_staff  # This is the staff member who will review it
                 form.save()
 
                 # Get the staff's full name for the response
@@ -1719,17 +1729,14 @@ class AdminRequestFormsView(APIView):
                     }
                 })
             
-            elif action == 'reject':
-                rejection_message = request.data.get("rejection_message")
-                if not rejection_message:
-                    return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
-                form.rejection_message = rejection_message
-
-                form.status = 'rejected'
-                form.rejected_by = staff
+            elif action == 'review':
+                reviewing_staff_id = request.data.get('reviewing_staff_id')
+                ...
+                reviewing_staff = User.objects.get(id=reviewing_staff_id)
+                form.status = 'on_review'
+                form.reviewed_by = staff  # Admin who assigned
+                form.reviewing_staff = reviewing_staff  # Staff assigned
                 form.save()
-                staff_name = staff.get_full_name() or staff.username
-                logger.info(f"Form {form_id} rejected by {staff_name}")
 
                 # Send rejection email notification
                 email_sent = send_request_status_email(
@@ -1766,6 +1773,22 @@ class AdminRequestFormsView(APIView):
         except Exception as e:
             logger.error(f"Error in post request forms: {str(e)}")
             return Response({"error": str(e)}, status=500)
+
+
+class StaffRequestFormsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"[StaffRequestFormsView] Current staff user: id={user.id}, username={getattr(user, 'username', None)}")
+        forms = RequestForm.objects.filter(reviewing_staff=user).order_by('-created_at')
+        logger.info(f"[StaffRequestFormsView] Number of forms returned: {forms.count()}")
+        for form in forms:
+            logger.info(f"[StaffRequestFormsView] Form id={form.id}, reviewing_staff_id={getattr(form.reviewing_staff, 'id', None)}, reviewing_staff_username={getattr(form.reviewing_staff, 'username', None)}")
+        serializer = RequestFormSerializer(forms, many=True, context={'request': request})
+        return Response({"request_forms": serializer.data})
 
 
 class RequestFormPDFDownloadView(APIView):
@@ -2244,22 +2267,43 @@ class ApprovedStaffView(APIView):
 class RequestFormView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request, status=None, staff_id=None):
-        """Get request forms based on status and staff ID"""
+    def get(self, request, status=None):
+        """Get request forms based on status and staff assignment"""
         try:
-            if status == 'pending':
-                # Get all pending forms (not being reviewed by any staff)
-                forms = RequestForm.objects.filter(status='pending', reviewing_staff=None)
-            elif status == 'on_review' and staff_id:
-                # Get only forms being reviewed by the specified staff
-                forms = RequestForm.objects.filter(
-                    status='on_review',
-                    reviewing_staff_id=staff_id
-                )
-            else:
-                # Get all forms and include reviewer information
-                forms = RequestForm.objects.all()
-
+            # Get the JWT token from the request
+            auth_header = request.headers.get('Authorization')
+            if not auth_header or not auth_header.startswith('JWT '):
+                return Response({"error": "Invalid authorization header"}, status=401)
+            
+            token = auth_header.split(' ')[1]
+            # Decode the JWT token
+            try:
+                decoded_token = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+                user_id = decoded_token.get('user_id')
+                role_id = decoded_token.get('role_id')
+            except jwt.InvalidTokenError:
+                return Response({"error": "Invalid token"}, status=401)
+            
+            # Base queryset
+            forms = RequestForm.objects.all()
+            
+            # For staff users (role_id=2), only show their assigned forms
+            if role_id == 2:  # Staff role
+                forms = forms.filter(reviewing_staff_id=user_id)
+                print(f"Staff {user_id} seeing {forms.count()} forms")
+            # For regular users (not admin or staff), show no forms
+            elif role_id != 1:  # Not admin role
+                forms = RequestForm.objects.none()
+            
+            # Filter by status if provided
+            if status:
+                if status == 'pending':
+                    forms = forms.filter(status='pending', reviewing_staff=None)
+                elif status == 'on_review':
+                    forms = forms.filter(status='on_review')
+                else:
+                    forms = forms.filter(status=status)
+                    
             form_data = []
             for form in forms:
                 # Get the user's name
@@ -2272,7 +2316,6 @@ class RequestFormView(APIView):
                         assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
                     else:
                         assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
                 
                 # Get the reviewer's name if available
                 reviewer_name = None
@@ -3153,6 +3196,27 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
         
         return Response(data)
 
+
+class StaffListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get list of staff users"""
+        try:
+            # Get all users with staff role (role_id=2)
+            staff_users = User.objects.filter(role_id=2, is_active=True)
+            staff_data = [{
+                'id': user.id,
+                'username': user.username,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'full_name': f"{user.first_name} {user.last_name}".strip() or user.username,
+                'email': user.email,
+                'role_id': user.role_id
+            } for user in staff_users]
+            return Response(staff_data, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class SendGuestOrderEmailView(APIView):
     def post(self, request, order_id):

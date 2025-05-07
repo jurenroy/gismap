@@ -17,6 +17,10 @@ const ConfirmationModal = ({
   textInputLabel = "",
   showFileUpload = false,
   confirmButtonLabel = "Confirm",
+  staffDropdown = false,
+  staffList = [],
+  selectedStaffId = "",
+  setSelectedStaffId = () => {},
 }) => {
   const [inputValue, setInputValue] = useState("");
   const [fileError, setFileError] = useState("");
@@ -36,6 +40,29 @@ const ConfirmationModal = ({
 
   if (!isOpen) return null;
 
+  // --- Staff dropdown for assignment ---
+  // Render just above the confirm button if enabled
+  // (You can adjust placement as needed)
+
+  const renderStaffDropdown = () => (
+    <div className="mb-4">
+      <label className="block mb-1 font-medium text-gray-700">Assign to Staff</label>
+      <select
+        value={selectedStaffId}
+        onChange={e => setSelectedStaffId(e.target.value)}
+        required
+        className="form-select w-full border border-gray-300 rounded px-2 py-1"
+      >
+        <option value="">Select staff</option>
+        {staffList.map(staff => (
+          <option key={staff.id} value={staff.id}>
+            {staff.first_name} {staff.last_name} ({staff.username})
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   const handleConfirm = async () => {
     if (showTextInput && !inputValue.trim()) {
       alert("Please provide a message");
@@ -48,8 +75,12 @@ const ConfirmationModal = ({
 
     try {
       setIsLoading(true);
-      // Call onConfirm with both input value and files
-      await onConfirm(inputValue, selectedFiles);
+      // If staffDropdown is enabled, pass selectedStaffId as the first argument
+      if (staffDropdown) {
+        await onConfirm(selectedStaffId, selectedFiles);
+      } else {
+        await onConfirm(inputValue, selectedFiles);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -105,79 +136,54 @@ const ConfirmationModal = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className="fixed inset-0 bg-black opacity-50"
-        onClick={handleClose}
-      ></div>
-      <div className="relative bg-white rounded-lg shadow-lg w-[500px] max-w-lg">
-        <div className="bg-[#213555] text-white p-4 flex justify-between items-center rounded-t-lg">
-          <h2 className="text-xl font-semibold">{title}</h2>
-          <button onClick={handleClose} className="text-white">
-            <FaTimesCircle size={20} />
-          </button>
-        </div>
-        <div className="p-6">
-          <p className="text-gray-700 mb-6">{message}</p>
-          {showTextInput && (
-            <div className="mb-4">
-              <label className="block text-gray-700 text-sm font-bold mb-2">
-                {textInputLabel}
-              </label>
-              <textarea
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                rows="3"
-                placeholder="Enter your message here..."
-              />
-            </div>
-          )}
-          {showFileUpload && (
-            <div className="mb-4">
-              <div className="flex flex-col">
-                <div className="flex items-center mb-4">
-                  <span className="font-medium min-w-[120px]">
-                    Upload Files:
-                  </span>
-                  <div className="flex-1">
-                    {fileError && (
-                      <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
-                        <p className="text-sm flex items-center">
-                          <svg
-                            className="w-4 h-4 mr-2"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                          {fileError}
-                        </p>
-                      </div>
-                    )}
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div className="bg-white rounded-lg p-6 max-w-md w-full">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-semibold">{title}</h3>
+            <button
+              onClick={handleClose}
+              className="text-gray-500 hover:text-gray-700"
+            >
+              <FaTimesCircle className="w-5 h-5" />
+            </button>
+          </div>
 
-                    <input
-                      type="file"
-                      accept=".pdf"
-                      onChange={handleFileChange}
-                      className="hidden"
-                      id="file-upload"
-                      ref={fileInputRef}
-                      multiple
-                    />
-                    <label
-                      htmlFor="file-upload"
-                      className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555]"
-                    >
-                      <FaUpload className="mr-2" />
-                      Choose PDF Files
-                    </label>
-                  </div>
-                </div>
-
+          <div className="modal-content">
+            <h2 className="modal-title">{title}</h2>
+            <p className="modal-message">{message}</p>
+            {staffDropdown && renderStaffDropdown()}
+            {showTextInput && (
+              <div className="mb-4">
+                <label className="block mb-1 font-medium text-gray-700">{textInputLabel}</label>
+                <textarea
+                  className="form-input w-full border border-gray-300 rounded px-2 py-1"
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  rows={3}
+                />
+              </div>
+            )}
+            {showFileUpload && (
+              <div className="mb-4">
+                <label className="block mb-1 font-medium text-gray-700">Select PDF files to upload</label>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  multiple
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  className="form-input"
+                  id="file-upload"
+                  style={{ display: 'none' }}
+                />
+                <label
+                  htmlFor="file-upload"
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#213555]"
+                >
+                  <FaUpload className="mr-2" />
+                  Choose PDF Files
+                </label>
+                {fileError && <div className="text-red-500 text-sm mt-1">{fileError}</div>}
                 {/* Display selected files in scrollable container */}
                 {selectedFiles.length > 0 && (
                   <div className="mt-2">
@@ -210,8 +216,7 @@ const ConfirmationModal = ({
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
           <div className="flex justify-end space-x-4">
             <button
               onClick={handleClose}
@@ -244,6 +249,7 @@ const ConfirmationModal = ({
         </div>
       </div>
     </div>
+  </div>
   );
 };
 

@@ -40,6 +40,8 @@ const RequestFormsList = ({
 
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
@@ -95,6 +97,7 @@ const RequestFormsList = ({
     showTextInput: false,
     textInputLabel: "",
     showFileUpload: false,
+    staffDropdown: false,
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [showPdfModal, setShowPdfModal] = useState(false);
@@ -180,14 +183,35 @@ const RequestFormsList = ({
     setSuccessMessage("");
   }, [filter]);
 
+
   const fetchRequestForms = async () => {
     setLoading(true);
     try {
       const token =
         localStorage.getItem("staffAccessToken") ||
         localStorage.getItem("adminAccessToken");
-
-      const response = await axios.get(`${API_URL}/admin/request-forms/`, {
+      if (!token) {
+        setError("No access token found");
+        setLoading(false);
+        return;
+      }
+      // Decode JWT to get role_id
+      let roleId = null;
+      let currentUserId = null;
+      try {
+        const tokenParts = token.split('.');
+        if (tokenParts.length === 3) {
+          const payload = JSON.parse(atob(tokenParts[1]));
+          roleId = payload.role_id;
+          currentUserId = payload.user_id; // Save user_id for filtering
+        }
+      } catch (e) {}
+      // Always use admin endpoint for Pending
+      let endpoint;
+      const status = filter.toLowerCase().replace(' ', '_');
+      // Admin RequestFormsList: always use admin endpoint for all statuses
+      endpoint = `${API_URL}/admin/request-forms/`;
+      const response = await axios.get(endpoint, {
         headers: {
           Authorization: `JWT ${token}`,
         },
@@ -240,7 +264,20 @@ const RequestFormsList = ({
         };
       });
 
-      setRequestForms(mappedForms);
+      console.log("Current user ID:", currentUserId);
+console.log("Mapped forms:", mappedForms.map(f => ({
+  id: f.id,
+  reviewing_staff_id: f.reviewing_staff_id,
+  status: f.status
+})));
+// Filter for staff: only show forms assigned to this staff (reviewing_staff_id)
+let filteredForms = mappedForms;
+if (roleId === 2 && currentUserId) {
+  filteredForms = mappedForms.filter(
+    form => String(form.reviewing_staff_id) === String(currentUserId)
+  );
+}
+setRequestForms(filteredForms);
     } catch (error) {
       toast.error("Failed to fetch request forms");
     } finally {
@@ -257,18 +294,40 @@ const RequestFormsList = ({
     }, 2000);
   };
 
-  const handleAction = (action, formId) => {
+  const handleAction = async (action, formId) => {
     switch (action) {
-      case "review":
-        setModalConfig({
-          title: "Confirm Review",
-          message: "Are you sure you want to review this request?",
-          action: () => handleReview(formId),
-          showTextInput: false,
-          textInputLabel: "",
+      case "review": {
+        // Only admins can assign staff
+        const token = localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken");
+        axios.get(`${API_URL}/staff/list/`, {
+          headers: { Authorization: `JWT ${token}` }
+        }).then((res) => {
+          // The backend may return either an array or an object with .staff
+          const staffArr = Array.isArray(res.data) ? res.data : (res.data.staff || []);
+          const filteredStaff = staffArr.filter(user => user.role_id === 2);
+          setStaffList(filteredStaff);
+          setSelectedStaffId("");
+          setModalConfig({
+            title: "Assign Staff Reviewer",
+            message: "Select a staff member to assign this request for review:",
+            action: (staffId) => handleReview(formId, staffId),
+            showTextInput: false,
+            staffDropdown: true,
+          });
+          setShowConfirmModal(true);
+        }).catch(() => {
+          setStaffList([]);
+          setModalConfig({
+            title: "Assign Staff Reviewer",
+            message: "Failed to fetch staff list. Please try again.",
+            action: null,
+            showTextInput: false,
+            staffDropdown: false,
+          });
+          setShowConfirmModal(true);
         });
-        setShowConfirmModal(true);
         break;
+      }
       case "approve":
         setModalConfig({
           title: "Upload Geohazard Certificate",
@@ -357,21 +416,23 @@ const RequestFormsList = ({
     });
   };
 
-  const handleReview = async (requestId) => {
+  const handleReview = async (requestId, staffId) => {
+    console.log("Selected staffId for assignment:", staffId);
+    if (!staffId) {
+      toast.error("Please select a staff member to assign.");
+      return;
+    }
     setProcessingId(requestId);
     try {
       const token =
-        localStorage.getItem("staffAccessToken") ||
-        localStorage.getItem("adminAccessToken");
+        localStorage.getItem("adminAccessToken") ||
+        localStorage.getItem("staffAccessToken");
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/review/`,
-        {},
+        { reviewing_staff_id: staffId },
         { headers: { Authorization: `JWT ${token}` } }
       );
       if (response.status === 200) {
-        const reviewer = response.data.reviewer;
-
-        // First mark the form as having just changed status
         setRequestForms((prevForms) =>
           prevForms.map((form) =>
             form.id === requestId
@@ -379,67 +440,15 @@ const RequestFormsList = ({
               : form
           )
         );
-
-        // Then refresh the request forms to get updated read status
-        const updatedForms = await axios.get(
-          `${API_URL}/admin/request-forms/`,
-          {
-            headers: { Authorization: `JWT ${token}` },
-          }
-        );
-
-        // Map the response data and preserve status_just_changed
-        const mappedForms = updatedForms.data.request_forms.map((form) => ({
-          ...form,
-          reviewer:
-            form.status === "on_review"
-              ? {
-                  id: form.reviewing_staff_id,
-                  name: form.reviewing_staff_name || "Unknown Staff",
-                  username: form.reviewing_staff_username,
-                }
-              : null,
-          approver:
-            form.status === "approved"
-              ? {
-                  id: form.approved_by_id,
-                  name: form.approved_by_name || "Unknown Staff",
-                  username: form.approved_by_username,
-                }
-              : null,
-              rejected_by:
-              form.status === "rejected"
-                ? {
-                    id: form.rejected_by_id,
-                    name:
-                      form.rejected_by_name && form.rejected_by_name.trim()
-                        ? form.rejected_by_name
-                        : (form.rejected_by_username && form.rejected_by_username.trim())
-                          ? form.rejected_by_username
-                          : "Unknown Staff",
-                    username: form.rejected_by_username,
-                  }
-                : null,
-          review_documents: form.geo_hazard_certificates || [],
-          is_read: form.is_read || false,
-          read_by: form.read_by || [],
-          status_just_changed: form.id === requestId ? true : false,
-        }));
-
-        setRequestForms(mappedForms);
-
-        handleActionSuccess("Request form marked for review successfully");
-
+        fetchRequestForms();
+        handleActionSuccess("Request assigned to staff for review.");
         // Call onStatusChange multiple times to ensure counts update
         if (onStatusChange) {
           await onStatusChange();
-          // Call again after a short delay to ensure backend has updated
           setTimeout(async () => {
             await onStatusChange();
           }, 500);
         }
-
-        // Close the modal after successful review
         setShowConfirmModal(false);
       }
     } catch (error) {
@@ -511,7 +520,20 @@ const RequestFormsList = ({
           status_just_changed: form.id === requestId ? true : false,
         }));
 
-        setRequestForms(mappedForms);
+        console.log("Current user ID:", currentUserId);
+console.log("Mapped forms:", mappedForms.map(f => ({
+  id: f.id,
+  reviewing_staff_id: f.reviewing_staff_id,
+  status: f.status
+})));
+// Filter for staff: only show forms assigned to this staff (reviewing_staff_id)
+let filteredForms = mappedForms;
+if (roleId === 2 && currentUserId) {
+  filteredForms = mappedForms.filter(
+    form => String(form.reviewing_staff_id) === String(currentUserId)
+  );
+}
+setRequestForms(filteredForms);
 
         handleActionSuccess("Request form approved successfully");
 
@@ -599,7 +621,20 @@ const RequestFormsList = ({
           status_just_changed: form.id === requestId ? true : false,
         }));
 
-        setRequestForms(mappedForms);
+        console.log("Current user ID:", currentUserId);
+console.log("Mapped forms:", mappedForms.map(f => ({
+  id: f.id,
+  reviewing_staff_id: f.reviewing_staff_id,
+  status: f.status
+})));
+// Filter for staff: only show forms assigned to this staff (reviewing_staff_id)
+let filteredForms = mappedForms;
+if (roleId === 2 && currentUserId) {
+  filteredForms = mappedForms.filter(
+    form => String(form.reviewing_staff_id) === String(currentUserId)
+  );
+}
+setRequestForms(filteredForms);
 
         handleActionSuccess("Request form rejected successfully");
         handleCloseModal();
@@ -988,16 +1023,18 @@ const RequestFormsList = ({
         {/* Confirmation Modal */}
         <ConfirmationModal
           isOpen={showConfirmModal}
-          onClose={() => {
-            setShowConfirmModal(false);
-          }}
+          onClose={handleCloseModal}
           onConfirm={modalConfig.action}
           title={modalConfig.title}
           message={modalConfig.message}
           showTextInput={modalConfig.showTextInput}
           textInputLabel={modalConfig.textInputLabel}
           showFileUpload={modalConfig.showFileUpload}
-          confirmButtonLabel={modalConfig.confirmButtonLabel}
+          confirmButtonLabel={modalConfig.confirmButtonLabel || "Confirm"}
+          staffDropdown={!!modalConfig.staffDropdown}
+          staffList={staffList}
+          selectedStaffId={selectedStaffId}
+          setSelectedStaffId={setSelectedStaffId}
         />
 
         {/* Success Modal */}
@@ -1366,4 +1403,3 @@ const renderMapSection = () => (
 // {showMapSection && renderMapSection()}
 
 export default RequestFormsList;
-

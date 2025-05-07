@@ -56,24 +56,36 @@ function ProtectedRoute({ children, requiredPermission }) {
     }
   };
 
-  const checkAuth = async () => {
-    let accessToken = localStorage.getItem(ACCESS_TOKEN);
+  // Get the best available token (ACCESS_TOKEN, staffAccessToken, adminAccessToken)
+  const getCurrentToken = () => {
+    return (
+      localStorage.getItem(ACCESS_TOKEN) ||
+      localStorage.getItem("staffAccessToken") ||
+      localStorage.getItem("adminAccessToken")
+    );
+  };
 
-    // If no access token or token is invalid, try refresh token
-    if (!accessToken || !isTokenValid(accessToken)) {
+
+  const checkAuth = async () => {
+    let token = getCurrentToken();
+
+    // If no valid token, try to refresh ACCESS_TOKEN only
+    if (!token || !isTokenValid(token)) {
+      // Only try to refresh ACCESS_TOKEN (not staff/admin tokens)
       const refreshed = await refreshToken();
       if (!refreshed) {
         setIsAuthorized(false);
         setIsLoading(false);
         return;
       }
-      accessToken = localStorage.getItem(ACCESS_TOKEN);
+      token = getCurrentToken();
     }
 
-    // At this point we have a valid access token
+    // At this point we have a valid token
     setIsAuthorized(true);
     setIsLoading(false);
   };
+
 
   useEffect(() => {
     checkAuth();
@@ -86,8 +98,8 @@ function ProtectedRoute({ children, requiredPermission }) {
   }, [localStorage.getItem(ACCESS_TOKEN), localStorage.getItem(REFRESH_TOKEN)]);
 
   // Immediate token validation before rendering
-  const currentAccessToken = localStorage.getItem(ACCESS_TOKEN);
-  if (!isLoading && !isTokenValid(currentAccessToken)) {
+  const currentToken = getCurrentToken();
+  if (!isLoading && !isTokenValid(currentToken)) {
     return <Navigate to="/" />;
   }
 
