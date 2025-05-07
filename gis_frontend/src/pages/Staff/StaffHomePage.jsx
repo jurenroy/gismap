@@ -18,7 +18,7 @@ import {
   FaShopify,
 } from "react-icons/fa";
 import api from "../../api";
-import RequestFormsList from "../../components/RequestFormsList";
+import StaffRequestFormsList from '../../components/StaffRequestFormsList.jsx';
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -499,8 +499,9 @@ const StaffHomePage = () => {
 
         {/* Request Forms Section */}
         <div>
-          <RequestFormsList
+          <StaffRequestFormsList
             filter={activeFilter}
+            token={localStorage.getItem("staffAccessToken")}
             showSuccessModal={showSuccessModal}
             setShowSuccessModal={setShowSuccessModal}
             successMessage={successMessage}

@@ -209,13 +209,8 @@ const RequestFormsList = ({
       // Always use admin endpoint for Pending
       let endpoint;
       const status = filter.toLowerCase().replace(' ', '_');
-      if (roleId === 2) {
-        // Staff always use the staff endpoint for all statuses
-        endpoint = `${API_URL}/staff/request-forms/`;
-      } else {
-        // Admins use the admin endpoint
-        endpoint = `${API_URL}/admin/request-forms/`;
-      }
+      // Admin RequestFormsList: always use admin endpoint for all statuses
+      endpoint = `${API_URL}/admin/request-forms/`;
       const response = await axios.get(endpoint, {
         headers: {
           Authorization: `JWT ${token}`,
