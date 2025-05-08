@@ -1764,9 +1764,48 @@ class AdminRequestFormsView(APIView):
                         'username': staff.username
                     }
                 })
+
+            elif action == 'reject':
+                rejection_message = request.data.get("rejection_message")
+                if not rejection_message:
+                    return Response({"error": "Rejection message is required"}, status=status.HTTP_400_BAD_REQUEST)
+                form.rejection_message = rejection_message
+
+                form.status = 'rejected'
+                form.rejected_by = staff
+                form.save()
+                staff_name = staff.get_full_name() or staff.username
+                logger.info(f"Form {form_id} rejected by {staff_name}")
+
+                # Send rejection email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='rejected',
+                    remarks=rejection_message
+                )
+                logger.info(f"Rejection email sent: {email_sent}")
+
+                # Fetch the updated form to ensure we have the latest data
+                updated_form = RequestForm.objects.get(id=form_id)
+                if updated_form.rejected_by:
+                    logger.info(f"Verified rejecter saved: {updated_form.rejected_by.get_full_name() or updated_form.rejected_by.username}")
+                else:
+                    logger.error(f"No rejecter saved for form {form_id}")
+
+                return Response({
+                    "message": "Request form rejected successfully",
+                    "rejecter": {
+                        'id': staff.id,
+                        'name': staff_name,
+                        'username': staff.username
+                    }
+                })
             
             else:
-                return Response({"error": "Invalid action"}, status=400)
+                return Response({"error": "Invalid action"}, status=400)        
 
         except RequestForm.DoesNotExist:
             return Response({"error": "Request form not found"}, status=404)

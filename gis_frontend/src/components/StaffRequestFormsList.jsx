@@ -1,224 +1,633 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+import { toast, Toaster } from "react-hot-toast";
+import {
+  FaFileAlt,
+  FaSearch,
+  FaSpinner,
+  FaCheckCircle,
+  FaCheck,
+  FaTimes,
+  FaEnvelope,
+  FaEnvelopeOpen,
+} from "react-icons/fa";
+import { API_URL } from "../constants";
+import ShapefileDetailPopup from "./ShapefileDetailPopup";
+import ConfirmationModal from "./ConfirmationModal";
 
-import { API_URL } from '../constants';
-
-const StaffRequestFormsList = ({ filter, token }) => {
-  // All hooks must be at the top level
-  const [forms, setForms] = useState([]);
-  const [loading, setLoading] = useState(false);
+const StaffRequestFormsList = () => {
+  // State management
+  const [requestForms, setRequestForms] = useState([]);
+  const [filteredForms, setFilteredForms] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState("Under Review");
+  const [rejectionReason, setRejectionReason] = useState("");
+
+  // UI state
+  const [processingId, setProcessingId] = useState(null);
   const [selectedForm, setSelectedForm] = useState(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
 
-  useEffect(() => {
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    let roleId = null;
-    let currentUserId = null;
-    try {
-      const tokenParts = token.split('.');
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
-        roleId = payload.role_id;
-        currentUserId = payload.user_id;
-      }
-    } catch (e) {}
-    // Staff always use the staff endpoint for all statuses
-    const endpoint = `${API_URL}/staff/request-forms/`;
-    axios.get(endpoint, {
-      headers: {
-        Authorization: `JWT ${token}`,
-      },
-      params: {
-        status: filter.toLowerCase().replace(' ', '_'),
-      },
-    })
-      .then((response) => {
-        // Accept array, {results: [...]}, {data: [...]}, {request_forms: [...]}
-        let formsArray = [];
-        if (Array.isArray(response.data)) {
-          formsArray = response.data;
-        } else if (response.data && Array.isArray(response.data.results)) {
-          formsArray = response.data.results;
-        } else if (response.data && Array.isArray(response.data.data)) {
-          formsArray = response.data.data;
-        } else if (response.data && Array.isArray(response.data.request_forms)) {
-          formsArray = response.data.request_forms;
-        }
-        setForms(formsArray);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError('Failed to fetch request forms.');
-        setLoading(false);
-      });
-  }, [filter, token]);
-
-  if (loading) return <div>Loading...</div>;
-  if (error) return <div className="error">{error}</div>;
-
-  // Filter forms by status and search
-  const statusFiltered = forms.filter(
-    (form) =>
-      form.status === filter.toLowerCase().replace(" ", "_") || filter === "All"
-  );
-  const searchFiltered = statusFiltered.filter((form) => {
-    const query = searchQuery.toLowerCase();
-    const createdAt = new Date(form.created_at);
-    const createdAtString = createdAt
-      .toLocaleString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      .toLowerCase();
-    const isoDateString = createdAt.toISOString().slice(0, 10);
-    return (
-      (form.user_name || "").toLowerCase().includes(query) ||
-      (form.user_email || "").toLowerCase().includes(query) ||
-      (form.index_code || "").toLowerCase().includes(query) ||
-      (form.transaction_type || "").toLowerCase().includes(query) ||
-      createdAtString.includes(query) ||
-      isoDateString.includes(query)
-    );
+  // Modal configuration
+  const [modalConfig, setModalConfig] = useState({
+    title: "",
+    message: "",
+    action: null,
+    showTextInput: false,
+    textInputLabel: "",
+    confirmButtonLabel: "Confirm",
   });
 
-  const handleViewDetails = (form) => {
+  // --- Helper Functions ---
+  const getCurrentUserId = () => {
+    const token = localStorage.getItem("staffAccessToken");
+    if (!token) return null;
+    try {
+      const tokenParts = token.split(".");
+      if (tokenParts.length !== 3) return null;
+      const payload = JSON.parse(atob(tokenParts[1]));
+      return payload.user_id;
+    } catch {
+      return null;
+    }
+  };
+
+  // --- Data Fetching ---
+  const fetchRequestForms = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem("staffAccessToken");
+      if (!token) {
+        setError("No access token found");
+        return;
+      }
+
+      const response = await axios.get(`${API_URL}/staff/request-forms/`, {
+        headers: { Authorization: `JWT ${token}` },
+      });
+
+      const forms = response.data.request_forms || response.data || [];
+      const currentUserId = getCurrentUserId();
+      const mappedForms = forms.map((form) => ({
+        ...form,
+        is_read:
+          Array.isArray(form.read_by) &&
+          currentUserId &&
+          form.read_by.includes(currentUserId),
+      }));
+
+      setRequestForms(mappedForms);
+      setError(null);
+    } catch (error) {
+      setError("Failed to fetch request forms");
+      toast.error("Failed to fetch request forms");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- Effects ---
+  useEffect(() => {
+    fetchRequestForms();
+  }, []);
+
+  // --- Status Helpers ---
+  const getStatusBadgeClass = (status) => {
+    switch (status) {
+      case "approved":
+        return "bg-green-100 text-green-800";
+      case "rejected":
+        return "bg-red-100 text-red-800";
+      case "on_review":
+        return "bg-blue-100 text-blue-800";
+      default:
+        return "bg-yellow-100 text-yellow-800";
+    }
+  };
+
+  const getStatusDisplay = (status) => {
+    switch (status) {
+      case "on_review":
+        return "Under Review";
+      case "approved":
+        return "Released";
+      case "rejected":
+        return "Rejected";
+      default:
+        return status;
+    }
+  };
+
+  useEffect(() => {
+    // Filter by status then by search
+    let statusFiltered = requestForms;
+    const statusMap = {
+      "Under Review": "on_review",
+      Released: "approved",
+      Rejected: "rejected",
+    };
+    if (filter !== "All") {
+      statusFiltered = requestForms.filter(
+        (form) => form.status === statusMap[filter]
+      );
+    }
+
+    const searchFiltered = statusFiltered.filter((form) => {
+      const query = searchQuery.toLowerCase();
+      const createdAt = new Date(form.created_at);
+      const createdAtString = createdAt
+        .toLocaleString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+        .toLowerCase();
+      const isoDateString = createdAt.toISOString().slice(0, 10);
+
+      return (
+        form.user_name?.toLowerCase().includes(query) ||
+        form.user_email?.toLowerCase().includes(query) ||
+        form.index_code?.toLowerCase().includes(query) ||
+        form.transaction_type?.toLowerCase().includes(query) ||
+        createdAtString.includes(query) ||
+        isoDateString.includes(query)
+      );
+    });
+
+    setFilteredForms(searchFiltered);
+  }, [searchQuery, requestForms, filter]);
+
+  const handleAction = async (action, formId) => {
+    switch (action) {
+      case "review": {
+        // Only admins can assign staff
+        const token = localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken");
+        axios.get(`${API_URL}/staff/list/`, {
+          headers: { Authorization: `JWT ${token}` }
+        }).then((res) => {
+          // The backend may return either an array or an object with .staff
+          const staffArr = Array.isArray(res.data) ? res.data : (res.data.staff || []);
+          const filteredStaff = staffArr.filter(user => user.role_id === 2);
+          setStaffList(filteredStaff);
+          setSelectedStaffId("");
+          setModalConfig({
+            title: "Assign Staff Reviewer",
+            message: "Select a staff member to assign this request for review:",
+            action: (staffId) => handleReview(formId, staffId),
+            showTextInput: false,
+            staffDropdown: true,
+          });
+          setShowConfirmModal(true);
+        }).catch(() => {
+          setStaffList([]);
+          setModalConfig({
+            title: "Assign Staff Reviewer",
+            message: "Failed to fetch staff list. Please try again.",
+            action: null,
+            showTextInput: false,
+            staffDropdown: false,
+          });
+          setShowConfirmModal(true);
+        });
+        break;
+      }
+      case "approve":
+        setModalConfig({
+          title: "Upload Geohazard Certificate",
+          message:
+            "Please select the Geohazard Certificate PDF files to approve this request.",
+          action: async (_, files) => {
+            if (!files || files.length === 0) {
+              toast.error("Please select at least one PDF file");
+              return;
+            }
+
+            try {
+              setProcessingId(formId);
+              const token =
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken");
+
+              // Upload all selected PDFs
+              const formData = new FormData();
+              for (const file of files) {
+                formData.append("files[]", file);
+              }
+              formData.append("document_type", "geohazard_certificate");
+
+              const response = await axios.post(
+                `${API_URL}/request-forms/${formId}/review-document/`,
+                formData,
+                {
+                  headers: {
+                    Authorization: `JWT ${token}`,
+                    "Content-Type": "multipart/form-data",
+                  },
+                }
+              );
+
+              // Then approve the request
+              await handleApprove(formId);
+              toast.success(
+                `Successfully uploaded ${files.length} file(s) and approved request`
+              );
+              setShowConfirmModal(false); // Close the modal after success
+
+              // Refresh the request forms to show new certificates
+              fetchRequestForms();
+            } catch (error) {
+              const errorMessage =
+                error.response?.data?.error ||
+                error.response?.data?.detail ||
+                "Failed to upload PDF. Please try again.";
+              toast.error(errorMessage);
+            } finally {
+              setProcessingId(null);
+            }
+          },
+          showTextInput: false,
+          showFileUpload: true,
+          confirmButtonLabel: "Upload & Approve",
+        });
+        setShowConfirmModal(true);
+        break;
+      case "reject":
+        setModalConfig({
+          title: "Confirm Rejection",
+          message: "Please provide a reason for rejection:",
+          action: (message) => handleReject(formId, message),
+          showTextInput: true,
+          textInputLabel: "Rejection Message",
+        });
+        setShowConfirmModal(true);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleActionClick = async (formId, action) => {
+    handleAction(action, formId);
+  };
+
+  const handleApprove = async (requestId) => {
+    setProcessingId(requestId);
+    try {
+      const token = localStorage.getItem("staffAccessToken");
+      const response = await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/approve/`,
+        {},
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      if (response.status === 200) {
+        setSuccessMessage("Request form approved successfully");
+        setShowSuccessModal(true);
+        fetchRequestForms();
+      }
+    } catch (error) {
+      toast.error("Failed to approve request form");
+    } finally {
+      setProcessingId(null);
+      setShowConfirmModal(false);
+    }
+  };
+
+  const handleReject = async (requestId, message) => {
+    if (!message?.trim()) {
+      toast.error("Please provide a rejection reason");
+      return;
+    }
+    try {
+      setProcessingId(requestId);
+      const token = localStorage.getItem("staffAccessToken");
+      
+      const response = await axios.post(
+        `${API_URL}/admin/request-forms/${requestId}/reject/`,
+        { rejection_message: message },
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+        }
+      );
+
+      if (response.status === 200) {
+        await fetchRequestForms();
+        setSuccessMessage("Request form rejected successfully");
+        setShowSuccessModal(true);
+        setShowConfirmModal(false);
+      }
+    } catch (error) {
+      console.error("Reject error:", error);
+      toast.error(
+        error.response?.data?.error || 
+        error.response?.data?.detail || 
+        "Failed to reject request form"
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // --- UI Handlers ---
+  const handleViewDetails = async (form) => {
     setSelectedForm(form);
     setIsPopupOpen(true);
+
+    if (!form.is_read) {
+      try {
+        const token = localStorage.getItem("staffAccessToken");
+        await axios.post(
+          `${API_URL}/unread-forms/${form.id}/`,
+          {},
+          { headers: { Authorization: `JWT ${token}` } }
+        );
+        setRequestForms((prevForms) =>
+          prevForms.map((f) => (f.id === form.id ? { ...f, is_read: true } : f))
+        );
+      } catch (error) {
+        console.error("Failed to mark form as read:", error);
+      }
+    }
   };
-  const closePopup = () => {
+
+  // --- Popup Close Handler ---
+  const handleClosePopup = () => {
     setIsPopupOpen(false);
     setSelectedForm(null);
   };
 
-  // Helper for status badge
-  const getStatusBadgeClass = (status) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-200 text-yellow-800";
-      case "on_review":
-        return "bg-blue-200 text-blue-800";
-      case "approved":
-        return "bg-green-200 text-green-800";
-      case "rejected":
-        return "bg-red-200 text-red-800";
-      default:
-        return "bg-gray-200 text-gray-800";
-    }
-  };
-  const getStatusDisplay = (form) => {
-    switch (form.status) {
-      case "pending": return "Pending";
-      case "on_review": return "Under Review";
-      case "approved": return "Released";
-      case "rejected": return "Rejected";
-      default: return form.status;
-    }
+  const handleCloseModal = () => {
+    setShowConfirmModal(false);
+    setModalConfig({
+      title: "",
+      message: "",
+      action: null,
+      showTextInput: false,
+      textInputLabel: "",
+      showFileUpload: false,
+      confirmButtonLabel: "Confirm",
+    });
   };
 
+  // Close success modal after a delay
+  useEffect(() => {
+    if (showSuccessModal) {
+      const timer = setTimeout(() => {
+        setShowSuccessModal(false);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSuccessModal]);
+
   return (
-    <div className="relative mx-auto px-4 py-8">
-      <div className="flex flex-col">
-        <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center space-x-2">
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
-              Request Forms
-            </h2>
-          </div>
-          <div className="flex items-center space-x-4">
-            <div className="relative transition-all duration-300">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search by name, email, index code, transaction type, or date"
-                className="w-96 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
-              />
+    <div className="container mx-auto px-4 py-8">
+      <Toaster position="top-right" />
+      <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+        <div className="flex items-center space-x-2">
+          <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
+          <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
+            Request Forms
+          </h2>
+        </div>
+      </div>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-wrap gap-2">
+          {["Under Review", "Released", "Rejected", "All"].map((status) => {
+            const statusMap = {
+              "Under Review": "on_review",
+              Released: "approved",
+              Rejected: "rejected",
+            };
+            let count = 0;
+            if (status === "All") {
+              count = requestForms.filter((f) => !f.is_read).length;
+            } else {
+              count = requestForms.filter(
+                (f) => f.status === statusMap[status] && !f.is_read
+              ).length;
+            }
+            return (
+              <div key={status} className="relative">
+                <button
+                  onClick={() => setFilter(status)}
+                  className={`px-4 py-2 rounded-md transition-all duration-300 ${
+                    filter === status
+                      ? "bg-[#213555] text-white"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  {status}
+                  {count > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full z-10 min-w-[24px] text-center">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 flex items-center justify-center z-[60]">
+          <div className="fixed inset-0 bg-black opacity-30"></div>
+          <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
+            <div className="flex items-center justify-center mb-4 text-green-600">
+              <FaCheckCircle className="text-4xl" />
             </div>
+            <h3 className="text-lg font-medium text-center mb-4">
+              {successMessage}
+            </h3>
           </div>
         </div>
-        {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <span className="animate-spin text-4xl text-[#213555]">⏳</span>
-          </div>
-        ) : error ? (
-          <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
-        ) : searchFiltered.length === 0 ? (
-          <div className="bg-gray-100 p-6 rounded-md text-center">
-            <p className="text-gray-600">
-              No {filter.toLowerCase()} request forms found.
-            </p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-lg shadow-md overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Index Code</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Client Name</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Email</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Transaction Type</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Date Submitted</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Status Changed</th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {searchFiltered.map((form) => (
-                    <tr
-                      key={form.id}
-                      onClick={() => handleViewDetails(form)}
-                      className={`border-b hover:bg-gray-50 cursor-pointer`}
-                    >
-                      <td className="px-5 py-4 whitespace-nowrap text-center">
-                        <span className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(form.status)}`}>
-                          {getStatusDisplay(form)}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{form.index_code}</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{form.user_name || "Unknown User"}</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{form.user_email || "Not specified"}</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{form.transaction_type || "Not specified"}</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{new Date(form.created_at).toLocaleString("en-US", { year: "numeric", month: "long", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">{
-                        form.status === "pending"
-                          ? "-"
-                          : new Date(
-                              form.status === "on_review"
-                                ? form.review_date
-                                : form.status === "approved"
-                                ? form.approved_at
-                                : form.status === "rejected"
-                                ? form.rejected_date
-                                : form.created_at
-                            ).toLocaleString("en-US", { year: "numeric", month: "long", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-                      }</td>
-                      <td className="px-5 py-4 whitespace-nowrap text-center">
-                        <button
-                          className="text-blue-600 hover:underline"
-                          onClick={e => { e.stopPropagation(); handleViewDetails(form); }}
+      )}
+
+      {loading ? (
+        <div className="flex justify-center items-center h-64">
+          <FaSpinner className="animate-spin text-4xl text-[#213555]" />
+        </div>
+      ) : error ? (
+        <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
+      ) : filteredForms.length === 0 ? (
+        <div className="bg-gray-100 p-6 rounded-md text-center">
+          <p className="text-gray-600">
+            No {filter.toLowerCase()} request forms found.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white rounded-lg shadow-md overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Index Code
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Client Name
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Email
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Transaction Type
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Date Submitted
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Status Changed
+                  </th>
+                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredForms.map((form) => (
+                  <tr
+                    key={form.id}
+                    onClick={() => handleViewDetails(form)}
+                    className={`border-b hover:bg-gray-50 cursor-pointer ${
+                      form.is_read ? "" : "font-semibold bg-gray-100"
+                    } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
+                  >
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      <div className="flex items-center justify-center space-x-2">
+                        <span
+                          className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                            form.status
+                          )}`}
                         >
-                          View Details
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          {getStatusDisplay(form.status)}
+                        </span>
+                        {!form.is_read && (
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full ml-2">
+                            New
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {form.index_code}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {form.user_name || "Unknown User"}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {form.user_email || "Not specified"}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {form.transaction_type || "Not specified"}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {new Date(form.created_at).toLocaleString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      {form.status === "pending"
+                        ? "-"
+                        : new Date(
+                            form.status === "on_review"
+                              ? form.review_date
+                              : form.status === "approved"
+                              ? form.approved_at
+                              : form.status === "rejected"
+                              ? form.rejected_date
+                              : form.created_at
+                          ).toLocaleString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap text-center">
+                      <div className="flex justify-center space-x-2">
+                        {form.status === "on_review" && (
+                          <>
+                            <button
+                              key={`approve-${form.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleActionClick(form.id, "approve");
+                              }}
+                              disabled={processingId === form.id}
+                              className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
+                              title="Approve"
+                            >
+                              {processingId === form.id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaCheck />
+                              )}
+                            </button>
+                            <button
+                              key={`reject-${form.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleActionClick(form.id, "reject");
+                              }}
+                              disabled={processingId === form.id}
+                              className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                              title="Reject Request"
+                            >
+                              {processingId === form.id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaTimes />
+                              )}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
-      {/* Details Popup Placeholder */}
-      {/* You can add a modal or popup here for selectedForm if needed */}
+        </div>
+      )}
+      {/* Shapefile Detail Popup */}
+      <ShapefileDetailPopup
+        isOpen={isPopupOpen}
+        onClose={handleClosePopup}
+        requestFormId={selectedForm?.id}
+      />
+
+      {/* Confirmation Modal for Approve/Reject */}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={handleCloseModal}
+        onConfirm={modalConfig.action}
+        title={modalConfig.title}
+        message={modalConfig.message}
+        showTextInput={modalConfig.showTextInput}
+        textInputLabel={modalConfig.textInputLabel}
+        showFileUpload={modalConfig.showFileUpload}
+        confirmButtonLabel={modalConfig.confirmButtonLabel || "Confirm"}
+      />
     </div>
   );
 };
