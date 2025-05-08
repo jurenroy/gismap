@@ -1342,7 +1342,7 @@ const AdminHomePage = () => {
       </div>
 
       <RequestFormsList
-        filter="pending"
+        filter="All"
         showSuccessModal={showSuccessModal}
         setShowSuccessModal={setShowSuccessModal}
         successMessage={successMessage}

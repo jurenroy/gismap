@@ -282,7 +282,7 @@ const StaffHomePage = () => {
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("On Review");
+
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [stats, setStats] = useState({
@@ -466,47 +466,16 @@ const StaffHomePage = () => {
           </div>
         </div>
 
-        {/* Filter Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mt-8 sm:mt-16 mb-8">
-          {["On Review", "Rejected", "Approved"].map(
-            (filter) => (
-              <button
-                key={filter}
-                onClick={async () => {
-                  setActiveFilter(filter);
-                  await fetchUnreadCounts(); // Refresh unread counts when changing filters
-                }}
-                className={`px-4 sm:px-6 py-2 rounded-lg text-sm sm:text-base font-medium transition-all duration-200 relative ${
-                  activeFilter === filter
-                    ? "bg-[#213555] text-white"
-                    : "bg-white text-[#213555] hover:bg-gray-100"
-                }`}
-              >
-                {filter}
-                {unreadCounts[filter] > 0 && (
-                  <span
-                    className={`absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center ${
-                      activeFilter === filter ? "border border-white" : ""
-                    }`}
-                  >
-                    {unreadCounts[filter]}
-                  </span>
-                )}
-              </button>
-            )
-          )}
-        </div>
+
 
         {/* Request Forms Section */}
         <div>
           <StaffRequestFormsList
-            filter={activeFilter}
-            token={localStorage.getItem("staffAccessToken")}
             showSuccessModal={showSuccessModal}
             setShowSuccessModal={setShowSuccessModal}
             successMessage={successMessage}
             setSuccessMessage={setSuccessMessage}
-            onStatusChange={fetchUnreadCounts} // Pass callback to update unread counts
+            onStatusChange={fetchUnreadCounts}
           />
         </div>
       </div>
