@@ -26,7 +26,6 @@ import ConfirmationModal from "./ConfirmationModal";
 import Switch from "react-switch";
 
 const RequestFormsList = ({
-  filter = "Pending",
   showSuccessModal,
   setShowSuccessModal,
   successMessage,
@@ -36,6 +35,7 @@ const RequestFormsList = ({
   addActivityLog,
   onStatusChange,
 }) => {
+  const [filter, setFilter] = useState("Pending");
   // --- Existing state and logic follows here ---
 
   const [requestForms, setRequestForms] = useState([]);
@@ -983,6 +983,44 @@ const RequestFormsList = ({
           <FaFileAlt className="text-2xl text-[#213555]" />
           <h2 className="text-2xl font-bold text-[#213555]">Request Forms</h2>
         </div>
+        <div className="flex flex-wrap gap-4">
+          {["Pending", "Under Review", "Released", "Rejected", "All"].map((status) => {
+            const statusMap = {
+              "Pending": "pending",
+              "Under Review": "on_review",
+              "Released": "approved",
+              "Rejected": "rejected"
+            };
+            let count = 0;
+            if (status === "All") {
+              count = requestForms.filter((f) => !f.is_read).length;
+            } else {
+              count = requestForms.filter(
+                (f) => f.status === statusMap[status] && !f.is_read
+              ).length;
+            }
+            return (
+              <div key={status} className="relative">
+                <button
+                  onClick={() => setFilter(status)}
+                  className={`px-4 py-2 rounded-lg transition-all duration-300 ${
+                    filter === status
+                      ? "bg-[#213555] text-white shadow-md"
+                      : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  {status}
+                  {count > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full z-10 min-w-[24px] text-center">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
         <div className="relative transition-all duration-300">
           <input
             type="text"
