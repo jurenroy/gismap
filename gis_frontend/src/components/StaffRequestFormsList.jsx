@@ -15,6 +15,7 @@ import {
 import { API_URL } from "../constants";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import ConfirmationModal from "./ConfirmationModal";
+import Switch from "react-switch";
 
 const StaffRequestFormsList = () => {
   // State management
@@ -283,6 +284,97 @@ const StaffRequestFormsList = () => {
         break;
     }
   };
+
+  const handleCertificateToggle = async (documentId) => {
+      try {
+        const token =
+          localStorage.getItem("staffAccessToken") ||
+          localStorage.getItem("adminAccessToken");
+  
+        // Get current state from localStorage or default to false
+        const currentState =
+          localStorage.getItem(`certificate_${documentId}_enabled`) === "true";
+  
+        // New state is opposite of current
+        const newState = !currentState;
+  
+        // Update localStorage and UI immediately
+        localStorage.setItem(`certificate_${documentId}_enabled`, newState);
+  
+        const updateFormState = (prevForms) =>
+          prevForms.map((form) =>
+            form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
+              ? {
+                  ...form,
+                  geo_hazard_certificates: form.geo_hazard_certificates.map(
+                    (cert) =>
+                      cert.id === documentId
+                        ? { ...cert, is_enabled: newState }
+                        : cert
+                  ),
+                }
+              : form
+          );
+  
+        setRequestForms((prev) => updateFormState(prev));
+        setFilteredForms((prev) => updateFormState(prev));
+  
+        // Show optimistic toast
+        toast.success(newState ? "Certificate enabled" : "Certificate disabled");
+  
+        // Make the API call
+        const response = await axios.post(
+          `${API_URL}/geohazard-certificates/${documentId}/toggle/`,
+          {},
+          {
+            headers: {
+              Authorization: `JWT ${token}`,
+            },
+          }
+        );
+  
+        if (response.status === 200) {
+          const updatedCertificate = response.data;
+  
+          // If server state doesn't match our local state, revert
+          if (updatedCertificate.is_enabled !== newState) {
+            // Update localStorage and UI to match server
+            localStorage.setItem(
+              `certificate_${documentId}_enabled`,
+              updatedCertificate.is_enabled
+            );
+  
+            const revertFormState = (prevForms) =>
+              prevForms.map((form) =>
+                form.geo_hazard_certificates?.some(
+                  (cert) => cert.id === documentId
+                )
+                  ? {
+                      ...form,
+                      geo_hazard_certificates: form.geo_hazard_certificates.map(
+                        (cert) =>
+                          cert.id === documentId
+                            ? {
+                                ...cert,
+                                is_enabled: updatedCertificate.is_enabled,
+                              }
+                            : cert
+                      ),
+                    }
+                  : form
+              );
+  
+            setRequestForms((prev) => revertFormState(prev));
+            setFilteredForms((prev) => revertFormState(prev));
+  
+            // Show revert toast
+            toast.info("Reverting to server state");
+          }
+        }
+      } catch (error) {
+        toast.error("Failed to update certificate status");
+      }
+    };
 
   const handleActionClick = async (formId, action) => {
     handleAction(action, formId);
@@ -712,6 +804,62 @@ const StaffRequestFormsList = () => {
                               </button>
                             </>
                           )}
+
+                          {form.status === "approved" && (
+                            <div className="flex items-center space-x-2">
+                              <span className="text-gray-400">
+                                {form.geo_hazard_certificates?.length > 0
+                                  ? form.geo_hazard_certificates[0].opened_at
+                                    ? `Opened: ${new Date(
+                                        form.geo_hazard_certificates[0].opened_at
+                                      ).toLocaleString("en-US", {
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "2-digit",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}`
+                                    : "Not Yet Opened"
+                                  : "Pending Certificate"}
+                              </span>
+                            </div>
+                          )}
+
+                          {form.status === "rejected" && (
+                            <div className="mt-2">
+                              <p className="text-sm text-red-500 font-semibold">
+                                Rejected
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap text-center">
+                        <div className="flex justify-center items-center">
+                          {form.geo_hazard_certificates?.length > 0 && (
+                            <div
+                              className="flex"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Switch
+                                checked={
+                                  localStorage.getItem(
+                                    `certificate_${form.geo_hazard_certificates[0]?.id}_enabled`
+                                  ) === "true"
+                                }
+                                onChange={() =>
+                                  handleCertificateToggle(
+                                    form.geo_hazard_certificates[0].id
+                                  )
+                                }
+                                onColor="#34C759"
+                                offColor="#dc3545"
+                                handleDiameter={20}
+                                className="react-switch"
+                              />
+                            </div>
+                          )}
+
                         </div>
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap text-center">

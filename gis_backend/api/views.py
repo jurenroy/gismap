@@ -1410,7 +1410,8 @@ class CreatePolygonView(APIView):
                             "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
                             "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
                             "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
-                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else ""
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else "",
+                            "rejection_message": active_request_form.rejection_message if active_request_form and active_request_form.rejection_message else "", 
                         }
                         features.append({
                             "type": "Feature",
@@ -1745,7 +1746,7 @@ class AdminRequestFormsView(APIView):
                     request_form_transaction_type=form.transaction_type,
                     request_form_index_code=form.index_code,
                     status='rejected',
-                    remarks=rejection_message
+                    remarks=remarks
                 )
                 logger.info(f"Rejection email sent: {email_sent}")
 
@@ -2612,15 +2613,14 @@ class RequestFormActionView(APIView):
                 return Response(response_data)
             
             elif action == 'reject':
-                if not remarks:
+                rejection_message = request.data.get('rejection_message', '')
+                if not rejection_message:
                     return Response({
-                        'error': 'Remarks are required for rejection'
+                        'error': 'Rejection message is required'
                     }, status=status.HTTP_400_BAD_REQUEST)
-                    
                 request_form.status = 'rejected'
-                request_form.remarks = remarks
+                request_form.rejection_message = rejection_message
                 request_form.save()
-                
                 logger.info(f"Attempting to send rejection email for request {request_id}")
                 # Send rejection email
                 email_sent = send_request_status_email(
@@ -2629,11 +2629,9 @@ class RequestFormActionView(APIView):
                     request_form_transaction_type=request_form.transaction_type,
                     request_form_index_code=request_form.index_code,
                     status='rejected',
-                    remarks=remarks
+                    remarks=rejection_message
                 )
-                
                 logger.info(f"Email sent status for rejection: {email_sent}")
-                
                 response_data = {
                     'message': 'Request form rejected successfully',
                     'status': request_form.status,
@@ -3312,12 +3310,8 @@ class GeoHazardCertificateToggleView(APIView):
         try:
             certificate = GeoHazardCertificates.objects.get(id=certificate_id)
             
-            # Allow enabling/disabling for GIR, SLF, and CRT certificates
-            if certificate.request_form.transaction_type not in ['GIR', 'SLF', 'CRT']:
-                return Response(
-                    {"error": "Certificate toggling is only available for GIR, SLF, and CRT transactions"}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            # Allow toggling for all transaction types
+            # (Removed transaction_type restriction)
 
             # Toggle the enabled status
             old_status = certificate.is_enabled
