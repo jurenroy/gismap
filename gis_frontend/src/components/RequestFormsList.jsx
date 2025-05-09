@@ -276,8 +276,7 @@ const RequestFormsList = ({
       let filteredForms = mappedForms;
       if (roleId === 2 && currentUserId) {
         filteredForms = mappedForms.filter(
-          (form) =>
-            String(form.reviewing_staff_id) === String(currentUserId)
+          (form) => String(form.reviewing_staff_id) === String(currentUserId)
         );
       }
       setRequestForms(filteredForms);
@@ -318,7 +317,8 @@ const RequestFormsList = ({
             setSelectedStaffId("");
             setModalConfig({
               title: "Assign Staff Reviewer",
-              message: "Select a staff member to assign this request for review:",
+              message:
+                "Select a staff member to assign this request for review:",
               action: (staffId) => handleReview(formId, staffId),
               showTextInput: false,
               staffDropdown: true,
@@ -981,9 +981,7 @@ const RequestFormsList = ({
       <div className="flex justify-between items-center mt-20 mb-4">
         <div className="flex items-center space-x-2">
           <FaFileAlt className="text-2xl text-[#213555]" />
-          <h2 className="text-2xl font-bold text-[#213555]">
-            Request Forms
-          </h2>
+          <h2 className="text-2xl font-bold text-[#213555]">Request Forms</h2>
         </div>
         <div className="relative transition-all duration-300">
           <input
@@ -996,44 +994,42 @@ const RequestFormsList = ({
           <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
         </div>
       </div>
-        {activeDropdown !== null && (
-          <div
-            className="fixed z-50"
-            style={{
-              top: dropdownPosition.current.y,
-              left: dropdownPosition.current.x,
-            }}
-          >
-            <div className="dropdown-menu bg-white rounded-md shadow-lg py-1 w-48">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const form = filteredForms.find(
-                    (f) => f.id === activeDropdown
-                  );
-                  if (form) {
-                    handleReadUnread(form.id, form.is_read);
-                  }
-                  setActiveDropdown(null);
-                }}
-                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
-              >
-                {filteredForms.find((f) => f.id === activeDropdown)?.is_read ? (
-                  <>
-                    <FaEnvelope className="mr-2" />
-                    Mark as Unread
-                  </>
-                ) : (
-                  <>
-                    <FaEnvelopeOpen className="mr-2" />
-                    Mark as Read
-                  </>
-                )}
-              </button>
-            </div>
+      {activeDropdown !== null && (
+        <div
+          className="fixed z-50"
+          style={{
+            top: dropdownPosition.current.y,
+            left: dropdownPosition.current.x,
+          }}
+        >
+          <div className="dropdown-menu bg-white rounded-md shadow-lg py-1 w-48">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                const form = filteredForms.find((f) => f.id === activeDropdown);
+                if (form) {
+                  handleReadUnread(form.id, form.is_read);
+                }
+                setActiveDropdown(null);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
+            >
+              {filteredForms.find((f) => f.id === activeDropdown)?.is_read ? (
+                <>
+                  <FaEnvelope className="mr-2" />
+                  Mark as Unread
+                </>
+              ) : (
+                <>
+                  <FaEnvelopeOpen className="mr-2" />
+                  Mark as Read
+                </>
+              )}
+            </button>
           </div>
-        )}
-        {/* Confirmation Modal */}
+        </div>
+      )}
+      {/* Confirmation Modal */}
       <ConfirmationModal
         isOpen={showConfirmModal}
         onClose={handleCloseModal}
@@ -1247,13 +1243,7 @@ const RequestFormsList = ({
                                   disabled={processingId === form.id}
                                   className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
                                   title="Approve"
-                                >
-                                  {processingId === form.id ? (
-                                    <FaSpinner className="animate-spin" />
-                                  ) : (
-                                    <FaCheck />
-                                  )}
-                                </button>
+                                ></button>
                                 <button
                                   key={`reject-${form.id}`}
                                   onClick={(e) => {
@@ -1263,13 +1253,7 @@ const RequestFormsList = ({
                                   disabled={processingId === form.id}
                                   className="text-red-600 hover:text-red-900 disabled:opacity-50"
                                   title="Reject"
-                                >
-                                  {processingId === form.id ? (
-                                    <FaSpinner className="animate-spin" />
-                                  ) : (
-                                    <FaTimes />
-                                  )}
-                                </button>
+                                ></button>
                               </>
                             )}
 
@@ -1279,8 +1263,7 @@ const RequestFormsList = ({
                                   {form.geo_hazard_certificates?.length > 0
                                     ? form.geo_hazard_certificates[0].opened_at
                                       ? `Opened: ${new Date(
-                                          form.geo_hazard_certificates[0]
-                                            .opened_at
+                                          form.geo_hazard_certificates[0].opened_at
                                         ).toLocaleString("en-US", {
                                           year: "numeric",
                                           month: "long",
@@ -1291,6 +1274,14 @@ const RequestFormsList = ({
                                       : "Not Yet Opened"
                                     : "Pending Certificate"}
                                 </span>
+                              </div>
+                            )}
+
+                            {form.status === "on_review" && (
+                              <div className="mt-2">
+                                <p className="text-sm text-gray-400 font-semibold">
+                                  Under Review
+                                </p>
                               </div>
                             )}
 
@@ -1309,24 +1300,7 @@ const RequestFormsList = ({
                               <div
                                 className="flex"
                                 onClick={(e) => e.stopPropagation()}
-                              >
-                                <Switch
-                                  checked={
-                                    localStorage.getItem(
-                                      `certificate_${form.geo_hazard_certificates[0]?.id}_enabled`
-                                    ) === "true"
-                                  }
-                                  onChange={() =>
-                                    handleCertificateToggle(
-                                      form.geo_hazard_certificates[0].id
-                                    )
-                                  }
-                                  onColor="#34C759"
-                                  offColor="#dc3545"
-                                  handleDiameter={20}
-                                  className="react-switch"
-                                />
-                              </div>
+                              ></div>
                             )}
                             {/* IDK UNSA NI NGA CODE BELOW BUT I-COMMENT SA NAKO SINCE WAKO KABALO SA FUNCTION ANI */}
                             {/* <div className="flex space-x-2">
@@ -1422,29 +1396,47 @@ const RequestFormsList = ({
 
 // --- Map Section JSX ---
 const renderMapSection = () => (
-  <div style={{ margin: '2rem 0', padding: '1rem', background: '#f9f9f9', borderRadius: 8 }}>
+  <div
+    style={{
+      margin: "2rem 0",
+      padding: "1rem",
+      background: "#f9f9f9",
+      borderRadius: 8,
+    }}
+  >
     <h2 style={{ marginBottom: 8 }}>Open Map</h2>
     <button
       onClick={handleShowDrawings}
-      style={{ marginBottom: 12, padding: '6px 16px', background: '#1976d2', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+      style={{
+        marginBottom: 12,
+        padding: "6px 16px",
+        background: "#1976d2",
+        color: "white",
+        border: "none",
+        borderRadius: 4,
+        cursor: "pointer",
+      }}
     >
-      {showDrawings ? 'Hide All Drawings' : 'Show All Drawings'}
+      {showDrawings ? "Hide All Drawings" : "Show All Drawings"}
     </button>
     {mapLoading && <div>Loading polygons...</div>}
-    {mapError && <div style={{ color: 'red' }}>{mapError}</div>}
-    <div style={{ height: 400, width: '100%', marginTop: 12 }}>
+    {mapError && <div style={{ color: "red" }}>{mapError}</div>}
+    <div style={{ height: 400, width: "100%", marginTop: 12 }}>
       <MapContainer
         center={[13.41, 122.56]} // Default center, adjust as needed
         zoom={7}
         scrollWheelZoom={true}
-        style={{ height: '100%', width: '100%' }}
+        style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {showDrawings && allPolygons && (
-          <GeoJSON data={allPolygons} style={{ color: '#e53935', weight: 2, fillOpacity: 0.2 }} />
+          <GeoJSON
+            data={allPolygons}
+            style={{ color: "#e53935", weight: 2, fillOpacity: 0.2 }}
+          />
         )}
       </MapContainer>
     </div>
