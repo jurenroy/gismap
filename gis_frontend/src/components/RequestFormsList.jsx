@@ -318,7 +318,7 @@ const RequestFormsList = ({
             setModalConfig({
               title: "Assign Staff Reviewer",
               message:
-                "Select a staff member to assign this request for review:",
+                "",
               action: (staffId) => handleReview(formId, staffId),
               showTextInput: false,
               staffDropdown: true,
