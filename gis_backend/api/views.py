@@ -15,6 +15,7 @@ from django.conf import settings
 import os
 import json
 import logging
+from subprocess import run, PIPE
 import smtplib
 from django.core.mail import send_mail
 from .email_utils import send_request_status_email
@@ -789,73 +790,54 @@ class ExportPolygonView(APIView):
 
         if export_format == "shp":
             try:
-                # Alternative approach: Create a GeoJSON first, then convert to shapefile
-                # This can be more reliable than direct OGR shapefile creation
-                
-                # Create GeoJSON file
+                # Build GeoJSON FeatureCollection from polygons
                 geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}.geojson")
+                shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
+                os.makedirs(shp_dir, exist_ok=True)
+                shapefile_path = os.path.join(shp_dir, "polygons.shp")
                 features = []
-                
-                for i, polygon in enumerate(polygons):
-                    # Convert from WKT to GeoJSON
-                    # Try different possible geometry field names
+                for polygon in polygons:
+                    # Try to get geometry from possible fields
+                    geom = None
                     if hasattr(polygon, 'geometry'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
+                        geom = polygon.geometry
                     elif hasattr(polygon, 'geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
+                        geom = polygon.geom
                     elif hasattr(polygon, 'the_geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
+                        geom = polygon.the_geom
                     else:
-                        # Try to find any geometry field
-                        geom_field = None
                         for field in polygon._meta.fields:
                             if field.get_internal_type() == 'GeometryField':
-                                geom_field = field.name
+                                geom = getattr(polygon, field.name)
                                 break
-                            
-                        if geom_field:
-                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                            logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                        else:
-                            logger.error("No geometry field found in polygon")
-                            continue
-                
-                    # Write GeoJSON to file
-                    try:
-                        with open(geojson_path, 'w') as f:
-                            json.dump(geojson_data, f)
-                        logger.info(f"GeoJSON file created at: {geojson_path}")
-                    except Exception as e:
-                        logger.error(f"Error writing GeoJSON file: {str(e)}")
-                        return Response({'error': f'Error writing GeoJSON file: {str(e)}'}, status=500)
-                    
-                    # Create SHP files inside a directory
-                    shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
-                    os.makedirs(shp_dir, exist_ok=True)
-                
-                shapefile_path = os.path.join(shp_dir, "polygons.shp")
-                
-                # Convert GeoJSON to Shapefile using ogr2ogr command
-                from subprocess import run, PIPE
-                
+                    if geom is None:
+                        logger.error("No geometry found for polygon id %s", polygon.id)
+                        continue
+                    feature = {
+                        "type": "Feature",
+                        "geometry": json.loads(geom.geojson),
+                        "properties": {"id": str(polygon.id)}
+                    }
+                    features.append(feature)
+                geojson_data = {"type": "FeatureCollection", "features": features}
+                # Write GeoJSON file
+                with open(geojson_path, 'w') as f:
+                    json.dump(geojson_data, f)
+                # ogr2ogr
                 cmd = [
                     'ogr2ogr',
                     '-f', 'ESRI Shapefile',
                     shapefile_path,
                     geojson_path
                 ]
-                
                 logger.info(f"Running command: {' '.join(cmd)}")
                 result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
-                
                 if result.returncode != 0:
                     logger.info(f"Error converting GeoJSON to Shapefile: {result.stderr}")
                     return Response({"error": f"Failed to create shapefile: {result.stderr}"}, status=500)
-                
                 logger.info(f"Shapefile created at: {shapefile_path}")
                 logger.info(f"Checking directory contents: {os.listdir(shp_dir)}")
-                
-                # Create ZIP file
+                # Zip
                 zip_filename = f"polygons_{request_form_id}.zip"
                 zip_path = os.path.join(output_dir, zip_filename)
                 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
@@ -863,19 +845,47 @@ class ExportPolygonView(APIView):
                         file_path = os.path.join(shp_dir, file)
                         logger.info(f"Adding to zip: {file_path}")
                         zipf.write(file_path, arcname=file)
-                
                 logger.info(f"ZIP file created at: {zip_path}")
-                
-                # Return the ZIP file
                 with open(zip_path, "rb") as f:
                     response = HttpResponse(f.read(), content_type="application/zip")
                     response["Content-Disposition"] = f'attachment; filename="{zip_filename}"'
                     return response
-                
             except Exception as e:
                 logger.info(f"Error in shapefile creation: {str(e)}")
                 return Response({"error": f"Failed to create shapefile: {str(e)}"}, status=500)
-        
+
+        if export_format == "geojson":
+            try:
+                features = []
+                for polygon in polygons:
+                    geom = None
+                    if hasattr(polygon, 'geometry'):
+                        geom = polygon.geometry
+                    elif hasattr(polygon, 'geom'):
+                        geom = polygon.geom
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = polygon.the_geom
+                    else:
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom = getattr(polygon, field.name)
+                                break
+                    if geom is None:
+                        logger.error("No geometry found for polygon id %s", polygon.id)
+                        continue
+                    feature = {
+                        "type": "Feature",
+                        "geometry": json.loads(geom.geojson),
+                        "properties": {"id": str(polygon.id)}
+                    }
+                    features.append(feature)
+                geojson_data = {"type": "FeatureCollection", "features": features}
+                response = HttpResponse(json.dumps(geojson_data), content_type="application/geo+json")
+                response["Content-Disposition"] = f'attachment; filename="polygons_{request_form_id}.geojson"'
+                return response
+            except Exception as e:
+                logger.info(f"Error in geojson export: {str(e)}")
+                return Response({"error": f"Failed to export geojson: {str(e)}"}, status=500)
         if export_format == 'kml':
             # Create KML driver and data source
             driver = ogr.GetDriverByName("KML")  

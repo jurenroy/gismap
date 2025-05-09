@@ -581,78 +581,63 @@ const ShapefileDetailPopup = ({
 
   // Handle polygon export
   const handleExportPolygon = async (format) => {
-    if (!requestFormId) {
-      setDownloadError("No request form ID available");
+  if (!requestFormId) {
+    setDownloadError("No request form ID available");
+    return;
+  }
+
+  setIsDownloading(true);
+  setDownloadError(null);
+
+  try {
+    let token = localStorage.getItem(ACCESS_TOKEN);
+    if (!token) {
+      setDownloadError("No authentication token found");
+      setIsDownloading(false);
       return;
     }
 
-    setIsDownloading(true);
-    setDownloadError(null);
+    // Compose the API URL with token as query param for backend compatibility
+    const downloadUrl = `${API_URL}/export-polygons/${requestFormId}/${format}/?token=${encodeURIComponent(token)}`;
+    const response = await fetch(downloadUrl, {
+      method: "GET",
+    });
 
-    try {
-      // Get the JWT token instead of the access token
-      let token = localStorage.getItem(ACCESS_TOKEN);
-
-      if (!token) {
-        setDownloadError("No authentication token found");
-        setIsDownloading(false);
-        return;
+    const contentType = response.headers.get("content-type");
+    if (response.ok && contentType && !contentType.includes("application/json")) {
+      // File download (not error JSON)
+      const blob = await response.blob();
+      // Try to get filename from headers
+      let filename = `polygons_${requestFormId}.${format === "shp" ? "zip" : format}`;
+      const disposition = response.headers.get("Content-Disposition");
+      if (disposition && disposition.includes("filename=")) {
+        filename = disposition.split("filename=")[1].replace(/\"/g, "").trim();
       }
-
-      // Create a direct download link with the token in the URL
-      const downloadUrl = `${API_URL}/export-polygons/${requestFormId}/${format}/`;
-
-      // Try using fetch with proper headers first
-
-      try {
-        const response = await fetch(downloadUrl, {
-          method: "GET",
-          headers: {
-            Authorization: `Token ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Fetch failed");
-        }
-
-        // Handle the response
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        // Use .zip extension for shapefile downloads
-        const fileExtension = format === "shp" ? "zip" : format;
-        a.download = `polygons_${requestFormId}.${fileExtension}`;
-        document.body.appendChild(a);
-        a.click();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
-      } catch (fetchError) {
-        // Fallback to direct link with token in URL
-        const downloadLink = document.createElement("a");
-        downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
-        downloadLink.target = "_blank";
-        // Use .zip extension for shapefile downloads
-        const fileExtension = format === "shp" ? "zip" : format;
-        downloadLink.download = `polygons_${requestFormId}.${fileExtension}`;
-
-        // Add to document, click and cleanup
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-
-        // Clean up
-        setTimeout(() => {
-          document.body.removeChild(downloadLink);
-        }, 1000);
-      }
-
-      setIsDownloading(false);
-    } catch (error) {
-      setDownloadError("Failed to export polygon. Please try again later.");
-      setIsDownloading(false);
+      }, 100);
+    } else {
+      // JSON error, show message
+      let errMsg = "Failed to download file.";
+      try {
+        const err = await response.json();
+        errMsg = err.error || errMsg;
+      } catch {}
+      setDownloadError(errMsg);
     }
-  };
+  } catch (error) {
+    setDownloadError("Failed to export polygon. Please try again later.");
+  } finally {
+    setIsDownloading(false);
+  }
+};
 
   useEffect(() => {
     // Add CSS for the polygon tooltip
