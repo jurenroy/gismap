@@ -723,6 +723,10 @@ const AdminHomePage = () => {
       fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
+      setTimeout(() => {
+        setShowSuccessModal(false);
+        setSuccessMessage("");
+      }, 3000); // closes after 3 seconds
     } catch (error) {
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
