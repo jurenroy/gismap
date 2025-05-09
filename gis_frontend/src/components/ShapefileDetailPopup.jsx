@@ -789,20 +789,43 @@ const ShapefileDetailPopup = ({
                             : "N/A"}
                         </span>
                       </div>
-                      {polygonData?.features &&
-                        polygonData.features.length > 0 &&
-                        polygonData.features[0].properties.status ===
-                          "rejected" && (
-                          <div className="flex items-center">
-                            <span className="font-medium min-w-[180px] text-red-500">
-                              Rejection Reason:
-                            </span>
-                            <span className="text-red-500">
-                              {polygonData.features[0].properties
-                                .rejection_message || "No reason provided"}
-                            </span>
-                          </div>
-                        )}
+                      {(() => {
+                        // Debug both feature properties and top-level properties
+                        if (polygonData?.features && polygonData.features.length > 0) {
+                          console.log('DETAILED DEBUG - Feature properties:', polygonData.features[0].properties);
+                          console.log('Feature Status:', polygonData.features[0].properties.status);
+                        }
+                        
+                        // Debug top-level properties
+                        console.log('Top-level properties:', polygonData?.properties);
+                        console.log('Top-level rejection message:', polygonData?.properties?.rejection_message);
+                        
+                        // Check if the form is rejected
+                        const isRejected = 
+                          (polygonData?.features?.[0]?.properties?.status === "rejected") ||
+                          (polygonData?.properties?.status === "rejected");
+                        
+                        if (isRejected) {
+                          // Get the rejection message from top-level properties first
+                          const rejectionMessage = 
+                            polygonData?.properties?.rejection_message ||
+                            polygonData?.features?.[0]?.properties?.remarks ||
+                            polygonData?.features?.[0]?.properties?.rejection_message ||
+                            "No reason provided";
+                          
+                          return (
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[180px] text-red-500">
+                                Rejection Reason:
+                              </span>
+                              <span className="text-red-500">
+                                {rejectionMessage}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
                       <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">
                           Other Remarks:
@@ -810,8 +833,7 @@ const ShapefileDetailPopup = ({
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? polygonData.features[0].properties
-                                .other_remarks || "N/A"
+                            ? polygonData.features[0].properties.other_remarks || "N/A"
                             : "N/A"}
                         </span>
                       </div>
