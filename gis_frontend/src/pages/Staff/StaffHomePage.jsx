@@ -24,6 +24,7 @@ import StaffRequestFormsList from '../../components/StaffRequestFormsList.jsx';
 const NavBar = () => {
   const navigate = useNavigate();
   const [staffFullName, setStaffFullName] = useState(""); // Changed to store full name
+  const [staffRole, setStaffRole] = useState(""); // Added to store staff role
   const [notifications] = useState([
     { id: 1, text: "New certificate request", unread: true },
     { id: 2, text: "System update completed", unread: false },
@@ -70,9 +71,9 @@ const NavBar = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Original JWT decoding logic to fetch staff details
+  // Updated JWT decoding logic to fetch staff details
   useEffect(() => {
-    const token = localStorage.getItem("adminAccessToken");
+    const token = localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken");
     if (token) {
       try {
         const base64Url = token.split(".")[1];
@@ -80,20 +81,31 @@ const NavBar = () => {
         const payload = JSON.parse(window.atob(base64));
         const userId = payload.user_id;
 
+        console.log("Token payload:", payload);
+
         api
           .get(`/auth/users/${userId}/`)
           .then((response) => {
-            // Use first_name and last_name instead of username
-            const { first_name, last_name } = response.data;
-            const fullName =
-              `${first_name || ""} ${last_name || ""}`.trim() || "Staff";
+            console.log("Staff API Response:", response.data);
+            
+            const { first_name, last_name, username, email } = response.data;
+            // Combine full name with username
+            const fullName = first_name || last_name 
+              ? `${first_name || ""} ${last_name || ""} (@${username})`.trim() 
+              : `Staff (@${username})`;
+            
             setStaffFullName(fullName);
+            setStaffRole("Staff Member"); // Show role on second line
           })
           .catch((error) => {
-            setStaffFullName("Staff"); // Fallback on error
+            console.error("Error fetching staff details:", error);
+            setStaffFullName("Staff");
+            setStaffRole("Staff Member");
           });
       } catch (error) {
+        console.error("Error decoding token:", error);
         setStaffFullName("Staff");
+        setStaffRole("Staff Member");
       }
     }
   }, []);
@@ -170,13 +182,13 @@ const NavBar = () => {
                 <p className="text-sm font-bold text-[#213555] truncate">
                   {staffFullName}
                 </p>
-                <p className="text-xs text-[#213555]">Staff</p>
+                <p className="text-xs text-[#213555]">{staffRole}</p>
               </div>
               <FaChevronDown className="text-gray-500 text-xs" />
             </div>
             {showProfile && (
               <div
-                className="absolute right-0 mt-2 w-[240px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
+                className="absolute right-0 mt-2 w-[255px] bg-white rounded-xl shadow-xl py-3 z-50 border border-gray-100"
                 ref={profileRef}
               >
                 <div className="p-4 border-b">
@@ -190,6 +202,7 @@ const NavBar = () => {
                       <p className="text-sm font-semibold text-[#213555]">
                         {staffFullName}
                       </p>
+                      <p className="text-xs text-gray-500">{staffRole}</p>
                     </div>
                   </div>
                 </div>

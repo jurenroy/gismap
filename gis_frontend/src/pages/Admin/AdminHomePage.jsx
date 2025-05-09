@@ -1147,6 +1147,20 @@ const AdminHomePage = () => {
           </div>
         </div>
 
+        <RequestFormsList
+          filter="All"
+          showSuccessModal={showSuccessModal}
+          setShowSuccessModal={setShowSuccessModal}
+          successMessage={successMessage}
+          setSuccessMessage={setSuccessMessage}
+          onStatusChange={() => {
+            // Refresh the stats
+            fetchStats();
+            // Refresh the activity logs
+            fetchActivityLogs();
+          }}
+        />
+
         {/* Logs Section */}
         <div>
           <div className="flex justify-between items-center mt-20 mb-4">
@@ -1340,20 +1354,6 @@ const AdminHomePage = () => {
           </div>
         </div>
       </div>
-
-      <RequestFormsList
-        filter="All"
-        showSuccessModal={showSuccessModal}
-        setShowSuccessModal={setShowSuccessModal}
-        successMessage={successMessage}
-        setSuccessMessage={setSuccessMessage}
-        onStatusChange={() => {
-          // Refresh the stats
-          fetchStats();
-          // Refresh the activity logs
-          fetchActivityLogs();
-        }}
-      />
 
       <AdminDetailsModal
         isOpen={isModalOpen}

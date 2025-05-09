@@ -10,6 +10,7 @@ import {
   FaTimes,
   FaEnvelope,
   FaEnvelopeOpen,
+  FaEllipsisV,
 } from "react-icons/fa";
 import { API_URL } from "../constants";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
@@ -30,8 +31,10 @@ const StaffRequestFormsList = () => {
   const [selectedForm, setSelectedForm] = useState(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const dropdownPosition = React.useRef({ x: 0, y: 0 });
 
   // Modal configuration
   const [modalConfig, setModalConfig] = useState({
@@ -168,34 +171,42 @@ const StaffRequestFormsList = () => {
     switch (action) {
       case "review": {
         // Only admins can assign staff
-        const token = localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken");
-        axios.get(`${API_URL}/staff/list/`, {
-          headers: { Authorization: `JWT ${token}` }
-        }).then((res) => {
-          // The backend may return either an array or an object with .staff
-          const staffArr = Array.isArray(res.data) ? res.data : (res.data.staff || []);
-          const filteredStaff = staffArr.filter(user => user.role_id === 2);
-          setStaffList(filteredStaff);
-          setSelectedStaffId("");
-          setModalConfig({
-            title: "Assign Staff Reviewer",
-            message: "Select a staff member to assign this request for review:",
-            action: (staffId) => handleReview(formId, staffId),
-            showTextInput: false,
-            staffDropdown: true,
+        const token =
+          localStorage.getItem("adminAccessToken") ||
+          localStorage.getItem("staffAccessToken");
+        axios
+          .get(`${API_URL}/staff/list/`, {
+            headers: { Authorization: `JWT ${token}` },
+          })
+          .then((res) => {
+            // The backend may return either an array or an object with .staff
+            const staffArr = Array.isArray(res.data)
+              ? res.data
+              : res.data.staff || [];
+            const filteredStaff = staffArr.filter((user) => user.role_id === 2);
+            setStaffList(filteredStaff);
+            setSelectedStaffId("");
+            setModalConfig({
+              title: "Assign Staff Reviewer",
+              message:
+                "Select a staff member to assign this request for review:",
+              action: (staffId) => handleReview(formId, staffId),
+              showTextInput: false,
+              staffDropdown: true,
+            });
+            setShowConfirmModal(true);
+          })
+          .catch(() => {
+            setStaffList([]);
+            setModalConfig({
+              title: "Assign Staff Reviewer",
+              message: "Failed to fetch staff list. Please try again.",
+              action: null,
+              showTextInput: false,
+              staffDropdown: false,
+            });
+            setShowConfirmModal(true);
           });
-          setShowConfirmModal(true);
-        }).catch(() => {
-          setStaffList([]);
-          setModalConfig({
-            title: "Assign Staff Reviewer",
-            message: "Failed to fetch staff list. Please try again.",
-            action: null,
-            showTextInput: false,
-            staffDropdown: false,
-          });
-          setShowConfirmModal(true);
-        });
         break;
       }
       case "approve":
@@ -277,6 +288,10 @@ const StaffRequestFormsList = () => {
     handleAction(action, formId);
   };
 
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+  };
+
   const handleApprove = async (requestId) => {
     setProcessingId(requestId);
     try {
@@ -307,7 +322,7 @@ const StaffRequestFormsList = () => {
     try {
       setProcessingId(requestId);
       const token = localStorage.getItem("staffAccessToken");
-      
+
       const response = await axios.post(
         `${API_URL}/admin/request-forms/${requestId}/reject/`,
         { rejection_message: message },
@@ -315,7 +330,7 @@ const StaffRequestFormsList = () => {
           headers: {
             Authorization: `JWT ${token}`,
             "Content-Type": "application/json",
-            Accept: "application/json"
+            Accept: "application/json",
           },
         }
       );
@@ -329,9 +344,9 @@ const StaffRequestFormsList = () => {
     } catch (error) {
       console.error("Reject error:", error);
       toast.error(
-        error.response?.data?.error || 
-        error.response?.data?.detail || 
-        "Failed to reject request form"
+        error.response?.data?.error ||
+          error.response?.data?.detail ||
+          "Failed to reject request form"
       );
     } finally {
       setProcessingId(null);
@@ -357,6 +372,28 @@ const StaffRequestFormsList = () => {
       } catch (error) {
         console.error("Failed to mark form as read:", error);
       }
+    }
+  };
+
+  const handleDropdownClick = (formId, e) => {
+    setActiveDropdown(formId);
+    dropdownPosition.current.x = e.clientX;
+    dropdownPosition.current.y = e.clientY;
+  };
+
+  const handleReadUnread = (formId, isRead) => {
+    try {
+      const token = localStorage.getItem("staffAccessToken");
+      axios.post(
+        `${API_URL}/unread-forms/${formId}/`,
+        {},
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      setRequestForms((prevForms) =>
+        prevForms.map((f) => (f.id === formId ? { ...f, is_read: !isRead } : f))
+      );
+    } catch (error) {
+      console.error("Failed to mark form as read/unread:", error);
     }
   };
 
@@ -390,18 +427,10 @@ const StaffRequestFormsList = () => {
   }, [showSuccessModal]);
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="relative mx-auto px-4 py-8">
       <Toaster position="top-right" />
-      <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
-        <div className="flex items-center space-x-2">
-          <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
-          <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
-            Request Forms
-          </h2>
-        </div>
-      </div>
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-6 flex justify-center">
+        <div className="flex flex-wrap gap-4 p-4">
           {["Under Review", "Released", "Rejected", "All"].map((status) => {
             const statusMap = {
               "Under Review": "on_review",
@@ -420,10 +449,10 @@ const StaffRequestFormsList = () => {
               <div key={status} className="relative">
                 <button
                   onClick={() => setFilter(status)}
-                  className={`px-4 py-2 rounded-md transition-all duration-300 ${
+                  className={`px-6 py-2 rounded-lg transition-all duration-300 ${
                     filter === status
-                      ? "bg-[#213555] text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      ? "bg-[#213555] text-white shadow-md"
+                      : "bg-gray-50 text-gray-700 hover:bg-gray-100"
                   }`}
                 >
                   {status}
@@ -438,196 +467,307 @@ const StaffRequestFormsList = () => {
           })}
         </div>
       </div>
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[60]">
-          <div className="fixed inset-0 bg-black opacity-30"></div>
-          <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
-            <div className="flex items-center justify-center mb-4 text-green-600">
-              <FaCheckCircle className="text-4xl" />
+      <div className="flex flex-col">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center space-x-2">
+            <FaFileAlt className="text-xl sm:text-2xl text-[#213555]" />
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#213555]">
+              Request Forms
+            </h2>
+          </div>
+          <div className="flex items-center space-x-4">
+            <div className="relative transition-all duration-300">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search by name, email, index code, or date and time"
+                className="w-96 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+              />
+              <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
-            <h3 className="text-lg font-medium text-center mb-4">
-              {successMessage}
-            </h3>
           </div>
         </div>
-      )}
+        {activeDropdown !== null && (
+          <div
+            className="fixed z-50"
+            style={{
+              top: dropdownPosition.current.y,
+              left: dropdownPosition.current.x,
+            }}
+          >
+            <div className="dropdown-menu bg-white rounded-md shadow-lg py-1 w-48">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const form = filteredForms.find(
+                    (f) => f.id === activeDropdown
+                  );
+                  if (form) {
+                    handleReadUnread(form.id, form.is_read);
+                  }
+                  setActiveDropdown(null);
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
+              >
+                {filteredForms.find((f) => f.id === activeDropdown)?.is_read ? (
+                  <>
+                    <FaEnvelope className="mr-2" />
+                    Mark as Unread
+                  </>
+                ) : (
+                  <>
+                    <FaEnvelopeOpen className="mr-2" />
+                    Mark as Read
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
-      {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <FaSpinner className="animate-spin text-4xl text-[#213555]" />
-        </div>
-      ) : error ? (
-        <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
-      ) : filteredForms.length === 0 ? (
-        <div className="bg-gray-100 p-6 rounded-md text-center">
-          <p className="text-gray-600">
-            No {filter.toLowerCase()} request forms found.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow-md overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Index Code
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Client Name
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Transaction Type
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Date Submitted
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Status Changed
-                  </th>
-                  <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredForms.map((form) => (
-                  <tr
-                    key={form.id}
-                    onClick={() => handleViewDetails(form)}
-                    className={`border-b hover:bg-gray-50 cursor-pointer ${
-                      form.is_read ? "" : "font-semibold bg-gray-100"
-                    } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
-                  >
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      <div className="flex items-center justify-center space-x-2">
-                        <span
-                          className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
-                            form.status
-                          )}`}
-                        >
-                          {getStatusDisplay(form.status)}
-                        </span>
-                        {!form.is_read && (
-                          <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full ml-2">
-                            New
+        {loading ? (
+          <div className="flex justify-center items-center h-64">
+            <FaSpinner className="animate-spin text-4xl text-[#213555]" />
+          </div>
+        ) : error ? (
+          <div className="bg-red-100 text-red-700 p-4 rounded-md">{error}</div>
+        ) : filteredForms.length === 0 ? (
+          <div className="bg-gray-100 p-6 rounded-md text-center">
+            <p className="text-gray-600">
+              No {filter.toLowerCase()} request forms found.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg shadow-md overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Index Code
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Client Name
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Email
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Transaction Type
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Date Submitted
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Status Changed
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      More
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredForms.map((form) => (
+                    <tr
+                      key={form.id}
+                      onClick={() => handleViewDetails(form)}
+                      className={`border-b hover:bg-gray-50 cursor-pointer ${
+                        form.is_read ? "" : "font-semibold bg-gray-100"
+                      } ${selectedForm?.id === form.id ? "bg-gray-200" : ""}`}
+                    >
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center space-x-2">
+                          <span
+                            className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${getStatusBadgeClass(
+                              form.status
+                            )}`}
+                          >
+                            {getStatusDisplay(form.status)}
                           </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {form.index_code}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {form.user_name || "Unknown User"}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {form.user_email || "Not specified"}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {form.transaction_type || "Not specified"}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {new Date(form.created_at).toLocaleString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      {form.status === "pending"
-                        ? "-"
-                        : new Date(
-                            form.status === "on_review"
-                              ? form.review_date
-                              : form.status === "approved"
-                              ? form.approved_at
-                              : form.status === "rejected"
-                              ? form.rejected_date
-                              : form.created_at
-                          ).toLocaleString("en-US", {
+                          {!form.is_read && (
+                            <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">
+                              New
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.index_code}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.user_name || "Unknown User"}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.user_email || "Not specified"}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.transaction_type || "Not specified"}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {new Date(form.created_at).toLocaleString("en-US", {
                             year: "numeric",
                             month: "long",
                             day: "2-digit",
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-center">
-                      <div className="flex justify-center space-x-2">
-                        {form.status === "on_review" && (
-                          <>
-                            <button
-                              key={`approve-${form.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleActionClick(form.id, "approve");
-                              }}
-                              disabled={processingId === form.id}
-                              className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
-                              title="Approve"
-                            >
-                              {processingId === form.id ? (
-                                <FaSpinner className="animate-spin" />
-                              ) : (
-                                <FaCheck />
-                              )}
-                            </button>
-                            <button
-                              key={`reject-${form.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleActionClick(form.id, "reject");
-                              }}
-                              disabled={processingId === form.id}
-                              className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                              title="Reject Request"
-                            >
-                              {processingId === form.id ? (
-                                <FaSpinner className="animate-spin" />
-                              ) : (
-                                <FaTimes />
-                              )}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div
+                          className={`text-sm ${
+                            !form.is_read ? "text-black-700" : "text-gray-900"
+                          }`}
+                        >
+                          {form.status === "pending"
+                            ? "-"
+                            : new Date(
+                                form.status === "on_review"
+                                  ? form.review_date
+                                  : form.status === "approved"
+                                  ? form.approved_at
+                                  : form.status === "rejected"
+                                  ? form.rejected_date
+                                  : form.created_at
+                              ).toLocaleString("en-US", {
+                                year: "numeric",
+                                month: "long",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div className="flex justify-center space-x-2">
+                          {form.status === "on_review" && (
+                            <>
+                              <button
+                                key={`approve-${form.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleActionClick(form.id, "approve");
+                                }}
+                                disabled={processingId === form.id}
+                                className="text-green-600 hover:text-green-900 disabled:opacity-50 cursor-pointer"
+                                title="Approve"
+                              >
+                                {processingId === form.id ? (
+                                  <FaSpinner className="animate-spin" />
+                                ) : (
+                                  <FaCheck />
+                                )}
+                              </button>
+                              <button
+                                key={`reject-${form.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleActionClick(form.id, "reject");
+                                }}
+                                disabled={processingId === form.id}
+                                className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                                title="Reject"
+                              >
+                                {processingId === form.id ? (
+                                  <FaSpinner className="animate-spin" />
+                                ) : (
+                                  <FaTimes />
+                                )}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap text-center">
+                        <div className="flex justify-center">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDropdownClick(form.id, e);
+                            }}
+                            className="dropdown-trigger text-gray-600 hover:text-gray-800 p-1 rounded-full hover:bg-gray-100"
+                          >
+                            <FaEllipsisV size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
-      {/* Shapefile Detail Popup */}
-      <ShapefileDetailPopup
-        isOpen={isPopupOpen}
-        onClose={handleClosePopup}
-        requestFormId={selectedForm?.id}
-      />
+        )}
+        {/* Shapefile Detail Popup */}
+        <ShapefileDetailPopup
+          isOpen={isPopupOpen}
+          onClose={handleClosePopup}
+          requestFormId={selectedForm?.id}
+        />
 
-      {/* Confirmation Modal for Approve/Reject */}
-      <ConfirmationModal
-        isOpen={showConfirmModal}
-        onClose={handleCloseModal}
-        onConfirm={modalConfig.action}
-        title={modalConfig.title}
-        message={modalConfig.message}
-        showTextInput={modalConfig.showTextInput}
-        textInputLabel={modalConfig.textInputLabel}
-        showFileUpload={modalConfig.showFileUpload}
-        confirmButtonLabel={modalConfig.confirmButtonLabel || "Confirm"}
-      />
+        {/* Confirmation Modal for Approve/Reject */}
+        <ConfirmationModal
+          isOpen={showConfirmModal}
+          onClose={handleCloseModal}
+          onConfirm={modalConfig.action}
+          title={modalConfig.title}
+          message={modalConfig.message}
+          showTextInput={modalConfig.showTextInput}
+          textInputLabel={modalConfig.textInputLabel}
+          showFileUpload={modalConfig.showFileUpload}
+          confirmButtonLabel={modalConfig.confirmButtonLabel}
+        />
+
+        {showSuccessModal && (
+          <div className="fixed inset-0 flex items-center justify-center z-[60]">
+            <div className="fixed inset-0 bg-black opacity-30"></div>
+            <div className="bg-white rounded-lg p-6 relative z-[70] max-w-md w-full mx-4">
+              <div className="flex items-center justify-center mb-4 text-green-600">
+                <FaCheckCircle className="text-4xl" />
+              </div>
+              <h3 className="text-lg font-medium text-center mb-4">
+                {successMessage}
+              </h3>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
