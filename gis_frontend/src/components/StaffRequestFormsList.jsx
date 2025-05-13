@@ -286,95 +286,95 @@ const StaffRequestFormsList = () => {
   };
 
   const handleCertificateToggle = async (documentId) => {
-      try {
-        const token =
-          localStorage.getItem("staffAccessToken") ||
-          localStorage.getItem("adminAccessToken");
-  
-        // Get current state from localStorage or default to false
-        const currentState =
-          localStorage.getItem(`certificate_${documentId}_enabled`) === "true";
-  
-        // New state is opposite of current
-        const newState = !currentState;
-  
-        // Update localStorage and UI immediately
-        localStorage.setItem(`certificate_${documentId}_enabled`, newState);
-  
-        const updateFormState = (prevForms) =>
-          prevForms.map((form) =>
-            form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
-              ? {
-                  ...form,
-                  geo_hazard_certificates: form.geo_hazard_certificates.map(
-                    (cert) =>
-                      cert.id === documentId
-                        ? { ...cert, is_enabled: newState }
-                        : cert
-                  ),
-                }
-              : form
-          );
-  
-        setRequestForms((prev) => updateFormState(prev));
-        setFilteredForms((prev) => updateFormState(prev));
-  
-        // Show optimistic toast
-        toast.success(newState ? "Certificate enabled" : "Certificate disabled");
-  
-        // Make the API call
-        const response = await axios.post(
-          `${API_URL}/geohazard-certificates/${documentId}/toggle/`,
-          {},
-          {
-            headers: {
-              Authorization: `JWT ${token}`,
-            },
-          }
+    try {
+      const token =
+        localStorage.getItem("staffAccessToken") ||
+        localStorage.getItem("adminAccessToken");
+
+      // Get current state from localStorage or default to false
+      const currentState =
+        localStorage.getItem(`certificate_${documentId}_enabled`) === "true";
+
+      // New state is opposite of current
+      const newState = !currentState;
+
+      // Update localStorage and UI immediately
+      localStorage.setItem(`certificate_${documentId}_enabled`, newState);
+
+      const updateFormState = (prevForms) =>
+        prevForms.map((form) =>
+          form.geo_hazard_certificates?.some((cert) => cert.id === documentId)
+            ? {
+                ...form,
+                geo_hazard_certificates: form.geo_hazard_certificates.map(
+                  (cert) =>
+                    cert.id === documentId
+                      ? { ...cert, is_enabled: newState }
+                      : cert
+                ),
+              }
+            : form
         );
-  
-        if (response.status === 200) {
-          const updatedCertificate = response.data;
-  
-          // If server state doesn't match our local state, revert
-          if (updatedCertificate.is_enabled !== newState) {
-            // Update localStorage and UI to match server
-            localStorage.setItem(
-              `certificate_${documentId}_enabled`,
-              updatedCertificate.is_enabled
-            );
-  
-            const revertFormState = (prevForms) =>
-              prevForms.map((form) =>
-                form.geo_hazard_certificates?.some(
-                  (cert) => cert.id === documentId
-                )
-                  ? {
-                      ...form,
-                      geo_hazard_certificates: form.geo_hazard_certificates.map(
-                        (cert) =>
-                          cert.id === documentId
-                            ? {
-                                ...cert,
-                                is_enabled: updatedCertificate.is_enabled,
-                              }
-                            : cert
-                      ),
-                    }
-                  : form
-              );
-  
-            setRequestForms((prev) => revertFormState(prev));
-            setFilteredForms((prev) => revertFormState(prev));
-  
-            // Show revert toast
-            toast.info("Reverting to server state");
-          }
+
+      setRequestForms((prev) => updateFormState(prev));
+      setFilteredForms((prev) => updateFormState(prev));
+
+      // Show optimistic toast
+      toast.success(newState ? "Certificate enabled" : "Certificate disabled");
+
+      // Make the API call
+      const response = await axios.post(
+        `${API_URL}/geohazard-certificates/${documentId}/toggle/`,
+        {},
+        {
+          headers: {
+            Authorization: `JWT ${token}`,
+          },
         }
-      } catch (error) {
-        toast.error("Failed to update certificate status");
+      );
+
+      if (response.status === 200) {
+        const updatedCertificate = response.data;
+
+        // If server state doesn't match our local state, revert
+        if (updatedCertificate.is_enabled !== newState) {
+          // Update localStorage and UI to match server
+          localStorage.setItem(
+            `certificate_${documentId}_enabled`,
+            updatedCertificate.is_enabled
+          );
+
+          const revertFormState = (prevForms) =>
+            prevForms.map((form) =>
+              form.geo_hazard_certificates?.some(
+                (cert) => cert.id === documentId
+              )
+                ? {
+                    ...form,
+                    geo_hazard_certificates: form.geo_hazard_certificates.map(
+                      (cert) =>
+                        cert.id === documentId
+                          ? {
+                              ...cert,
+                              is_enabled: updatedCertificate.is_enabled,
+                            }
+                          : cert
+                    ),
+                  }
+                : form
+            );
+
+          setRequestForms((prev) => revertFormState(prev));
+          setFilteredForms((prev) => revertFormState(prev));
+
+          // Show revert toast
+          toast.info("Reverting to server state");
+        }
       }
-    };
+    } catch (error) {
+      toast.error("Failed to update certificate status");
+    }
+  };
 
   const handleActionClick = async (formId, action) => {
     handleAction(action, formId);
@@ -519,7 +519,7 @@ const StaffRequestFormsList = () => {
   }, [showSuccessModal]);
 
   return (
-    <div className="relative mx-auto px-4 py-8">
+    <div className="relative mx-auto py-8">
       <Toaster position="top-right" />
       <div className="mb-6 flex justify-center">
         <div className="flex flex-wrap gap-4 p-4">
@@ -660,9 +660,8 @@ const StaffRequestFormsList = () => {
                     <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
-                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                      More
-                    </th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
+                    <th className="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -859,7 +858,6 @@ const StaffRequestFormsList = () => {
                               />
                             </div>
                           )}
-
                         </div>
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap text-center">

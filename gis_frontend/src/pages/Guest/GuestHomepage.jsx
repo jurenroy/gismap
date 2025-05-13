@@ -530,7 +530,7 @@ export default function GuestHomepage() {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Company Name
+                        Proponent/Company Name
                       </label>
                       <input
                         type="text"

@@ -40,7 +40,7 @@ export default function StaffGuestOrders() {
         `${BASE_URL}/api/guest-orders/${orderId}/details/`,
         {
           headers: {
-            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            Authorization: `JWT ${localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken")}`,
           },
         }
       );
@@ -81,7 +81,7 @@ export default function StaffGuestOrders() {
     try {
       const response = await fetch(`${BASE_URL}/api/guest-orders/`, {
         headers: {
-          Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+          Authorization: `JWT ${ localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken")}`,
         },
       });
       if (!response.ok) throw new Error("Failed to fetch guest orders");
@@ -116,7 +116,7 @@ export default function StaffGuestOrders() {
         {
           method: "POST",
           headers: {
-            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            Authorization: `JWT ${localStorage.getItem("staffAccessToken")}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -139,7 +139,7 @@ export default function StaffGuestOrders() {
         await fetch(`${BASE_URL}/api/guest-orders/${orderId}/`, {
           method: "PATCH",
           headers: {
-            Authorization: `JWT ${localStorage.getItem("adminAccessToken")}`,
+            Authorization: `JWT ${ localStorage.getItem("adminAccessToken") || localStorage.getItem("staffAccessToken")}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -382,109 +382,120 @@ export default function StaffGuestOrders() {
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {displayedOrders.map((order) => (
-                        <tr
-                          key={order.id}
-                          className={`hover:bg-gray-50 transition-colors ${
-                            order.is_done ? "bg-gray-100" : "bg-white"
-                          }`}
-                        >
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div
-                              className={`text-sm font-medium ${
-                                order.is_done
-                                  ? "text-gray-500"
-                                  : "text-gray-900"
-                              }`}
-                            >
-                              {order.first_name} {order.last_name}
-                            </div>
-                            <div
-                              className={`text-sm ${
-                                order.is_done
-                                  ? "text-gray-400"
-                                  : "text-gray-500"
-                              }`}
-                            >
-                              {order.email}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                            <span
-                              className={
-                                order.is_done
-                                  ? "text-gray-500"
-                                  : "text-gray-900"
-                              }
-                            >
-                              {order.title}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
-                            <span
-                              className={
-                                order.is_done
-                                  ? "text-gray-500"
-                                  : "text-green-600"
-                              }
-                            >
-                              ₱{Number(order.order_total).toLocaleString()}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div
-                              className={`text-sm font-medium ${
-                                order.is_done
-                                  ? "text-gray-500"
-                                  : "text-gray-900"
-                              }`}
-                            >
-                              {order.payment_method}
-                            </div>
-                            <div
-                              className={`text-sm ${
-                                order.is_done
-                                  ? "text-gray-400"
-                                  : "text-gray-500"
-                              }`}
-                            >
-                              {order.payment_reference}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
-                            <span
-                              className={
-                                order.is_done
-                                  ? "text-gray-400"
-                                  : "text-gray-500"
-                              }
-                            >
-                              {order.created_at &&
-                                new Date(order.created_at).toLocaleString(
-                                  "en-US",
-                                  {
-                                    month: "long",
-                                    day: "numeric",
-                                    year: "numeric",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: true,
-                                  }
-                                )}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div className="flex items-center justify-center space-x-2">
-                              <button
-                                onClick={() => openModal(order)}
-                                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
-                              >
-                                View Details
-                              </button>
-                            </div>
+                      {displayedOrders.length === 0 ? (
+                        <tr>
+                          <td
+                            className="px-6 py-6 text-center text-gray-400 text-lg"
+                            colSpan={6}
+                          >
+                            No orders found.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        displayedOrders.map((order) => (
+                          <tr
+                            key={order.id}
+                            className={`hover:bg-gray-50 transition-colors ${
+                              order.is_done ? "bg-gray-100" : "bg-white"
+                            }`}
+                          >
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div
+                                className={`text-sm font-medium ${
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }`}
+                              >
+                                {order.first_name} {order.last_name}
+                              </div>
+                              <div
+                                className={`text-sm ${
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }`}
+                              >
+                                {order.email}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }
+                              >
+                                {order.title}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-green-600"
+                                }
+                              >
+                                ₱{Number(order.order_total).toLocaleString()}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div
+                                className={`text-sm font-medium ${
+                                  order.is_done
+                                    ? "text-gray-500"
+                                    : "text-gray-900"
+                                }`}
+                              >
+                                {order.payment_method}
+                              </div>
+                              <div
+                                className={`text-sm ${
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }`}
+                              >
+                                {order.payment_reference}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                              <span
+                                className={
+                                  order.is_done
+                                    ? "text-gray-400"
+                                    : "text-gray-500"
+                                }
+                              >
+                                {order.created_at &&
+                                  new Date(order.created_at).toLocaleString(
+                                    "en-US",
+                                    {
+                                      month: "long",
+                                      day: "numeric",
+                                      year: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: true,
+                                    }
+                                  )}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-center">
+                              <div className="flex items-center justify-center space-x-2">
+                                <button
+                                  onClick={() => openModal(order)}
+                                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md bg-[#213555] text-white hover:bg-[#213555]/80 transition-colors duration-200"
+                                >
+                                  View Details
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )))
+                      }
                     </tbody>
                   </table>
                 </div>
