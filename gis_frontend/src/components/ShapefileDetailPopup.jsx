@@ -664,6 +664,19 @@ const ShapefileDetailPopup = ({
     };
   }, []);
 
+  // --- Prevent background scroll when popup is open ---
+  useEffect(() => {
+    if (isOpen) {
+      // Add a class to body to prevent scroll (robust for multiple modals)
+      document.body.classList.add("no-scroll-popup");
+    } else {
+      document.body.classList.remove("no-scroll-popup");
+    }
+    return () => {
+      document.body.classList.remove("no-scroll-popup");
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (

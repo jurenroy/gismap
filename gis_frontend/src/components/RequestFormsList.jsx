@@ -38,6 +38,15 @@ const RequestFormsList = ({
   const [filter, setFilter] = useState("Pending");
   // --- Existing state and logic follows here ---
 
+  // Mapping from tab display name to backend status value
+  const filterToStatus = {
+    "Pending": "pending",
+    "Under Review": "on_review",
+    "Released": "approved",
+    "Rejected": "rejected",
+    "All": null
+  };
+
   const [requestForms, setRequestForms] = useState([]);
   const [filteredForms, setFilteredForms] = useState([]);
   const [staffList, setStaffList] = useState([]);
@@ -140,9 +149,10 @@ const RequestFormsList = ({
 
   useEffect(() => {
     // First filter by status
+    const statusValue = filterToStatus[filter];
     const statusFiltered = requestForms.filter(
       (form) =>
-        form.status === filter.toLowerCase().replace(" ", "_") ||
+        (statusValue ? form.status === statusValue : true) ||
         filter === "All"
     );
 
@@ -253,6 +263,14 @@ const RequestFormsList = ({
                   id: form.approved_by_id,
                   name: form.approved_by_name || "Unknown Staff",
                   username: form.approved_by_username,
+                }
+              : null,
+          rejected_by:
+            form.status === "rejected"
+              ? {
+                  id: form.rejected_by_id,
+                  name: form.rejected_by_name,
+                  username: form.rejected_by_username,
                 }
               : null,
           geo_hazard_certificates: processedCertificates,
@@ -520,10 +538,10 @@ const RequestFormsList = ({
             form.status === "rejected"
               ? {
                   id: form.rejected_by_id,
-                  name: form.rejected_by_name || "Unknown Staff",
+                  name: form.rejected_by_name,
                   username: form.rejected_by_username,
-                }
-              : null,
+                  }
+                : null,
           review_documents: form.geo_hazard_certificates || [],
           is_read: form.is_read || false,
           read_by: form.read_by || [],
@@ -985,18 +1003,13 @@ const RequestFormsList = ({
         </div>
         <div className="flex flex-wrap gap-4">
           {["Pending", "Under Review", "Released", "Rejected", "All"].map((status) => {
-            const statusMap = {
-              "Pending": "pending",
-              "Under Review": "on_review",
-              "Released": "approved",
-              "Rejected": "rejected"
-            };
             let count = 0;
             if (status === "All") {
               count = requestForms.filter((f) => !f.is_read).length;
             } else {
+              const statusValue = filterToStatus[status];
               count = requestForms.filter(
-                (f) => f.status === statusMap[status] && !f.is_read
+                (f) => f.status === statusValue && !f.is_read
               ).length;
             }
             return (

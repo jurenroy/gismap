@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Prevent body scroll when popup/modal is open */
+.no-scroll-popup {
+  overflow: hidden !important;
+  height: 100vh !important;
+  position: relative;
+}
+
 /* Clear Dropdown Styles */
 .clear-dropdown-container {
   position: relative;
