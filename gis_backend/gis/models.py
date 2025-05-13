@@ -78,7 +78,6 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=11, default="")
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True)
-    assigned_transaction_types = models.JSONField(default=list, blank=True, help_text="List of transaction types this staff member can handle")
 
     def save(self, *args, **kwargs):
         # Log the incoming data
