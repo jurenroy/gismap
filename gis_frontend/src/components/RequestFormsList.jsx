@@ -19,6 +19,7 @@ import {
   FaEllipsisV,
   FaEnvelope,
   FaEnvelopeOpen,
+  FaUser,
 } from "react-icons/fa";
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import { toast, Toaster } from "react-hot-toast";
@@ -962,7 +963,7 @@ const RequestFormsList = ({
   const handleDropdownClick = (formId, event) => {
     const rect = event.target.getBoundingClientRect();
     dropdownPosition.current = {
-      x: rect.left + rect.width,
+      x: rect.left - 192, // Position to the left (w-48 = 12rem = 192px)
       y: rect.top + rect.height,
     };
     setActiveDropdown(activeDropdown === formId ? null : formId);
@@ -1128,7 +1129,7 @@ const RequestFormsList = ({
       </div>
       {activeDropdown !== null && (
         <div
-          className="fixed z-50"
+          className="fixed z-80"
           style={{
             top: dropdownPosition.current.y,
             left: dropdownPosition.current.x,
@@ -1171,7 +1172,7 @@ const RequestFormsList = ({
                   handleOpenReassignModal(activeDropdown);
                 }}
               >
-                <FaEllipsisV className="mr-2" />
+                <FaUser className="mr-2" />
                 Re-assign Staff
               </button>
             )}
