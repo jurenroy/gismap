@@ -23,6 +23,7 @@ import {
 import ShapefileDetailPopup from "./ShapefileDetailPopup";
 import { toast, Toaster } from "react-hot-toast";
 import ConfirmationModal from "./ConfirmationModal";
+import StaffReassignmentModal from "./StaffReassignmentModal";
 import Switch from "react-switch";
 
 const RequestFormsList = ({
@@ -35,9 +36,38 @@ const RequestFormsList = ({
   addActivityLog,
   onStatusChange,
 }) => {
-  const [filter, setFilter] = useState("Pending");
-  // --- Existing state and logic follows here ---
+  // --- Staff reassignment handler ---
+  const handleReassignStaff = async (formId, staffId) => {
+    try {
+      // Ensure staffId is properly formatted (as a number if needed)
+      const staffIdValue = parseInt(staffId, 10);
+      
+      if (!staffIdValue || isNaN(staffIdValue)) {
+        toast.error("Invalid staff ID");
+        return;
+      }
+      
+      console.log("Sending reassignment request with:", { formId, staff_id: staffIdValue });
+      
+      const token = localStorage.getItem("adminAccessToken");
+      const response = await axios.post(
+        `${API_URL}/admin/request-forms/${formId}/assign-staff/`,
+        { staff_id: staffIdValue },
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      
+      console.log("Reassignment response:", response.data);
+      toast.success("Staff reassigned successfully");
+      await fetchRequestForms(); // refresh list
+      setShowReassignModal(false);
+    } catch (error) {
+      console.error("Error reassigning staff:", error.response?.data || error.message || error);
+      toast.error(`Failed to reassign staff: ${error.response?.data?.error || error.message || "Unknown error"}`);
+    }
+  };
 
+  // --- Existing state and logic follows here ---
+  const [filter, setFilter] = useState("Pending");
   // Mapping from tab display name to backend status value
   const filterToStatus = {
     "Pending": "pending",
@@ -99,6 +129,8 @@ const RequestFormsList = ({
 
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [showReassignModal, setShowReassignModal] = useState(false);
+  const [reassignFormId, setReassignFormId] = useState(null);
   const [modalConfig, setModalConfig] = useState({
     title: "",
     message: "",
@@ -426,8 +458,57 @@ const RequestFormsList = ({
         });
         setShowConfirmModal(true);
         break;
+      case "reassign": {
+        // Only admins can reassign staff
+        const token =
+          localStorage.getItem("adminAccessToken") ||
+          localStorage.getItem("staffAccessToken");
+        axios
+          .get(`${API_URL}/staff/list/`, {
+            headers: { Authorization: `JWT ${token}` },
+          })
+          .then((res) => {
+            const staffArr = Array.isArray(res.data)
+              ? res.data
+              : res.data.staff || [];
+            const filteredStaff = staffArr.filter((user) => user.role_id === 2);
+            setStaffList(filteredStaff);
+            setSelectedStaffId("");
+            setReassignFormId(formId);
+            setShowReassignModal(true);
+          })
+          .catch(() => {
+            setStaffList([]);
+            toast.error("Failed to fetch staff list. Please try again.");
+          });
+        break;
+      }
       default:
         break;
+    }
+  };
+
+  const handleOpenReassignModal = async (formId) => {
+    try {
+      const token =
+        localStorage.getItem("adminAccessToken") ||
+        localStorage.getItem("staffAccessToken");
+      
+      const response = await axios.get(`${API_URL}/staff/list/`, {
+        headers: { Authorization: `JWT ${token}` },
+      });
+      
+      const staffArr = Array.isArray(response.data)
+        ? response.data
+        : response.data.staff || [];
+      const filteredStaff = staffArr.filter((user) => user.role_id === 2);
+      
+      setStaffList(filteredStaff);
+      setReassignFormId(formId);
+      setShowReassignModal(true);
+    } catch (error) {
+      console.error("Error fetching staff list:", error);
+      toast.error("Failed to fetch staff list");
     }
   };
 
@@ -538,10 +619,10 @@ const RequestFormsList = ({
             form.status === "rejected"
               ? {
                   id: form.rejected_by_id,
-                  name: form.rejected_by_name,
+                  name: form.rejected_by_name || "Unknown Staff",
                   username: form.rejected_by_username,
-                  }
-                : null,
+                }
+              : null,
           review_documents: form.geo_hazard_certificates || [],
           is_read: form.is_read || false,
           read_by: form.read_by || [],
@@ -1077,6 +1158,23 @@ const RequestFormsList = ({
                 </>
               )}
             </button>
+            {/* Staff reassignment dropdown for admins */}
+            {localStorage.getItem("adminAccessToken") && (
+              <div className="border-t border-gray-100 my-1"></div>
+            )}
+            {localStorage.getItem("adminAccessToken") && (
+              <button
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveDropdown(null);
+                  handleOpenReassignModal(activeDropdown);
+                }}
+              >
+                <FaEllipsisV className="mr-2" />
+                Re-assign Staff
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1095,6 +1193,15 @@ const RequestFormsList = ({
         staffList={staffList}
         selectedStaffId={selectedStaffId}
         setSelectedStaffId={setSelectedStaffId}
+      />
+
+      {/* Staff Reassignment Modal */}
+      <StaffReassignmentModal
+        isOpen={showReassignModal}
+        onClose={() => setShowReassignModal(false)}
+        onConfirm={handleReassignStaff}
+        staffList={staffList}
+        formId={reassignFormId}
       />
 
       {/* Success Modal */}

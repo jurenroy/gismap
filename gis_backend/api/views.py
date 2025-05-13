@@ -3348,3 +3348,21 @@ class GeoHazardCertificateToggleView(APIView):
                 {"error": "Certificate not found"}, 
                 status=status.HTTP_404_NOT_FOUND
             )
+            
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def assign_staff(request, form_id):
+    print("assign_staff payload:", request.data)
+    staff_id = request.data.get('staff_id')
+    if not staff_id:
+        return Response({'error': 'staff_id is required'}, status=400)
+    try:
+        form = RequestForm.objects.get(id=form_id)
+        staff = User.objects.get(id=staff_id)
+        form.reviewing_staff = staff
+        form.save()
+        return Response({'message': 'Staff reassigned successfully'})
+    except RequestForm.DoesNotExist:
+        return Response({'error': 'Request form not found'}, status=404)
+    except User.DoesNotExist:
+        return Response({'error': 'Staff user not found'}, status=404)

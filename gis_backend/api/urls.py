@@ -41,7 +41,8 @@ from .views import (
     SendGuestOrderEmailView,
     GeoHazardCertificateToggleView,
     StaffListView,
-    StaffRequestFormsView
+    StaffRequestFormsView,
+    assign_staff
 )
 
 router = DefaultRouter()
@@ -96,6 +97,7 @@ urlpatterns = [
 
     # Admin request forms
     path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
+    path('admin/request-forms/<int:form_id>/assign-staff/', assign_staff, name='assign-staff'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
     
