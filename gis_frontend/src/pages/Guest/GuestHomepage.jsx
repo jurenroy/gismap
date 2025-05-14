@@ -384,7 +384,7 @@ export default function GuestHomepage() {
               <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                 <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex justify-between items-start mb-4">
-                    <h2 className="text-2xl font-bold text-gray-900">Shopping Cart</h2>
+                    <h2 className="text-2xl font-bold text-gray-900">Order List</h2>
                     <button
                       onClick={() => setIsCartOpen(false)}
                       className="text-gray-500 hover:text-gray-700"
@@ -394,7 +394,7 @@ export default function GuestHomepage() {
                   </div>
 
                   {cartItems.length === 0 ? (
-                    <p className="text-gray-600 text-center py-8">Your cart is empty</p>
+                    <p className="text-gray-600 text-center py-8">Your order list is empty</p>
                   ) : (
                     <>
                       <div className="space-y-4">
@@ -435,7 +435,7 @@ export default function GuestHomepage() {
                             onClick={() => setIsCartOpen(false)}
                             className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
                           >
-                            Continue Shopping
+                            Continue Ordering
                           </button>
                           <button
                             onClick={() => {
@@ -804,7 +804,7 @@ export default function GuestHomepage() {
                       }}
                       className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
                     >
-                      Add to Cart
+                      Add Order
                     </button>
                   </div>
                 </div>
