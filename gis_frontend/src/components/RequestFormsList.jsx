@@ -844,7 +844,7 @@ const RequestFormsList = ({
           form.approved_by?.name || form.approved_by_name || "Unknown Staff"
         })`;
       case "rejected":
-        return `Rejected (By: ${form.rejected_by?.name || "Unknown Staff"})`; //DIRI I CHANGE ANG TEXT HAAAAA
+        return `Withhold (By: ${form.rejected_by?.name || "Unknown Staff"})`; //DIRI I CHANGE ANG TEXT HAAAAA
       default:
         return form.status;
     }
@@ -868,7 +868,7 @@ const RequestFormsList = ({
       case "approved":
         return "Approved";
       case "rejected":
-        return "Rejected";
+        return "Lacking";
       case "on_review":
         return "On Review";
       default:
@@ -1084,7 +1084,7 @@ const RequestFormsList = ({
           <h2 className="text-2xl font-bold text-[#213555]">Request Forms</h2>
         </div>
         <div className="flex flex-wrap gap-4">
-          {["Pending", "Under Review", "Released", "Rejected", "All"].map((status) => {
+          {["Pending", "Under Review", "Released", "Lacking", "All"].map((status) => {
             let count = 0;
             if (status === "All") {
               count = requestForms.filter((f) => !f.is_read).length;
@@ -1160,10 +1160,14 @@ const RequestFormsList = ({
               )}
             </button>
             {/* Staff reassignment dropdown for admins */}
-            {localStorage.getItem("adminAccessToken") && (
+            {localStorage.getItem("adminAccessToken") && 
+              filteredForms.find((f) => f.id === activeDropdown)?.status &&
+              ["pending", "on_review"].includes(filteredForms.find((f) => f.id === activeDropdown)?.status) && (
               <div className="border-t border-gray-100 my-1"></div>
             )}
-            {localStorage.getItem("adminAccessToken") && (
+            {localStorage.getItem("adminAccessToken") && 
+              filteredForms.find((f) => f.id === activeDropdown)?.status &&
+              ["pending", "on_review"].includes(filteredForms.find((f) => f.id === activeDropdown)?.status) && (
               <button
                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
                 onClick={(e) => {
@@ -1447,7 +1451,7 @@ const RequestFormsList = ({
                             {form.status === "rejected" && (
                               <div className="mt-2">
                                 <p className="text-sm text-red-500 font-semibold">
-                                  Rejected
+                                  LACKING
                                 </p>
                               </div>
                             )}

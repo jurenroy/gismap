@@ -121,7 +121,7 @@ const StaffRequestFormsList = () => {
       case "approved":
         return "Released";
       case "rejected":
-        return "Rejected";
+        return "Lacking";
       default:
         return status;
     }
@@ -467,11 +467,29 @@ const StaffRequestFormsList = () => {
     }
   };
 
-  const handleDropdownClick = (formId, e) => {
-    setActiveDropdown(formId);
-    dropdownPosition.current.x = e.clientX;
-    dropdownPosition.current.y = e.clientY;
+  const handleDropdownClick = (formId, event) => {
+    const rect = event.target.getBoundingClientRect();
+    dropdownPosition.current = {
+      x: rect.left - 192, // Position to the left (w-48 = 12rem = 192px)
+      y: rect.top + rect.height,
+    };
+    setActiveDropdown(activeDropdown === formId ? null : formId);
   };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        !event.target.closest(".dropdown-menu") &&
+        !event.target.closest(".dropdown-trigger")
+      ) {
+        setActiveDropdown(null);
+      }
+    };
+
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, []);
 
   const handleReadUnread = (formId, isRead) => {
     try {
@@ -523,7 +541,7 @@ const StaffRequestFormsList = () => {
       <Toaster position="top-right" />
       <div className="mb-6 flex justify-center">
         <div className="flex flex-wrap gap-4 p-4">
-          {["Under Review", "Released", "Rejected", "All"].map((status) => {
+          {["Under Review", "Released", "Lacking", "All"].map((status) => {
             const statusMap = {
               "Under Review": "on_review",
               Released: "approved",
@@ -827,7 +845,7 @@ const StaffRequestFormsList = () => {
                           {form.status === "rejected" && (
                             <div className="mt-2">
                               <p className="text-sm text-red-500 font-semibold">
-                                Rejected
+                                LACKING
                               </p>
                             </div>
                           )}

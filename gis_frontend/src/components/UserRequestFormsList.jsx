@@ -150,7 +150,7 @@ const UserRequestFormsList = ({ userId }) => {
     const statusMap = {
       pending: "Pending",
       approved: "Released",
-      rejected: "Rejected",
+      rejected: "Lacking",
       on_review: "Under Review",
     };
     return statusMap[status] || status;
@@ -286,7 +286,7 @@ const UserRequestFormsList = ({ userId }) => {
                       {form.status === "pending"
                         ? "Waiting for Review"
                         : form.status === "rejected"
-                        ? "Rejected"
+                        ? "Lacking"
                         : form.status === "on_review"
                         ? "Under Review"
                         : "Processing"}
