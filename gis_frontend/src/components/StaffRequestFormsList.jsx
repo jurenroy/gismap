@@ -132,8 +132,8 @@ const StaffRequestFormsList = () => {
     let statusFiltered = requestForms;
     const statusMap = {
       "Under Review": "on_review",
-      Released: "approved",
-      Rejected: "rejected",
+      "Released": "approved",
+      "Lacking": "rejected",
     };
     if (filter !== "All") {
       statusFiltered = requestForms.filter(
@@ -544,8 +544,8 @@ const StaffRequestFormsList = () => {
           {["Under Review", "Released", "Lacking", "All"].map((status) => {
             const statusMap = {
               "Under Review": "on_review",
-              Released: "approved",
-              Rejected: "rejected",
+              "Released": "approved",
+              "Lacking": "rejected",
             };
             let count = 0;
             if (status === "All") {

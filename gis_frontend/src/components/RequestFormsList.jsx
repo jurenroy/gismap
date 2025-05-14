@@ -74,7 +74,7 @@ const RequestFormsList = ({
     "Pending": "pending",
     "Under Review": "on_review",
     "Released": "approved",
-    "Rejected": "rejected",
+    "Lacking": "rejected",
     "All": null
   };
 
