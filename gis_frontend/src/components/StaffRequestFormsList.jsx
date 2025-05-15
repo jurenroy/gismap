@@ -332,11 +332,11 @@ const StaffRequestFormsList = () => {
         break;
       case "reject":
         setModalConfig({
-          title: "Confirm Rejection",
-          message: "Please provide a reason for rejection:",
+          title: "Confirm Disapproval",
+          message: "Please provide a reason for disapproval:",
           action: (message) => handleReject(formId, message),
           showTextInput: true,
-          textInputLabel: "Rejection Message",
+          textInputLabel: "Disapproval Message",
         });
         setShowConfirmModal(true);
         break;
@@ -468,7 +468,7 @@ const StaffRequestFormsList = () => {
 
   const handleReject = async (requestId, message) => {
     if (!message?.trim()) {
-      toast.error("Please provide a rejection reason");
+      toast.error("Please provide a disapproval reason");
       return;
     }
     try {
@@ -498,7 +498,7 @@ const StaffRequestFormsList = () => {
       toast.error(
         error.response?.data?.error ||
           error.response?.data?.detail ||
-          "Failed to reject request form"
+          "Failed to disapprove request form"
       );
     } finally {
       setProcessingId(null);
@@ -871,7 +871,7 @@ const StaffRequestFormsList = () => {
                                 }}
                                 disabled={processingId === form.id}
                                 className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                                title="Reject"
+                                title="Disapprove"
                               >
                                 {processingId === form.id ? (
                                   <FaSpinner className="animate-spin" />
@@ -956,7 +956,9 @@ const StaffRequestFormsList = () => {
                                 }
                                 onColor="#34C759"
                                 offColor="#dc3545"
-                                handleDiameter={20}
+                                handleDiameter={15}
+                                width={35}
+                                height={20}
                                 className="react-switch"
                               />
                             </div>
