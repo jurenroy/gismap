@@ -119,9 +119,9 @@ const StaffRequestFormsList = () => {
       case "on_review":
         return "Under Review";
       case "approved":
-        return "Released";
+        return "Approved";
       case "rejected":
-        return "Lacking";
+        return "Disapproved";
       default:
         return status;
     }
@@ -132,8 +132,8 @@ const StaffRequestFormsList = () => {
     let statusFiltered = requestForms;
     const statusMap = {
       "Under Review": "on_review",
-      "Released": "approved",
-      "Lacking": "rejected",
+      "Approved": "approved",
+      "Disapproved": "rejected",
     };
     if (filter !== "All") {
       statusFiltered = requestForms.filter(
@@ -541,11 +541,11 @@ const StaffRequestFormsList = () => {
       <Toaster position="top-right" />
       <div className="mb-6 flex justify-center">
         <div className="flex flex-wrap gap-4 p-4">
-          {["Under Review", "Released", "Lacking", "All"].map((status) => {
+          {["Under Review", "Approved", "Disapproved", "All"].map((status) => {
             const statusMap = {
               "Under Review": "on_review",
-              "Released": "approved",
-              "Lacking": "rejected",
+              "Approved": "approved",
+              "Disapproved": "rejected",
             };
             let count = 0;
             if (status === "All") {
@@ -845,7 +845,7 @@ const StaffRequestFormsList = () => {
                           {form.status === "rejected" && (
                             <div className="mt-2">
                               <p className="text-sm text-red-500 font-semibold">
-                                LACKING
+                                Disapproved
                               </p>
                             </div>
                           )}

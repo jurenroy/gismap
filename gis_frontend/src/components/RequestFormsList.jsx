@@ -73,8 +73,8 @@ const RequestFormsList = ({
   const filterToStatus = {
     "Pending": "pending",
     "Under Review": "on_review",
-    "Released": "approved",
-    "Lacking": "rejected",
+    "Approved": "approved",
+    "Disapproved": "rejected",
     "All": null
   };
 
@@ -840,11 +840,11 @@ const RequestFormsList = ({
       case "on_review":
         return `On Review (By: ${form.reviewer?.name || "Unknown"})`;
       case "approved":
-        return `Released (By: ${
+        return `Approved (By: ${
           form.approved_by?.name || form.approved_by_name || "Unknown Staff"
         })`;
       case "rejected":
-        return `Withhold (By: ${form.rejected_by?.name || "Unknown Staff"})`; //DIRI I CHANGE ANG TEXT HAAAAA
+        return `Disapproved (By: ${form.rejected_by?.name || "Unknown Staff"})`;
       default:
         return form.status;
     }
@@ -868,7 +868,7 @@ const RequestFormsList = ({
       case "approved":
         return "Approved";
       case "rejected":
-        return "Lacking";
+        return "Disapproved";
       case "on_review":
         return "On Review";
       default:
@@ -1084,7 +1084,7 @@ const RequestFormsList = ({
           <h2 className="text-2xl font-bold text-[#213555]">Request Forms</h2>
         </div>
         <div className="flex flex-wrap gap-4">
-          {["Pending", "Under Review", "Released", "Lacking", "All"].map((status) => {
+          {["Pending", "Under Review", "Approved", "Disapproved", "All"].map((status) => {
             let count = 0;
             if (status === "All") {
               count = requestForms.filter((f) => !f.is_read).length;
@@ -1451,7 +1451,7 @@ const RequestFormsList = ({
                             {form.status === "rejected" && (
                               <div className="mt-2">
                                 <p className="text-sm text-red-500 font-semibold">
-                                  LACKING
+                                  Disapproved
                                 </p>
                               </div>
                             )}

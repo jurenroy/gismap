@@ -74,19 +74,66 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
             message = f"""
             <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
                 <div style="background-color: #fef2f2; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
-                    <h2 style="color: #b91c1c; font-size: 24px; font-weight: 600; margin: 0;">Request Rejected</h2>
+                    <h2 style="color: #b91c1c; font-size: 24px; font-weight: 600; margin: 0;">Request Disapproved</h2>
                 </div>
                 
                 <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
-                    Your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been <span style="color: #b91c1c; font-weight: 600;">REJECTED</span>.
+                    Your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been <span style="color: #b91c1c; font-weight: 600;">DISAPPROVED</span>.
                 </p>
                 
                 <div style="background-color: #fef2f2; border-left: 4px solid #b91c1c; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
                     <p style="margin: 0; color: #374151;">
-                        <span style="font-weight: 600;">Reason for rejection:</span><br>
+                        <span style="font-weight: 600;">Reason for disapproval:</span><br>
                         <span style="color: #6b7280;">{remarks if remarks else 'No specific reason provided'}</span>
                     </p>
                 </div>
+                
+                <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px;">
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Need assistance?</p>
+                    <p style="color: #6b7280; margin: 0 0 16px;">If you have any questions, please contact our support team.</p>
+                    <p style="font-weight: 600; color: #374151; margin: 0 0 8px;">Mines and Geosciences Bureau Region X</p>
+                    <p style="margin: 0 0 4px;"><a href="mailto:region10@mgb.gov.ph" style="color: #2563eb; text-decoration: none;">region10@mgb.gov.ph</a></p>
+                    <p style="color: #6b7280; margin: 0;">(088) 856-2110 / (088) 856-1331</p>
+                </div>
+                
+                <div style="margin: 24px 0 0; text-align: left;">
+                    <p style="color: #374151; font-size: 16px; margin: 0;">
+                        <span style="font-weight: 600;">Best regards,</span><br>
+                        <span style="font-weight: 700; font-size: 18px; color: #1f2937;">DENR-MGB X GeoHub</span>
+                    </p>
+                </div>
+            </div>
+            """
+        elif status.lower() == 'reassigned':
+            # Parse the remarks which should contain both previous and new staff names
+            staff_names = remarks.split('|') if '|' in remarks else ['Unknown', remarks]
+            previous_staff = staff_names[0]
+            new_staff = staff_names[1]
+            
+            message = f"""
+            <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);">
+                <div style="background-color: #fef3c7; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
+                    <h2 style="color: #92400e; font-size: 24px; font-weight: 600; margin: 0;">Request Reassigned</h2>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 16px;">
+                    Your Request Form for <span style="font-weight: 600;">{request_form_transaction_type}</span> with an Index Code <span style="font-weight: 600;">{request_form_index_code}</span> has been <span style="color: #92400e; font-weight: 600;">reassigned</span> to a different staff member.
+                </p>
+                
+                <div style="background-color: #fef3c7; border-left: 4px solid #92400e; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
+                    <p style="margin: 0; color: #92400e;">
+                        <span style="font-weight: 600;">Previously Assigned To:</span> {previous_staff}
+                    </p>
+                    <p style="margin: 8px 0 0; color: #92400e;">
+                        <span style="font-weight: 600;">Now Assigned To:</span> {new_staff}
+                    </p>
+                </div>
+                
+                <p style="color: #374151; font-size: 16px; line-height: 1.5; margin: 0 0 24px;">
+                    Your request will continue to be processed by the newly assigned staff member.
+                </p>
                 
                 <div style="height: 1px; background-color: #e5e7eb; margin: 24px 0;"></div>
                 
@@ -119,7 +166,7 @@ def send_request_status_email(user_email, request_form_id, request_form_transact
                 
                 <div style="background-color: #dbeafe; border-left: 4px solid #1e40af; padding: 16px; margin: 0 0 24px; border-radius: 6px;">
                     <p style="margin: 0; color: #1e40af;">
-                        <span style="font-weight: 600;">Reviewed By:</span> {remarks.replace('Your request is being reviewed by ', '')}
+                        <span style="font-weight: 600;">Assigned To:</span> {remarks}
                     </p>
                 </div>
                 

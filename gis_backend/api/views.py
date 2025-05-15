@@ -1721,13 +1721,16 @@ class AdminRequestFormsView(APIView):
                 logger.info(f"Form {form_id} marked for review by {staff_name}")
 
                 # Send review email notification
+                # Get the reviewing staff's full name
+                reviewing_staff_name = reviewing_staff.get_full_name() or reviewing_staff.username
+                
                 email_sent = send_request_status_email(
                     user_email=form.user.email,
                     request_form_id=form.id,
                     request_form_transaction_type=form.transaction_type,
                     request_form_index_code=form.index_code,
                     status='on_review',
-                    remarks=f"Your request is being reviewed by {staff_name}."
+                    remarks=reviewing_staff_name
                 )
                 logger.info(f"Review email sent: {email_sent}")
 
@@ -3358,10 +3361,43 @@ def assign_staff(request, form_id):
         return Response({'error': 'staff_id is required'}, status=400)
     try:
         form = RequestForm.objects.get(id=form_id)
-        staff = User.objects.get(id=staff_id)
-        form.reviewing_staff = staff
+        
+        # Get the current staff member's name before reassigning
+        previous_staff = None
+        previous_staff_name = "Unknown"
+        if form.reviewing_staff:
+            previous_staff = form.reviewing_staff
+            previous_staff_name = previous_staff.get_full_name() or previous_staff.username
+        
+        # Get the new staff member
+        new_staff = User.objects.get(id=staff_id)
+        new_staff_name = new_staff.get_full_name() or new_staff.username
+        
+        # Update the form with the new staff member
+        form.reviewing_staff = new_staff
         form.save()
-        return Response({'message': 'Staff reassigned successfully'})
+        
+        # Get the admin's name for logging
+        admin_name = request.user.get_full_name() or request.user.username
+        logger.info(f"Form {form_id} reassigned by {admin_name} from {previous_staff_name} to {new_staff_name}")
+        
+        # Send reassignment email notification
+        email_sent = send_request_status_email(
+            user_email=form.user.email,
+            request_form_id=form.id,
+            request_form_transaction_type=form.transaction_type,
+            request_form_index_code=form.index_code,
+            status='reassigned',
+            remarks=f"{previous_staff_name}|{new_staff_name}"
+        )
+        logger.info(f"Reassignment email sent: {email_sent}")
+        
+        return Response({
+            'message': 'Staff reassigned successfully',
+            'email_sent': email_sent,
+            'previous_staff': previous_staff_name,
+            'new_staff': new_staff_name
+        })
     except RequestForm.DoesNotExist:
         return Response({'error': 'Request form not found'}, status=404)
     except User.DoesNotExist:
