@@ -86,7 +86,7 @@ export default function GuestHomepage() {
     company: "",
     address: "",
     notes: "",
-    paymentMethod: "gcash", // Default payment method
+    paymentMethod: "LandBank", // Default payment method
     paymentProof: null,
     paymentReference: "" // For payment reference number
   });
@@ -575,20 +575,6 @@ export default function GuestHomepage() {
                         <div className="flex items-center space-x-3">
                           <input
                             type="radio"
-                            id="gcash"
-                            name="paymentMethod"
-                            value="gcash"
-                            checked={checkoutForm.paymentMethod === "gcash"}
-                            onChange={handleInputChange}
-                            className="h-4 w-4 text-[#213555] focus:ring-[#213555]"
-                          />
-                          <label htmlFor="gcash" className="text-sm font-medium text-gray-700">
-                            GCash
-                          </label>
-                        </div>
-                        <div className="flex items-center space-x-3">
-                          <input
-                            type="radio"
                             id="bank"
                             name="paymentMethod"
                             value="bank"
@@ -613,7 +599,7 @@ export default function GuestHomepage() {
                           ) : (
                             <div className="space-y-2">
                               <p className="font-medium">Bank Account Details:</p>
-                              <p>Bank: BDO</p>
+                              <p>Bank: LandBank</p>
                               <p>Account Name: DENR MGB</p>
                               <p>Account Number: XXXX-XXXX-XXXX</p>
                               <p>Please transfer the exact amount: ₱{getCartTotal().toLocaleString()}</p>

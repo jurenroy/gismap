@@ -265,6 +265,7 @@ def validate_superuser(request):
                        status=500)
 
 from .serializers import PolygonsGeoJSONSerializer
+from .email_utils import send_new_request_notification_to_admin
 
 class PolygonViewSet(viewsets.ModelViewSet):
     queryset = Polygons.objects.all()
@@ -1224,6 +1225,27 @@ class CreateRequestFormView(APIView):
             
             # Log the created request form
             logger.info(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
+            
+            # Send email notification to admins
+            try:
+                # Get user's full name or username
+                user_name = request.user.get_full_name() or request.user.username
+                user_email = request.user.email
+                
+                # Send notification to each admin email
+                for admin_email in settings.ADMIN_NOTIFICATION_EMAILS:
+                    notification_sent = send_new_request_notification_to_admin(
+                        admin_email=admin_email,
+                        request_form_id=request_form.id,
+                        request_form_transaction_type=transaction_type,
+                        request_form_index_code=index_code,
+                        user_name=user_name,
+                        user_email=user_email
+                    )
+                    logger.info(f"Admin notification email to {admin_email} sent: {notification_sent}")
+            except Exception as e:
+                # Log the error but don't fail the request creation
+                logger.error(f"Failed to send admin notification: {str(e)}")
             
             return JsonResponse({
                 'id': request_form.id,

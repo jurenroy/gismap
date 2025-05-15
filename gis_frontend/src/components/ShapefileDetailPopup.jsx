@@ -951,11 +951,30 @@ const ShapefileDetailPopup = ({
                       </div>
                       {/* Display shape details for each polygon */}
                       <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {polygonData?.features?.map((polygon, index) => {
-                          const coordinates =
-                            polygon.geometry?.coordinates?.[0]?.[0];
-                          const area = polygon.properties?.shape_area;
-                          const length = polygon.properties?.shape_length;
+                        {polygonData?.features?.map((feature, index) => {
+                          const geometryType = feature.geometry?.type;
+                          const area = feature.properties?.shape_area;
+                          const length = feature.properties?.shape_length;
+                          
+                          // Handle different coordinate structures based on geometry type
+                          let coordinates;
+                          let featureTitle;
+                          
+                          if (geometryType === "Point") {
+                            coordinates = feature.geometry?.coordinates;
+                            featureTitle = "Point";
+                          } else if (geometryType === "LineString") {
+                            // For LineString, get the first point for display
+                            coordinates = feature.geometry?.coordinates?.[0];
+                            featureTitle = "Line";
+                          } else if (geometryType === "Polygon") {
+                            // For Polygon, get the first point of the first ring
+                            coordinates = feature.geometry?.coordinates?.[0]?.[0];
+                            featureTitle = "Polygon";
+                          } else {
+                            coordinates = null;
+                            featureTitle = "Shape";
+                          }
 
                           return (
                             <div
@@ -963,7 +982,7 @@ const ShapefileDetailPopup = ({
                               className="p-3 border border-gray-200 rounded-md"
                             >
                               <h4 className="font-semibold text-[#213555] mb-2">
-                                Polygon {index + 1}
+                                {featureTitle} {index + 1}
                               </h4>
                               <div className="space-y-2">
                                 <div className="flex items-center">
@@ -995,7 +1014,7 @@ const ShapefileDetailPopup = ({
                                     Lat:
                                   </span>
                                   <span>
-                                    {coordinates?.[1]
+                                    {coordinates?.[1] !== undefined
                                       ? parseFloat(coordinates[1]).toFixed(6)
                                       : "Not available"}
                                   </span>
@@ -1005,7 +1024,7 @@ const ShapefileDetailPopup = ({
                                     Long:
                                   </span>
                                   <span>
-                                    {coordinates?.[0]
+                                    {coordinates?.[0] !== undefined
                                       ? parseFloat(coordinates[0]).toFixed(6)
                                       : "Not available"}
                                   </span>
