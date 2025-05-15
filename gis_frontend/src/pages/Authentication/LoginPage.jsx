@@ -410,7 +410,7 @@ export default function LoginPage() {
           </span>
         </p>
         <p className="text-gray-500 text-xs absolute bottom-4 left-1/2 transform -translate-x-1/2">
-          &copy; {new Date().getFullYear()} John Gabriel M. Lacar | Justine Jay A. Cumpio
+          &copy; {new Date().getFullYear()} J.G Lacar | J.J Cumpio
         </p>
       </div>
 

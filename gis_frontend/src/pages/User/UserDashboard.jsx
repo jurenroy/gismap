@@ -1377,7 +1377,7 @@ const handleSubmit = async (e) => {
         {/* Footer */}
         <footer className="mt-auto py-4">
           <p className="text-center text-gray-500 text-xs">
-            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            &copy; {new Date().getFullYear()} GeoHub | J.G Lacar | J.J Cumpio
           </p>
         </footer>
       </div>

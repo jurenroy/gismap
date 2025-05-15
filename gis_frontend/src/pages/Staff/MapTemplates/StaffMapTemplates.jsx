@@ -353,7 +353,7 @@ export default function StaffMapTemplates() {
         {/* Footer */}
         <footer className="py-4 mt-auto">
           <p className="text-center text-gray-500 text-xs">
-            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            &copy; {new Date().getFullYear()} GeoHub | J.G Lacar | J.J Cumpio
           </p>
         </footer>
       </div>
