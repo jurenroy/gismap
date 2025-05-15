@@ -277,3 +277,6 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'gabbylacar7@gmail.com'
 EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'
 DEFAULT_FROM_EMAIL = 'DENR - MGB X 10 <gabbylacar7@gmail.com>'
+
+# Admin notification emails - list of admin emails to notify for new requests
+ADMIN_NOTIFICATION_EMAILS = ['justinecumpio5@gmail.com']
