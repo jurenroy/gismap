@@ -124,7 +124,7 @@ DJOSER = {
     'USERNAME_RESET_CONFIRM_RETYPE': True,
     'PASSWORD_RESET_SHOW_EMAIL_NOT_FOUND': True,
     'USERNAME_RESET_SHOW_EMAIL_NOT_FOUND': True,
-    'DOMAIN': 'localhost:5173',
+    'DOMAIN': '172.31.10.186:5173',
     'SITE_NAME': 'DENR-MGB GIS',
     'EMAIL': {
         'activation': 'api.email.ActivationEmail',
