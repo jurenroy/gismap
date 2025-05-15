@@ -2705,6 +2705,7 @@ class GeoHazardDocumentUploadView(APIView):
             request_form = RequestForm.objects.get(id=request_form_id)
             files = request.FILES.getlist('files[]')  # Get list of files
             document_type = request.data.get('document_type')
+            replace_existing = request.data.get('replace_existing') == 'true'
 
             if not files:
                 return Response({'error': 'No files provided'}, status=status.HTTP_400_BAD_REQUEST)
@@ -2714,6 +2715,29 @@ class GeoHazardDocumentUploadView(APIView):
 
             if document_type not in ['geohazard_certificate', 'reject']:
                 return Response({'error': 'Invalid document type'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # If replace_existing is true, delete all existing certificates for this request form
+            if replace_existing and document_type == 'geohazard_certificate':
+                logger.info(f"Replacing existing certificates for request form {request_form_id}")
+                existing_certs = GeoHazardCertificates.objects.filter(
+                    request_form=request_form,
+                    document_type='geohazard_certificate'
+                )
+                
+                # Log the number of certificates being deleted
+                logger.info(f"Deleting {existing_certs.count()} existing certificates")
+                
+                # Delete the files from storage
+                for cert in existing_certs:
+                    if cert.file and hasattr(cert.file, 'path') and os.path.exists(cert.file.path):
+                        try:
+                            os.remove(cert.file.path)
+                            logger.info(f"Deleted file: {cert.file.path}")
+                        except Exception as e:
+                            logger.error(f"Error deleting file {cert.file.path}: {str(e)}")
+                
+                # Delete the database records
+                existing_certs.delete()
 
             # Create GeoHazardCertificates instances for each file
             documents = []
@@ -2726,11 +2750,13 @@ class GeoHazardDocumentUploadView(APIView):
                 )
                 documents.append(document)
 
-            # Approve the request form
-            request_form.status = 'approved'
-            request_form.approved_by = request.user
-            request_form.approved_at = timezone.now()
-            request_form.save()
+            # Only set to approved if this is a new approval, not a replacement
+            if not replace_existing:
+                # Approve the request form
+                request_form.status = 'approved'
+                request_form.approved_by = request.user
+                request_form.approved_at = timezone.now()
+                request_form.save()
 
             logger.info(f"Successfully uploaded {len(documents)} documents")
             # First serialize the request form without including the documents

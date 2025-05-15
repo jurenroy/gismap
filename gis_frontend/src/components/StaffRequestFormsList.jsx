@@ -270,6 +270,66 @@ const StaffRequestFormsList = () => {
         });
         setShowConfirmModal(true);
         break;
+      
+      case "replace_certificate":
+        setModalConfig({
+          title: "Replace Geohazard Certificate",
+          message:
+            "Please select the new Geohazard Certificate PDF files to replace the existing ones.",
+          action: async (_, files) => {
+            if (!files || files.length === 0) {
+              toast.error("Please select at least one PDF file");
+              return;
+            }
+
+            try {
+              setProcessingId(formId);
+              const token =
+                localStorage.getItem("staffAccessToken") ||
+                localStorage.getItem("adminAccessToken");
+
+              // Upload all selected PDFs with replace flag
+              const formData = new FormData();
+              for (const file of files) {
+                formData.append("files[]", file);
+              }
+              formData.append("document_type", "geohazard_certificate");
+              formData.append("replace_existing", "true"); // Add flag to replace existing certificates
+
+              const response = await axios.post(
+                `${API_URL}/request-forms/${formId}/review-document/`,
+                formData,
+                {
+                  headers: {
+                    Authorization: `JWT ${token}`,
+                    "Content-Type": "multipart/form-data",
+                  },
+                }
+              );
+
+              toast.success(
+                `Successfully replaced certificate with ${files.length} new file(s)`
+              );
+              setShowConfirmModal(false); // Close the modal after success
+
+              // Refresh the request forms to show new certificates
+              fetchRequestForms();
+            } catch (error) {
+              const errorMessage =
+                error.response?.data?.error ||
+                error.response?.data?.detail ||
+                "Failed to replace PDF. Please try again.";
+              toast.error(errorMessage);
+            } finally {
+              setProcessingId(null);
+            }
+          },
+          showTextInput: false,
+          showFileUpload: true,
+          confirmButtonLabel: "Replace Certificate",
+        });
+        setShowConfirmModal(true);
+        break;
       case "reject":
         setModalConfig({
           title: "Confirm Rejection",
@@ -823,22 +883,47 @@ const StaffRequestFormsList = () => {
                           )}
 
                           {form.status === "approved" && (
-                            <div className="flex items-center space-x-2">
-                              <span className="text-gray-400">
-                                {form.geo_hazard_certificates?.length > 0
-                                  ? form.geo_hazard_certificates[0].opened_at
-                                    ? `Opened: ${new Date(
-                                        form.geo_hazard_certificates[0].opened_at
-                                      ).toLocaleString("en-US", {
-                                        year: "numeric",
-                                        month: "long",
-                                        day: "2-digit",
-                                        hour: "2-digit",
-                                        minute: "2-digit",
-                                      })}`
-                                    : "Not Yet Opened"
-                                  : "Pending Certificate"}
-                              </span>
+                            <div className="flex flex-col space-y-2">
+                              <div className="flex items-center space-x-2">
+                                <span className="text-gray-400">
+                                  {form.geo_hazard_certificates?.length > 0
+                                    ? form.geo_hazard_certificates[0].opened_at
+                                      ? `Opened: ${new Date(
+                                          form.geo_hazard_certificates[0].opened_at
+                                        ).toLocaleString("en-US", {
+                                          year: "numeric",
+                                          month: "long",
+                                          day: "2-digit",
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}`
+                                      : "Not Yet Opened"
+                                    : "Pending Certificate"}
+                                </span>
+                              </div>
+                              
+                              {/* Display certificate file names with replace button */}
+                              {form.geo_hazard_certificates?.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-2 mt-1">
+                                  {form.geo_hazard_certificates.map((cert) => (
+                                    <div key={cert.id} className="flex items-center space-x-2">
+                                      <span className="text-xs text-gray-500 truncate max-w-[150px]" title={cert.file ? cert.file.split('/').pop() : 'Certificate'}>
+                                        {cert.file ? cert.file.split('/').pop() : 'Certificate'}
+                                      </span>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleActionClick(form.id, "replace_certificate");
+                                        }}
+                                        className="text-blue-600 hover:text-blue-900 text-xs bg-blue-100 px-2 py-1 rounded"
+                                        title="Replace Certificate"
+                                      >
+                                        Replace
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
 
