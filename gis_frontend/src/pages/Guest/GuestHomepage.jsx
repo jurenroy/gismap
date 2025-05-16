@@ -86,9 +86,10 @@ export default function GuestHomepage() {
     company: "",
     address: "",
     notes: "",
-    paymentMethod: "LandBank", // Default payment method
+    paymentMethod: "bank", // Default payment method
     paymentProof: null,
-    paymentReference: "" // For payment reference number
+    paymentReference: "", // For payment reference number
+    eula: "" // Add EULA field
   });
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -122,6 +123,7 @@ export default function GuestHomepage() {
       formData.append("payment_method", checkoutForm.paymentMethod);
       formData.append("payment_reference", checkoutForm.paymentReference);
       formData.append("payment_proof", checkoutForm.paymentProof);
+      formData.append("eula", checkoutForm.eula); // Add EULA file to form data
       formData.append("order_total", total);
       
       cartItems.forEach(item => {
@@ -643,6 +645,44 @@ export default function GuestHomepage() {
                           />
                           <p className="text-sm text-gray-500 mt-1">
                             Please upload a screenshot of your payment confirmation
+                          </p>
+                        </div>
+
+                        <div className="mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Upload EULA here *
+                          </label>
+                          <div className="mb-2">
+                            <a 
+                              href={`${BASE_URL}/media/eula_templates/v1-EULA-MGB-Oct2124.docx`} 
+                              className="text-blue-600 hover:text-blue-800 flex items-center"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                              Download EULA Template
+                            </a>
+                            <p className="text-xs text-gray-500 mt-1">
+                              Download, fill out, and upload the EULA form
+                            </p>
+                          </div>
+                          <input
+                            type="file"
+                            name="eula"
+                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                            required
+                            onChange={(e) => {
+                              setCheckoutForm(prev => ({
+                                ...prev,
+                                eula: e.target.files[0]
+                              }));
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                          />
+                          <p className="text-sm text-gray-500 mt-1">
+                            Please upload the filled EULA before placing order (PDF, DOC, DOCX, PNG, JPG formats accepted)
                           </p>
                         </div>
                       </div>

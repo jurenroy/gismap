@@ -312,41 +312,31 @@ class GuestOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GuestOrder
-        fields = ['id', 'first_name', 'last_name', 'email', 'order_total', 'payment_method', 'payment_reference', 'created_at', 'templates']
+        fields = ['id', 'first_name', 'last_name', 'email', 'phone', 'company', 
+                 'address', 'notes', 'order_total', 'payment_method', 'payment_reference', 
+                 'payment_proof', 'eula', 'is_done', 'created_at', 'templates']
 
     def get_templates(self, obj):
-        return [template.name for template in obj.templates.all()]
+        return [{'id': template.id, 'name': template.title} for template in obj.templates.all()]
 
     def to_representation(self, instance):
-        """Convert model instance to GeoJSON feature format"""
+        """Return serialized data with proper template information"""
         data = super().to_representation(instance)
-        return {
-            'type': 'Feature',
-            'geometry': data.pop('geometry'),
-            'properties': data
-        }
+        return data
 
     def create(self, validated_data):
-        """Create a new polygon"""
-        # Get request form ID from the URL or request data
-        request = self.context.get('request')
-        if request:
-            # First try to get request_form from validated_data
-            request_form = validated_data.get('request_form')
+        """Create a new guest order"""
+        templates = None
+        if 'templates' in validated_data:
+            templates = validated_data.pop('templates')
             
-            # If not in validated_data, check request data
-            if not request_form and 'request_form_id' in request.data:
-                try:
-                    request_form_id = request.data.get('request_form_id')
-                    request_form = RequestForm.objects.get(id=request_form_id)
-                    validated_data['request_form'] = request_form
-                except RequestForm.DoesNotExist:
-                    pass
-
-        # Create the polygon with or without request_form
-        polygon = super().create(validated_data)
-        print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
-        return polygon
+        order = GuestOrder.objects.create(**validated_data)
+        
+        if templates:
+            for template in templates:
+                order.templates.add(template)
+                
+        return order
 
 class GeoHazardDocumentSerializer(serializers.ModelSerializer):
     is_enabled = serializers.BooleanField()
@@ -458,7 +448,6 @@ class RequestFormSerializer(serializers.ModelSerializer):
     def get_read_by(self, obj):
         # Return list of user IDs who have read this form
         return [user.id for user in obj.read_by.all()]
-
 
 
 class PolygonsGeoJSONSerializer(GeoFeatureModelSerializer):
@@ -597,20 +586,3 @@ class TemplateReceiptSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
-    
-   
-# Guest Order Serializer 
-class GuestOrderSerializer(serializers.ModelSerializer):
-    templates = serializers.PrimaryKeyRelatedField(
-        queryset=MapTemplate.objects.all(),
-        many=True
-    )
-
-    class Meta:
-        model = GuestOrder
-        fields = [
-            'id', 'first_name', 'last_name', 'email', 'phone', 'company',
-            'address', 'notes', 'payment_method', 'payment_reference',
-            'payment_proof', 'order_total', 'is_done', 'templates', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']

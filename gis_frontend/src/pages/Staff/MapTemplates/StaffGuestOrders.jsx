@@ -46,7 +46,22 @@ export default function StaffGuestOrders() {
       );
       if (!response.ok) throw new Error("Failed to fetch order details");
       const data = await response.json();
-      setOrderDetails(data);
+      console.log("Order details:", data); // Debug the response data
+      
+      // Check if data is wrapped in properties (from GeoJSON format)
+      if (data && data.properties) {
+        setOrderDetails(data.properties);
+        console.log("Using data.properties:", data.properties);
+      } else {
+        setOrderDetails(data);
+        console.log("Using direct data:", data);
+      }
+      
+      // More detailed debugging for EULA field
+      console.log("EULA field in data:", data.eula);
+      if (data.properties) {
+        console.log("EULA field in properties:", data.properties.eula);
+      }
     } catch (err) {
       alert("Error fetching order details: " + err.message);
     }
@@ -594,6 +609,73 @@ export default function StaffGuestOrders() {
                               </div>
                             </div>
                           </div>
+
+                          {/* EULA Document */}
+                          {orderDetails && (
+                            <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">
+                              <h4 className="text-lg font-semibold mb-4 text-gray-800 flex items-center">
+                                <span className="bg-amber-100 p-2 rounded-lg mr-3">
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    className="h-5 w-5 text-amber-600"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth="2"
+                                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                    />
+                                  </svg>
+                                </span>
+                                EULA Document
+                              </h4>
+                              {console.log('EULA in render:', orderDetails.eula)}
+                              {orderDetails.eula && orderDetails.eula !== 'null' ? (
+                                <div className="bg-white p-4 rounded-lg shadow-sm">
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <p className="text-sm font-medium text-gray-500 mb-1">
+                                        Uploaded File
+                                      </p>
+                                      <p className="font-semibold text-gray-800">
+                                        {orderDetails.eula.split('/').pop()}
+                                      </p>
+                                    </div>
+                                    <a
+                                      href={orderDetails.eula}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="bg-[#213555] text-white px-4 py-2 rounded-md hover:bg-[#1a2a43] transition-colors duration-200 flex items-center"
+                                      download
+                                    >
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        className="h-4 w-4 mr-2"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                      >
+                                        <path
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                          strokeWidth={2}
+                                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                                        />
+                                      </svg>
+                                      Download
+                                    </a>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="bg-white p-4 rounded-lg shadow-sm">
+                                  <p className="text-gray-500 italic">No EULA document was uploaded for this order.</p>
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {/* Payment Info */}
                           <div className="bg-gray-50 p-6 rounded-xl mb-6 hover:bg-gray-100 transition-colors duration-200">

@@ -963,6 +963,7 @@ class ExportPolygonView(APIView):
                     if geom is None:
                         logger.error("No geometry found for polygon id %s", polygon.id)
                         continue
+                        
                     feature = {
                         "type": "Feature",
                         "geometry": json.loads(geom.geojson),
@@ -1017,6 +1018,8 @@ class ExportPolygonView(APIView):
                     elif hasattr(polygon, 'the_geom'):
                         geom_field = 'the_geom'
                     else:
+                        # Try to find any geometry field
+                        geom_field = None
                         for field in polygon._meta.fields:
                             if field.get_internal_type() == 'GeometryField':
                                 geom_field = field.name
@@ -1530,13 +1533,10 @@ class CreatePolygonView(APIView):
                                 if field.get_internal_type() == 'GeometryField':
                                     geom_field = field.name
                                     break
-                            
-                            if geom_field:
-                                geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                            else:
-                                logger.error("No geometry field found in polygon")
-                                continue
+                    
+                        if geom_field is None:
+                            logger.error("No geometry field found in polygon")
+                            continue
                         
                         # Get the appropriate request form (either from parameter or polygon)
                         active_request_form = request_form if request_form else polygon.request_form
@@ -3090,9 +3090,10 @@ def test_email(request):
             logger.info("SMTP connection test successful")
         except Exception as e:
             logger.error(f"SMTP connection test failed: {str(e)}")
-            return Response({
-                'error': f'SMTP connection failed: {str(e)}'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {"error": "SMTP connection failed"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
         # If SMTP test passed, try sending email using Django's send_mail
         logger.info("Attempting to send test email via Django's send_mail...")
@@ -3107,18 +3108,18 @@ def test_email(request):
         
         logger.info("Test email sent successfully")
         return Response({
-            'message': 'Test email sent successfully',
-            'smtp_host': settings.EMAIL_HOST,
-            'smtp_port': settings.EMAIL_PORT,
-            'use_tls': settings.EMAIL_USE_TLS,
-            'from_email': settings.DEFAULT_FROM_EMAIL,  
-            'to_email': recipient_email
+            "message": "Test email sent successfully",
+            "smtp_host": settings.EMAIL_HOST,
+            "smtp_port": settings.EMAIL_PORT,
+            "use_tls": settings.EMAIL_USE_TLS,
+            "from_email": settings.DEFAULT_FROM_EMAIL,  
+            "to_email": recipient_email
         })
         
     except Exception as e:
         logger.error(f"Test email failed: {str(e)}", exc_info=True)
         return Response({
-            'error': str(e)
+            "error": str(e)
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -3154,7 +3155,8 @@ def send_test_notification(request):
         except Exception as e:
             logger.error(f"SMTP connection test failed: {str(e)}")
             return Response({
-                'error': f'SMTP connection failed: {str(e)}'
+                "error": "SMTP connection failed",
+                "details": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Try sending via Django's send_mail
@@ -3178,14 +3180,14 @@ def send_test_notification(request):
         
         logger.info("Test notification email sent successfully")
         return Response({
-            'message': 'Test notification email sent successfully',
-            'recipient': recipient_email
+            "message": "Test notification email sent successfully",
+            "recipient": recipient_email
         })
         
     except Exception as e:
         logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
         return Response({
-            'error': str(e)
+            "error": str(e)
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -3289,7 +3291,8 @@ class TestNotificationView(APIView):
             except Exception as e:
                 logger.error(f"SMTP connection test failed: {str(e)}")
                 return Response({
-                    'error': f'SMTP connection failed: {str(e)}'
+                    "error": "SMTP connection failed",
+                    "details": str(e)
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
             # Try sending via Django's send_mail
@@ -3313,14 +3316,14 @@ class TestNotificationView(APIView):
             
             logger.info("Test notification email sent successfully")
             return Response({
-                'message': 'Test notification email sent successfully',
-                'recipient': recipient_email
+                "message": "Test notification email sent successfully",
+                "recipient": recipient_email
             })
             
         except Exception as e:
             logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
             return Response({
-                'error': str(e)
+                "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
 
@@ -3329,6 +3332,31 @@ class GuestOrderCreateView(generics.CreateAPIView):
     queryset = GuestOrder.objects.all()
     serializer_class = GuestOrderSerializer
     permission_classes = [AllowAny]
+    
+    def create(self, request, *args, **kwargs):
+        # Create the order with standard fields
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        
+        # Handle EULA file if provided
+        eula_file = request.FILES.get('eula')
+        if eula_file:
+            order.eula = eula_file
+            order.save()
+        
+        # Add templates to the order
+        template_ids = request.data.getlist('templates')
+        if template_ids:
+            for template_id in template_ids:
+                try:
+                    template = MapTemplate.objects.get(id=template_id)
+                    order.templates.add(template)
+                except MapTemplate.DoesNotExist:
+                    pass
+        
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 
 class GuestOrderViewSet(viewsets.ModelViewSet):
@@ -3404,6 +3432,7 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
             'payment_method': order.payment_method,
             'payment_reference': order.payment_reference,
             'payment_proof': request.build_absolute_uri(order.payment_proof.url) if order.payment_proof else None,
+            'eula': request.build_absolute_uri(order.eula.url) if order.eula else None,
             'created_at': order.created_at,
             'templates': [{
                 'id': template.id,

@@ -446,6 +446,7 @@ class GuestOrder(models.Model):
     payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES)
     payment_reference = models.CharField(max_length=100)
     payment_proof = models.ImageField(upload_to='order_payment_proofs/')
+    eula = models.FileField(upload_to='order_eula_documents/', null=True, blank=True)
     order_total = models.DecimalField(max_digits=16, decimal_places=2)  # Increased to 16 digits to allow larger amounts
 
     is_done = models.BooleanField(default=False)
