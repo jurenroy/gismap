@@ -846,7 +846,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                   <div className="bg-gray-100 rounded-lg p-4">
                     <h3 className="text-lg font-semibold text-[#213555] mb-4 flex items-center">
                       <FaMapMarkedAlt className="mr-2" />
-                      Polygon Information
+                      Shape Information
                     </h3>
                     {/* Display shape details for each polygon */}
                     <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -858,7 +858,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                             className="p-3 border border-gray-200 rounded-md"
                           >
                             <h4 className="font-semibold text-[#213555] mb-2">
-                              Polygon {index + 1}
+                              {feature.geometry?.type || "Polygon"} {index + 1}
                             </h4>
                             <div className="space-y-2">
                               <div className="flex items-center">
@@ -866,7 +866,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                 <span>
                                   {feature.properties.shape_area
                                     ? `${parseFloat(feature.properties.shape_area).toFixed(2)} sq. meters`
-                                    : "Not available"}
+                                    : feature.geometry?.type === "Point" ? "N/A" : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
@@ -876,7 +876,7 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                 <span>
                                   {feature.properties.shape_length
                                     ? `${parseFloat(feature.properties.shape_length).toFixed(2)} meters`
-                                    : "Not available"}
+                                    : feature.geometry?.type === "Point" ? "N/A" : "Not available"}
                                 </span>
                               </div>
                               <div className="flex items-center">
@@ -884,9 +884,23 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                   Lat:
                                 </span>
                                 <span>
-                                  {feature.geometry?.coordinates?.[0]?.[0]?.[1]
-                                    ? parseFloat(feature.geometry.coordinates[0][0][1]).toFixed(6)
-                                    : "Not available"}
+                                  {(() => {
+                                    // Handle different geometry types
+                                    if (feature.geometry?.type === "Point") {
+                                      return feature.geometry.coordinates?.[1]
+                                        ? parseFloat(feature.geometry.coordinates[1]).toFixed(6)
+                                        : "Not available";
+                                    } else if (feature.geometry?.type === "LineString") {
+                                      return feature.geometry.coordinates?.[0]?.[1]
+                                        ? parseFloat(feature.geometry.coordinates[0][1]).toFixed(6)
+                                        : "Not available";
+                                    } else {
+                                      // Polygon or other geometry
+                                      return feature.geometry?.coordinates?.[0]?.[0]?.[1]
+                                        ? parseFloat(feature.geometry.coordinates[0][0][1]).toFixed(6)
+                                        : "Not available";
+                                    }
+                                  })()}
                                 </span>
                               </div>
                               <div className="flex items-center">
@@ -894,9 +908,23 @@ const UserShapefileDetailPopup = ({ isOpen, onClose, requestFormId }) => {
                                   Long:
                                 </span>
                                 <span>
-                                  {feature.geometry?.coordinates?.[0]?.[0]?.[0]
-                                    ? parseFloat(feature.geometry.coordinates[0][0][0]).toFixed(6)
-                                    : "Not available"}
+                                  {(() => {
+                                    // Handle different geometry types
+                                    if (feature.geometry?.type === "Point") {
+                                      return feature.geometry.coordinates?.[0]
+                                        ? parseFloat(feature.geometry.coordinates[0]).toFixed(6)
+                                        : "Not available";
+                                    } else if (feature.geometry?.type === "LineString") {
+                                      return feature.geometry.coordinates?.[0]?.[0]
+                                        ? parseFloat(feature.geometry.coordinates[0][0]).toFixed(6)
+                                        : "Not available";
+                                    } else {
+                                      // Polygon or other geometry
+                                      return feature.geometry?.coordinates?.[0]?.[0]?.[0]
+                                        ? parseFloat(feature.geometry.coordinates[0][0][0]).toFixed(6)
+                                        : "Not available";
+                                    }
+                                  })()}
                                 </span>
                               </div>
                             </div>

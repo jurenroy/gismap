@@ -795,8 +795,12 @@ class ExportPolygonView(APIView):
                 geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}.geojson")
                 shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
                 os.makedirs(shp_dir, exist_ok=True)
-                shapefile_path = os.path.join(shp_dir, "polygons.shp")
-                features = []
+                
+                # Group features by geometry type
+                polygon_features = []
+                line_features = []
+                point_features = []
+                
                 for polygon in polygons:
                     # Try to get geometry from possible fields
                     geom = None
@@ -814,38 +818,123 @@ class ExportPolygonView(APIView):
                     if geom is None:
                         logger.error("No geometry found for polygon id %s", polygon.id)
                         continue
+                        
+                    # Parse the geometry
+                    geom_json = json.loads(geom.geojson)
                     feature = {
                         "type": "Feature",
-                        "geometry": json.loads(geom.geojson),
+                        "geometry": geom_json,
                         "properties": {"id": str(polygon.id)}
                     }
-                    features.append(feature)
-                geojson_data = {"type": "FeatureCollection", "features": features}
-                # Write GeoJSON file
-                with open(geojson_path, 'w') as f:
-                    json.dump(geojson_data, f)
-                # ogr2ogr
-                cmd = [
-                    'ogr2ogr',
-                    '-f', 'ESRI Shapefile',
-                    shapefile_path,
-                    geojson_path
-                ]
-                logger.info(f"Running command: {' '.join(cmd)}")
-                result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
-                if result.returncode != 0:
-                    logger.info(f"Error converting GeoJSON to Shapefile: {result.stderr}")
-                    return Response({"error": f"Failed to create shapefile: {result.stderr}"}, status=500)
-                logger.info(f"Shapefile created at: {shapefile_path}")
-                logger.info(f"Checking directory contents: {os.listdir(shp_dir)}")
-                # Zip
+                    
+                    # Group by geometry type
+                    geom_type = geom_json.get('type')
+                    if geom_type == 'Polygon' or geom_type == 'MultiPolygon':
+                        polygon_features.append(feature)
+                    elif geom_type == 'LineString' or geom_type == 'MultiLineString':
+                        line_features.append(feature)
+                    elif geom_type == 'Point' or geom_type == 'MultiPoint':
+                        point_features.append(feature)
+                
+                # Create a zip file to hold all shapefiles
                 zip_filename = f"polygons_{request_form_id}.zip"
                 zip_path = os.path.join(output_dir, zip_filename)
+                
                 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-                    for file in os.listdir(shp_dir):
-                        file_path = os.path.join(shp_dir, file)
-                        logger.info(f"Adding to zip: {file_path}")
-                        zipf.write(file_path, arcname=file)
+                    # Process polygon features
+                    if polygon_features:
+                        polygon_geojson = {"type": "FeatureCollection", "features": polygon_features}
+                        polygon_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_polygons.geojson")
+                        with open(polygon_geojson_path, 'w') as f:
+                            json.dump(polygon_geojson, f)
+                        
+                        polygon_shp_dir = os.path.join(shp_dir, "polygons")
+                        os.makedirs(polygon_shp_dir, exist_ok=True)
+                        polygon_shp_path = os.path.join(polygon_shp_dir, "polygons.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            polygon_shp_path,
+                            polygon_geojson_path
+                        ]
+                        logger.info(f"Running command for polygons: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting polygon GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Polygon shapefile created at: {polygon_shp_path}")
+                            # Add polygon files to zip with polygon_ prefix
+                            for file in os.listdir(polygon_shp_dir):
+                                file_path = os.path.join(polygon_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"polygon{extension}")
+                    
+                    # Process line features
+                    if line_features:
+                        line_geojson = {"type": "FeatureCollection", "features": line_features}
+                        line_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_lines.geojson")
+                        with open(line_geojson_path, 'w') as f:
+                            json.dump(line_geojson, f)
+                        
+                        line_shp_dir = os.path.join(shp_dir, "lines")
+                        os.makedirs(line_shp_dir, exist_ok=True)
+                        line_shp_path = os.path.join(line_shp_dir, "lines.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            line_shp_path,
+                            line_geojson_path
+                        ]
+                        logger.info(f"Running command for lines: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting line GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Line shapefile created at: {line_shp_path}")
+                            # Add line files to zip with line_ prefix
+                            for file in os.listdir(line_shp_dir):
+                                file_path = os.path.join(line_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"line{extension}")
+                    
+                    # Process point features
+                    if point_features:
+                        point_geojson = {"type": "FeatureCollection", "features": point_features}
+                        point_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_points.geojson")
+                        with open(point_geojson_path, 'w') as f:
+                            json.dump(point_geojson, f)
+                        
+                        point_shp_dir = os.path.join(shp_dir, "points")
+                        os.makedirs(point_shp_dir, exist_ok=True)
+                        point_shp_path = os.path.join(point_shp_dir, "points.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            point_shp_path,
+                            point_geojson_path
+                        ]
+                        logger.info(f"Running command for points: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting point GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Point shapefile created at: {point_shp_path}")
+                            # Add point files to zip with point_ prefix
+                            for file in os.listdir(point_shp_dir):
+                                file_path = os.path.join(point_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"point{extension}")
+                
+                # Check if any shapefiles were created
+                if not (polygon_features or line_features or point_features):
+                    return Response({"error": "No valid features found to export"}, status=404)
+                
                 logger.info(f"ZIP file created at: {zip_path}")
                 with open(zip_path, "rb") as f:
                     response = HttpResponse(f.read(), content_type="application/zip")
@@ -901,57 +990,88 @@ class ExportPolygonView(APIView):
             if ds is None:
                 return Response({"error": "Failed to create KML data source"}, status=500)
 
-            # Create layer with basic styling
-            layer = ds.CreateLayer("polygons", srs=None, geom_type=ogr.wkbPolygon)
+            # Create a single KML layer that can handle all geometry types
+            # KML supports mixed geometry types in a single file
+            layer = ds.CreateLayer("features", srs=None)
             if layer is None:
                 return Response({"error": "Failed to create KML layer"}, status=500)
 
             # Add fields
             name_field = ogr.FieldDefn("Name", ogr.OFTString)
             desc_field = ogr.FieldDefn("Description", ogr.OFTString)
+            type_field = ogr.FieldDefn("GeomType", ogr.OFTString)
             layer.CreateField(name_field)
             layer.CreateField(desc_field)
+            layer.CreateField(type_field)
 
             # Add features
+            feature_count = 0
             for i, polygon in enumerate(polygons):
                 try:
+                    # Get geometry
+                    geom_field = None
+                    if hasattr(polygon, 'geometry'):
+                        geom_field = 'geometry'
+                    elif hasattr(polygon, 'geom'):
+                        geom_field = 'geom'
+                    elif hasattr(polygon, 'the_geom'):
+                        geom_field = 'the_geom'
+                    else:
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom_field = field.name
+                                break
+                    
+                    if geom_field is None:
+                        logger.error(f"No geometry field found for feature {i + 1}")
+                        continue
+                    
+                    geom = getattr(polygon, geom_field)
+                    geom_wkt = geom.wkt
+                    geom_type = geom.geom_type
+                    
+                    # Create OGR geometry from WKT
+                    ogr_geom = ogr.CreateGeometryFromWkt(geom_wkt)
+                    
+                    # Ensure valid geometry
+                    if ogr_geom is None or ogr_geom.IsEmpty():
+                        logger.error(f"Invalid geometry for feature {i + 1}")
+                        continue
+                    
+                    # Handle different geometry types
+                    if geom_type in ['Polygon', 'MultiPolygon']:
+                        # Close rings for polygons
+                        ogr_geom.CloseRings()
+                        if not ogr_geom.IsValid():
+                            ogr_geom = ogr_geom.Buffer(0)
+                        feature_type = "Polygon"
+                        feature_name = f"Polygon {feature_count + 1}"
+                    elif geom_type in ['LineString', 'MultiLineString']:
+                        feature_type = "LineString"
+                        feature_name = f"Line {feature_count + 1}"
+                    elif geom_type in ['Point', 'MultiPoint']:
+                        feature_type = "Point"
+                        feature_name = f"Point {feature_count + 1}"
+                    else:
+                        logger.error(f"Unsupported geometry type: {geom_type}")
+                        continue
+
                     # Create feature
                     feature = ogr.Feature(layer.GetLayerDefn())
-                    feature.SetField("Name", f"Polygon {i + 1}")
-                    feature.SetField("Description", f"Exported polygon {i + 1}")
-
-                    # Get geometry
-                    if hasattr(polygon, 'geometry'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
-                        logger.info(f"Using geometry field")
-                    elif hasattr(polygon, 'geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
-                        logger.info(f"Using geom field")
-                    elif hasattr(polygon, 'the_geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
-                        logger.info(f"Using the_geom field")
-                    else:
-                        logger.error(f"No geometry field found for polygon {i + 1}")
-                        continue
-
-                    # Ensure valid geometry
-                    if geom is None or geom.IsEmpty():
-                        logger.error(f"Invalid geometry for polygon {i + 1}")
-                        continue
-
-                    geom.CloseRings()
-                    if not geom.IsValid():
-                        geom = geom.Buffer(0)
+                    feature.SetField("Name", feature_name)
+                    feature.SetField("Description", f"Exported {feature_type.lower()} {feature_count + 1}")
+                    feature.SetField("GeomType", feature_type)
 
                     # Set geometry and create feature
-                    feature.SetGeometry(geom)
+                    feature.SetGeometry(ogr_geom)
                     if layer.CreateFeature(feature) != 0:
-                        logger.error(f"Failed to create feature for polygon {i + 1}")
+                        logger.error(f"Failed to create feature for {feature_type} {feature_count + 1}")
                     else:
-                        logger.info(f"Successfully created feature for polygon {i + 1}")
+                        logger.info(f"Successfully created feature for {feature_type} {feature_count + 1}")
+                        feature_count += 1
 
                 except Exception as e:
-                    logger.error(f"Error processing polygon {i + 1}: {str(e)}")
+                    logger.error(f"Error processing feature {i + 1}: {str(e)}")
                     continue
                 finally:
                     feature = None
@@ -962,6 +1082,9 @@ class ExportPolygonView(APIView):
             # Validate the KML file exists and has content
             if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
                 return Response({"error": "Failed to generate KML file"}, status=500)
+            
+            if feature_count == 0:
+                return Response({"error": "No valid features found to export to KML"}, status=404)
 
             # Return the KML file
             with open(output_path, "rb") as f:
