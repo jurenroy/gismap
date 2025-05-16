@@ -17,6 +17,7 @@ import gd10 from "../../assets/carousel-pics/gd10.jpg";
 import gd11 from "../../assets/carousel-pics/gd11.jpg";
 import gd12 from "../../assets/carousel-pics/gd12.jpg";
 import gd13 from "../../assets/carousel-pics/gd13.jpg";
+import PicLang from "../../assets/carousel-pics/PicLang.png";
 
 // Simple loading spinner component
 const LoadingSpinner = () => (
@@ -24,6 +25,7 @@ const LoadingSpinner = () => (
 );
 
 const carouselImages = [
+  { image: PicLang, name: "" },
   { image: gd13, name: "MGB - X" },
   { image: gd11, name: "MGB - X" },
   { image: gd12, name: "MGB - X" },
@@ -92,8 +94,6 @@ export default function LoginPage() {
     setError("");
 
     try {
-      console.log("Attempting admin login with:", formData.username);
-
       // First, clear any existing tokens
       localStorage.removeItem("adminAccessToken");
       localStorage.removeItem("adminRefreshToken");
@@ -107,14 +107,15 @@ export default function LoginPage() {
         password: formData.password,
       });
 
-      console.log("Login response:", response.data);
-
       if (response.status === 200) {
         const { access, refresh } = response.data;
 
-        // Store tokens in both admin-specific and regular storage
-        localStorage.setItem("adminAccessToken", access);
-        localStorage.setItem("adminRefreshToken", refresh);
+        // Always clear special tokens before setting
+        localStorage.removeItem("adminAccessToken");
+        localStorage.removeItem("adminRefreshToken");
+        localStorage.removeItem("staffAccessToken");
+
+        // Store generic tokens for all users
         localStorage.setItem(ACCESS_TOKEN, access);
         localStorage.setItem(REFRESH_TOKEN, refresh);
 
@@ -126,64 +127,85 @@ export default function LoginPage() {
             },
           });
 
-          console.log("User data:", userResponse.data);
-          console.log("Role ID:", userResponse.data.role_id);
-
           // Store user info and role
           const authData = {
             access: true,
             refresh: true,
             isAdmin: userResponse.data.is_staff.toString(),
             adminUsername: formData.username,
-            userRole: userResponse.data.role_id === 1 ? "superadmin" : 
-                       userResponse.data.role_id === 2 ? "staff" : 
-                       userResponse.data.role_id === 3 ? "user" : "unknown",
+            userRole:
+              userResponse.data.role_id === 1
+                ? "superadmin"
+                : userResponse.data.role_id === 2
+                ? "staff"
+                : userResponse.data.role_id === 3
+                ? "user"
+                : "unknown",
           };
 
           localStorage.setItem("adminAuthData", JSON.stringify(authData));
-          console.log("Stored auth data:", authData);
 
           // Store user permissions in localStorage
           const userPermissions = {
             role: authData.userRole,
-            permissions: authData.userRole === "superadmin" ? 
-              ["view_requests", "create_requests", "approve_requests", "reject_requests", "manage_users"] :
-              authData.userRole === "staff" ? 
-              ["view_requests", "create_requests", "approve_requests", "reject_requests"] :
-              authData.userRole === "user" ? 
-              ["view_requests", "create_requests"] :
-              []
+            permissions:
+              authData.userRole === "superadmin"
+                ? [
+                    "view_requests",
+                    "create_requests",
+                    "approve_requests",
+                    "reject_requests",
+                    "manage_users",
+                  ]
+                : authData.userRole === "staff"
+                ? [
+                    "view_requests",
+                    "create_requests",
+                    "approve_requests",
+                    "reject_requests",
+                  ]
+                : authData.userRole === "user"
+                ? ["view_requests", "create_requests"]
+                : [],
           };
-          localStorage.setItem("userPermissions", JSON.stringify(userPermissions));
-          console.log("Stored permissions:", userPermissions);
+          localStorage.setItem(
+            "userPermissions",
+            JSON.stringify(userPermissions)
+          );
 
-          console.log("Login successful, redirecting based on role...");
-          // Redirect based on role
+          // Set tokens based on role
           if (userResponse.data.role_id === 1) {
-            console.log("Redirecting to superadmin homepage");
+            // Superadmin: use admin tokens
+            localStorage.setItem("adminAccessToken", access);
+            localStorage.setItem("adminRefreshToken", refresh);
+            localStorage.removeItem("staffAccessToken");
             return navigate("/superadmin/homepage");
           }
           if (userResponse.data.role_id === 2) {
-            console.log("Redirecting to staff homepage");
+            // Staff: use staff tokens
+            localStorage.setItem("staffAccessToken", access);
+            localStorage.removeItem("adminAccessToken");
+            localStorage.removeItem("adminRefreshToken");
             return navigate("/staff/homepage");
           }
           if (userResponse.data.role_id === 3) {
-            console.log("Redirecting to user homepage");
+            // Regular user: only generic tokens
+            localStorage.removeItem("adminAccessToken");
+            localStorage.removeItem("adminRefreshToken");
+            localStorage.removeItem("staffAccessToken");
             return navigate("/user/homepage");
           }
-          
-          // Default redirect for unknown roles
-          console.log("Redirecting to default homepage");
-          return navigate("/");
 
+          // Default redirect for unknown roles
+          localStorage.removeItem("adminAccessToken");
+          localStorage.removeItem("adminRefreshToken");
+          localStorage.removeItem("staffAccessToken");
+          return navigate("/");
         } catch (userError) {
-          console.error("Error verifying user status:", userError);
           throw new Error("Failed to verify user status");
         }
       }
     } catch (error) {
-      console.error("Login error:", error);
-
       let errorMessage = "Invalid username or password";
 
       // Handle specific error messages from the backend
@@ -216,7 +238,7 @@ export default function LoginPage() {
   return (
     <div className="flex h-screen">
       {/* Left Panel - Login Form */}
-      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3  flex flex-col justify-center items-center bg-white p-8">
+      <div className="w-full sm:w-2/4 mx-auto lg:w-1/3 flex flex-col justify-center items-center bg-white p-8 relative">
         <img
           src="../src/assets/denr_logo.png"
           alt="DENR Logo"
@@ -361,7 +383,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/guest')}
+                onClick={() => navigate("/guest")}
                 className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gray-600 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
               >
                 Login as Guest
@@ -386,6 +408,9 @@ export default function LoginPage() {
               Register as Staff
             </a>
           </span>
+        </p>
+        <p className="text-gray-500 text-xs absolute bottom-4 left-1/2 transform -translate-x-1/2">
+          &copy; {new Date().getFullYear()} GeoHub | J.G Lacar | J.J Cumpio
         </p>
       </div>
 

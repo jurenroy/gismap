@@ -15,6 +15,7 @@ from django.conf import settings
 import os
 import json
 import logging
+from subprocess import run, PIPE
 import smtplib
 from django.core.mail import send_mail
 from .email_utils import send_request_status_email
@@ -28,7 +29,7 @@ from gis.models import (
     GeoHazardCertificates,
     MapTemplate,
     TemplateReceipt,
-    GuestOrder
+    GuestOrder,
 )
 
 from django.http import JsonResponse, FileResponse, HttpResponse
@@ -263,18 +264,15 @@ def validate_superuser(request):
         return Response({'error': str(e)}, 
                        status=500)
 
+from .serializers import PolygonsGeoJSONSerializer
+from .email_utils import send_new_request_notification_to_admin
+
 class PolygonViewSet(viewsets.ModelViewSet):
     queryset = Polygons.objects.all()
-    serializer_class = PolygonsSerializer
+    serializer_class = PolygonsGeoJSONSerializer
     permission_classes = [AllowAny]  # Allow unauthenticated access
+    # No need to override list(), GeoFeatureModelSerializer returns correct GeoJSON
 
-    def list(self, request):
-        queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
-        return Response({
-            'type': 'FeatureCollection',
-            'features': serializer.data
-        })
     
     def retrieve(self, request, pk=None):
         try:
@@ -298,19 +296,57 @@ class PolygonViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def by_request_form(self, request):
         request_form_id = request.query_params.get('request_form_id')
-        if not request_form_id:
-            return Response({'error': 'request_form_id is required'}, status=400)
         
-        try:
-            polygon = Polygons.objects.filter(request_form_id=request_form_id).first()
-            if not polygon:
-                return Response({'error': 'No polygon found for this request form'}, status=404)
+        if request_form_id:
+            # Get polygons for specific request form
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').filter(request_form_id=request_form_id)
+        else:
+            # Get all polygons
+            polygons = Polygons.objects.select_related('request_form', 'request_form__user').all()
+        
+        # Convert QuerySet to list to ensure proper serialization
+        polygons = list(polygons)
+        
+        print(f"Found {len(polygons)} polygons")
+        
+        # Create GeoJSON features with proper properties
+        features = []
+        for polygon in polygons:
+            # Get request form info
+            request_form = polygon.request_form
+            user = request_form.user if request_form else None
             
-            serializer = self.get_serializer(polygon)
-            return Response(serializer.data)
-        except Exception as e:
-            return Response({'error': str(e)}, status=500)
-
+            # Create GeoJSON feature
+            feature = {
+                'type': 'Feature',
+                'id': str(polygon.id),  # Ensure ID is included
+                'geometry': json.loads(polygon.geometry.json) if hasattr(polygon, 'geometry') else None,
+                'properties': {
+                    'id': str(polygon.id),
+                    'request_form_id': str(request_form.id) if request_form else '',
+                    'index_code': request_form.index_code if request_form else '',
+                    'request_form_user_first_name': user.first_name if user else '',
+                    'request_form_user_last_name': user.last_name if user else '',
+                    'province': request_form.province if request_form else '',
+                    'municipal': request_form.municipal if request_form else '',
+                    'barangay': request_form.barangay if request_form else '',
+                    'sitio': request_form.sitio if request_form else '',
+                    'proponent': request_form.proponent if request_form else '',
+                }
+            }
+            features.append(feature)
+        
+        if features:
+            print("First feature sample:")
+            print(features[0])
+        
+        response_data = {
+            "type": "FeatureCollection",
+            "features": features
+        }
+        
+        print(f"Returning FeatureCollection with {len(features)} features")
+        return Response(response_data)
 
 class GeoServerWFSView(APIView):
     permission_classes = [AllowAny]
@@ -755,113 +791,192 @@ class ExportPolygonView(APIView):
 
         if export_format == "shp":
             try:
-                # Alternative approach: Create a GeoJSON first, then convert to shapefile
-                # This can be more reliable than direct OGR shapefile creation
-                
-                # Create GeoJSON file
+                # Build GeoJSON FeatureCollection from polygons
                 geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}.geojson")
-                features = []
-                
-                for i, polygon in enumerate(polygons):
-                    # Convert from WKT to GeoJSON
-                    # Try different possible geometry field names
-                    try:
-                        if hasattr(polygon, 'geometry'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
-                        elif hasattr(polygon, 'geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
-                        elif hasattr(polygon, 'the_geom'):
-                            geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
-                        else:
-                            # Try to find any geometry field
-                            geom_field = None
-                            for field in polygon._meta.fields:
-                                if field.get_internal_type() == 'GeometryField':
-                                    geom_field = field.name
-                                    break
-                            
-                            if geom_field:
-                                geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                            else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
-                                continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
-                    except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
-                    
-                    # Create feature
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": i + 1,
-                            "name": f"Polygon {i + 1}"
-                        }
-                    }
-                    features.append(feature)
-                
-                # Create GeoJSON FeatureCollection
-                geojson_data = {
-                    "type": "FeatureCollection",
-                    "features": features
-                }
-                
-                # Write GeoJSON to file
-                with open(geojson_path, 'w') as f:
-                    json.dump(geojson_data, f)
-                
-                logger.info(f"GeoJSON file created at: {geojson_path}")
-                
-                # Create SHP files inside a directory
                 shp_dir = os.path.join(output_dir, f"polygons_{request_form_id}")
                 os.makedirs(shp_dir, exist_ok=True)
                 
-                shapefile_path = os.path.join(shp_dir, "polygons.shp")
+                # Group features by geometry type
+                polygon_features = []
+                line_features = []
+                point_features = []
                 
-                # Convert GeoJSON to Shapefile using ogr2ogr command
-                from subprocess import run, PIPE
+                for polygon in polygons:
+                    # Try to get geometry from possible fields
+                    geom = None
+                    if hasattr(polygon, 'geometry'):
+                        geom = polygon.geometry
+                    elif hasattr(polygon, 'geom'):
+                        geom = polygon.geom
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = polygon.the_geom
+                    else:
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom = getattr(polygon, field.name)
+                                break
+                    if geom is None:
+                        logger.error("No geometry found for polygon id %s", polygon.id)
+                        continue
+                        
+                    # Parse the geometry
+                    geom_json = json.loads(geom.geojson)
+                    feature = {
+                        "type": "Feature",
+                        "geometry": geom_json,
+                        "properties": {"id": str(polygon.id)}
+                    }
+                    
+                    # Group by geometry type
+                    geom_type = geom_json.get('type')
+                    if geom_type == 'Polygon' or geom_type == 'MultiPolygon':
+                        polygon_features.append(feature)
+                    elif geom_type == 'LineString' or geom_type == 'MultiLineString':
+                        line_features.append(feature)
+                    elif geom_type == 'Point' or geom_type == 'MultiPoint':
+                        point_features.append(feature)
                 
-                cmd = [
-                    'ogr2ogr',
-                    '-f', 'ESRI Shapefile',
-                    shapefile_path,
-                    geojson_path
-                ]
-                
-                logger.info(f"Running command: {' '.join(cmd)}")
-                result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
-                
-                if result.returncode != 0:
-                    logger.info(f"Error converting GeoJSON to Shapefile: {result.stderr}")
-                    return Response({"error": f"Failed to create shapefile: {result.stderr}"}, status=500)
-                
-                logger.info(f"Shapefile created at: {shapefile_path}")
-                logger.info(f"Checking directory contents: {os.listdir(shp_dir)}")
-                
-                # Create ZIP file
+                # Create a zip file to hold all shapefiles
                 zip_filename = f"polygons_{request_form_id}.zip"
                 zip_path = os.path.join(output_dir, zip_filename)
+                
                 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-                    for file in os.listdir(shp_dir):
-                        file_path = os.path.join(shp_dir, file)
-                        logger.info(f"Adding to zip: {file_path}")
-                        zipf.write(file_path, arcname=file)
+                    # Process polygon features
+                    if polygon_features:
+                        polygon_geojson = {"type": "FeatureCollection", "features": polygon_features}
+                        polygon_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_polygons.geojson")
+                        with open(polygon_geojson_path, 'w') as f:
+                            json.dump(polygon_geojson, f)
+                        
+                        polygon_shp_dir = os.path.join(shp_dir, "polygons")
+                        os.makedirs(polygon_shp_dir, exist_ok=True)
+                        polygon_shp_path = os.path.join(polygon_shp_dir, "polygons.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            polygon_shp_path,
+                            polygon_geojson_path
+                        ]
+                        logger.info(f"Running command for polygons: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting polygon GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Polygon shapefile created at: {polygon_shp_path}")
+                            # Add polygon files to zip with polygon_ prefix
+                            for file in os.listdir(polygon_shp_dir):
+                                file_path = os.path.join(polygon_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"polygon{extension}")
+                    
+                    # Process line features
+                    if line_features:
+                        line_geojson = {"type": "FeatureCollection", "features": line_features}
+                        line_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_lines.geojson")
+                        with open(line_geojson_path, 'w') as f:
+                            json.dump(line_geojson, f)
+                        
+                        line_shp_dir = os.path.join(shp_dir, "lines")
+                        os.makedirs(line_shp_dir, exist_ok=True)
+                        line_shp_path = os.path.join(line_shp_dir, "lines.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            line_shp_path,
+                            line_geojson_path
+                        ]
+                        logger.info(f"Running command for lines: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting line GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Line shapefile created at: {line_shp_path}")
+                            # Add line files to zip with line_ prefix
+                            for file in os.listdir(line_shp_dir):
+                                file_path = os.path.join(line_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"line{extension}")
+                    
+                    # Process point features
+                    if point_features:
+                        point_geojson = {"type": "FeatureCollection", "features": point_features}
+                        point_geojson_path = os.path.join(output_dir, f"polygons_{request_form_id}_points.geojson")
+                        with open(point_geojson_path, 'w') as f:
+                            json.dump(point_geojson, f)
+                        
+                        point_shp_dir = os.path.join(shp_dir, "points")
+                        os.makedirs(point_shp_dir, exist_ok=True)
+                        point_shp_path = os.path.join(point_shp_dir, "points.shp")
+                        
+                        cmd = [
+                            'ogr2ogr',
+                            '-f', 'ESRI Shapefile',
+                            point_shp_path,
+                            point_geojson_path
+                        ]
+                        logger.info(f"Running command for points: {' '.join(cmd)}")
+                        result = run(cmd, stdout=PIPE, stderr=PIPE, text=True)
+                        if result.returncode != 0:
+                            logger.info(f"Error converting point GeoJSON to Shapefile: {result.stderr}")
+                        else:
+                            logger.info(f"Point shapefile created at: {point_shp_path}")
+                            # Add point files to zip with point_ prefix
+                            for file in os.listdir(point_shp_dir):
+                                file_path = os.path.join(point_shp_dir, file)
+                                base_name = os.path.basename(file)
+                                extension = os.path.splitext(base_name)[1]
+                                zipf.write(file_path, arcname=f"point{extension}")
+                
+                # Check if any shapefiles were created
+                if not (polygon_features or line_features or point_features):
+                    return Response({"error": "No valid features found to export"}, status=404)
                 
                 logger.info(f"ZIP file created at: {zip_path}")
-                
-                # Return the ZIP file
                 with open(zip_path, "rb") as f:
                     response = HttpResponse(f.read(), content_type="application/zip")
                     response["Content-Disposition"] = f'attachment; filename="{zip_filename}"'
                     return response
-                
             except Exception as e:
                 logger.info(f"Error in shapefile creation: {str(e)}")
                 return Response({"error": f"Failed to create shapefile: {str(e)}"}, status=500)
-        
+
+        if export_format == "geojson":
+            try:
+                features = []
+                for polygon in polygons:
+                    geom = None
+                    if hasattr(polygon, 'geometry'):
+                        geom = polygon.geometry
+                    elif hasattr(polygon, 'geom'):
+                        geom = polygon.geom
+                    elif hasattr(polygon, 'the_geom'):
+                        geom = polygon.the_geom
+                    else:
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom = getattr(polygon, field.name)
+                                break
+                    if geom is None:
+                        logger.error("No geometry found for polygon id %s", polygon.id)
+                        continue
+                        
+                    feature = {
+                        "type": "Feature",
+                        "geometry": json.loads(geom.geojson),
+                        "properties": {"id": str(polygon.id)}
+                    }
+                    features.append(feature)
+                geojson_data = {"type": "FeatureCollection", "features": features}
+                response = HttpResponse(json.dumps(geojson_data), content_type="application/geo+json")
+                response["Content-Disposition"] = f'attachment; filename="polygons_{request_form_id}.geojson"'
+                return response
+            except Exception as e:
+                logger.info(f"Error in geojson export: {str(e)}")
+                return Response({"error": f"Failed to export geojson: {str(e)}"}, status=500)
         if export_format == 'kml':
             # Create KML driver and data source
             driver = ogr.GetDriverByName("KML")  
@@ -876,57 +991,90 @@ class ExportPolygonView(APIView):
             if ds is None:
                 return Response({"error": "Failed to create KML data source"}, status=500)
 
-            # Create layer with basic styling
-            layer = ds.CreateLayer("polygons", srs=None, geom_type=ogr.wkbPolygon)
+            # Create a single KML layer that can handle all geometry types
+            # KML supports mixed geometry types in a single file
+            layer = ds.CreateLayer("features", srs=None)
             if layer is None:
                 return Response({"error": "Failed to create KML layer"}, status=500)
 
             # Add fields
             name_field = ogr.FieldDefn("Name", ogr.OFTString)
             desc_field = ogr.FieldDefn("Description", ogr.OFTString)
+            type_field = ogr.FieldDefn("GeomType", ogr.OFTString)
             layer.CreateField(name_field)
             layer.CreateField(desc_field)
+            layer.CreateField(type_field)
 
             # Add features
+            feature_count = 0
             for i, polygon in enumerate(polygons):
                 try:
+                    # Get geometry
+                    geom_field = None
+                    if hasattr(polygon, 'geometry'):
+                        geom_field = 'geometry'
+                    elif hasattr(polygon, 'geom'):
+                        geom_field = 'geom'
+                    elif hasattr(polygon, 'the_geom'):
+                        geom_field = 'the_geom'
+                    else:
+                        # Try to find any geometry field
+                        geom_field = None
+                        for field in polygon._meta.fields:
+                            if field.get_internal_type() == 'GeometryField':
+                                geom_field = field.name
+                                break
+                    
+                    if geom_field is None:
+                        logger.error(f"No geometry field found for feature {i + 1}")
+                        continue
+                    
+                    geom = getattr(polygon, geom_field)
+                    geom_wkt = geom.wkt
+                    geom_type = geom.geom_type
+                    
+                    # Create OGR geometry from WKT
+                    ogr_geom = ogr.CreateGeometryFromWkt(geom_wkt)
+                    
+                    # Ensure valid geometry
+                    if ogr_geom is None or ogr_geom.IsEmpty():
+                        logger.error(f"Invalid geometry for feature {i + 1}")
+                        continue
+                    
+                    # Handle different geometry types
+                    if geom_type in ['Polygon', 'MultiPolygon']:
+                        # Close rings for polygons
+                        ogr_geom.CloseRings()
+                        if not ogr_geom.IsValid():
+                            ogr_geom = ogr_geom.Buffer(0)
+                        feature_type = "Polygon"
+                        feature_name = f"Polygon {feature_count + 1}"
+                    elif geom_type in ['LineString', 'MultiLineString']:
+                        feature_type = "LineString"
+                        feature_name = f"Line {feature_count + 1}"
+                    elif geom_type in ['Point', 'MultiPoint']:
+                        feature_type = "Point"
+                        feature_name = f"Point {feature_count + 1}"
+                    else:
+                        logger.error(f"Unsupported geometry type: {geom_type}")
+                        continue
+
                     # Create feature
                     feature = ogr.Feature(layer.GetLayerDefn())
-                    feature.SetField("Name", f"Polygon {i + 1}")
-                    feature.SetField("Description", f"Exported polygon {i + 1}")
-
-                    # Get geometry
-                    if hasattr(polygon, 'geometry'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geometry.wkt)
-                        logger.info(f"Using geometry field")
-                    elif hasattr(polygon, 'geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.geom.wkt)
-                        logger.info(f"Using geom field")
-                    elif hasattr(polygon, 'the_geom'):
-                        geom = ogr.CreateGeometryFromWkt(polygon.the_geom.wkt)
-                        logger.info(f"Using the_geom field")
-                    else:
-                        logger.error(f"No geometry field found for polygon {i + 1}")
-                        continue
-
-                    # Ensure valid geometry
-                    if geom is None or geom.IsEmpty():
-                        logger.error(f"Invalid geometry for polygon {i + 1}")
-                        continue
-
-                    geom.CloseRings()
-                    if not geom.IsValid():
-                        geom = geom.Buffer(0)
+                    feature.SetField("Name", feature_name)
+                    feature.SetField("Description", f"Exported {feature_type.lower()} {feature_count + 1}")
+                    feature.SetField("GeomType", feature_type)
 
                     # Set geometry and create feature
-                    feature.SetGeometry(geom)
+                    feature.SetGeometry(ogr_geom)
                     if layer.CreateFeature(feature) != 0:
-                        logger.error(f"Failed to create feature for polygon {i + 1}")
+                        logger.error(f"Failed to create feature for {feature_type} {feature_count + 1}")
                     else:
-                        logger.info(f"Successfully created feature for polygon {i + 1}")
+                        logger.info(f"Successfully created feature for {feature_type} {feature_count + 1}")
+                        feature_count += 1
 
                 except Exception as e:
-                    logger.error(f"Error processing polygon {i + 1}: {str(e)}")
+                    logger.error(f"Error processing feature {i + 1}: {str(e)}")
                     continue
                 finally:
                     feature = None
@@ -937,6 +1085,9 @@ class ExportPolygonView(APIView):
             # Validate the KML file exists and has content
             if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
                 return Response({"error": "Failed to generate KML file"}, status=500)
+            
+            if feature_count == 0:
+                return Response({"error": "No valid features found to export to KML"}, status=404)
 
             # Return the KML file
             with open(output_path, "rb") as f:
@@ -1201,6 +1352,27 @@ class CreateRequestFormView(APIView):
             # Log the created request form
             logger.info(f"Created request form: ID={request_form.id}, Index={request_form.index_code}")
             
+            # Send email notification to admins
+            try:
+                # Get user's full name or username
+                user_name = request.user.get_full_name() or request.user.username
+                user_email = request.user.email
+                
+                # Send notification to each admin email
+                for admin_email in settings.ADMIN_NOTIFICATION_EMAILS:
+                    notification_sent = send_new_request_notification_to_admin(
+                        admin_email=admin_email,
+                        request_form_id=request_form.id,
+                        request_form_transaction_type=transaction_type,
+                        request_form_index_code=index_code,
+                        user_name=user_name,
+                        user_email=user_email
+                    )
+                    logger.info(f"Admin notification email to {admin_email} sent: {notification_sent}")
+            except Exception as e:
+                # Log the error but don't fail the request creation
+                logger.error(f"Failed to send admin notification: {str(e)}")
+            
             return JsonResponse({
                 'id': request_form.id,
                 'message': 'Request form created successfully!',
@@ -1362,45 +1534,52 @@ class CreatePolygonView(APIView):
                                     geom_field = field.name
                                     break
                             
-                            if geom_field:
-                                geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
-                                logger.info(f"Created geometry from '{geom_field}' field: {geom.ExportToWkt()[:100]}...")
-                            else:
-                                logger.info(f"No geometry field found for polygon {polygon.id}")
+                            if geom_field is None:
+                                logger.error("No geometry field found in polygon")
                                 continue
-                                
-                        geojson_geom = json.loads(geom.ExportToJson())
-                    except Exception as e:
-                        logger.info(f"Error processing polygon {polygon.id}: {str(e)}")
-                        continue
-                    
-                    # Create a GeoJSON Feature for each polygon
-                    feature = {
-                        "type": "Feature",
-                        "geometry": geojson_geom,
-                        "properties": {
-                            "id": polygon.id,
-                            "shape_length": polygon.shape_length,
+                            
+                            # Use the found geometry field to get the geometry
+                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
+                        
+                        # Get the appropriate request form (either from parameter or polygon)
+                        active_request_form = request_form if request_form else polygon.request_form
+                        
+                        properties = {
+                            "id": str(polygon.id),
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else "",
+                            "user_first_name": polygon.request_form.user.first_name if polygon.request_form and polygon.request_form.user else "",
+                            "user_last_name": polygon.request_form.user.last_name if polygon.request_form and polygon.request_form.user else "",
+                            "index_code": active_request_form.index_code if active_request_form else "",
+                            "request_form_id": str(active_request_form.id) if active_request_form else "",
+                            "province": active_request_form.province if active_request_form else "",
+                            "municipal": active_request_form.municipal if active_request_form else "",
+                            "barangay": active_request_form.barangay if active_request_form else "",
+                            "sitio": active_request_form.sitio if active_request_form else "",
+                            "proponent": active_request_form.proponent if active_request_form else "",
+                            "transaction_type": active_request_form.transaction_type if active_request_form else "",
+                            "status": active_request_form.status if active_request_form else "",
+                            "created_at": active_request_form.created_at.isoformat() if active_request_form and active_request_form.created_at else None,
+                            "other_remarks": active_request_form.other_remarks if active_request_form else "N/A",
                             "shape_area": polygon.shape_area,
-                            "latitude": polygon.latitude,
-                            "longitude": polygon.longitude,
-                            "index_code": request_form.index_code,
-                            "transaction_type": request_form.transaction_type,
-                            "status": request_form.status,
-                            "rejection_message": request_form.rejection_message if request_form.status == "rejected" else None,
-                            "created_at": request_form.created_at.strftime('%Y-%m-%d') if request_form.created_at else 'Unknown date',
-                            "user_name": f"{request.user.first_name} {request.user.last_name}" if request.user else "Unknown User",
-                            "user_email": request.user.email if request.user else "",
-                            "user_phone_number": request.user.phone_number if hasattr(request.user, 'phone_number') else "",
-                            "province": request_form.province,
-                            "municipal": request_form.municipal,
-                            "barangay": request_form.barangay,
-                            "sitio": request_form.sitio,
-                            "proponent": request_form.proponent,
-                            "other_remarks": request_form.other_remarks or "N/A"
+                            "shape_length": polygon.shape_length,
+                            "request_form_user_first_name": active_request_form.user.first_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_last_name": active_request_form.user.last_name if active_request_form and active_request_form.user else "",
+                            "request_form_user_email": active_request_form.user.email if active_request_form and active_request_form.user else "",
+                            "request_form_user_phone_number": active_request_form.user.phone_number if active_request_form and active_request_form.user and hasattr(active_request_form.user, 'phone_number') else "",
+                            "rejection_message": active_request_form.rejection_message if active_request_form and active_request_form.rejection_message else "", 
                         }
-                    }
-                    features.append(feature)
+                        features.append({
+                            "type": "Feature",
+                            "geometry": json.loads(geom.ExportToJson()),
+                            "properties": properties
+                        })
+                    except Exception as e:
+                        logger.error(f"Error processing polygon geometry: {str(e)}")
+                        continue
+                        features.append(feature)
                 
                 # Create the FeatureCollection
                 feature_collection = {
@@ -1520,73 +1699,17 @@ class UserRequestFormsView(APIView):
             
             logger.info(f"Found {request_forms.count()} request forms")
             
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
             response_data = {
-                "request_forms": []
+                'request_forms': serializer.data
             }
             
-            for form in request_forms:
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard documents if available
-                geohazard_docs = []
-                for doc in form.geo_hazard_certificates.all():
-                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
-                    geohazard_docs.append({
-                        'id': doc.id,
-                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
-                        'document_type': doc.document_type,
-                        'uploaded_at': doc.uploaded_at,
-                        'opened_at': opened_time,
-                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                response_data["request_forms"].append({
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,  # Add this line
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "pdf_file": pdf_file,
-                    "geohazard_documents": geohazard_docs
-                })
+            # Log the first form's data for debugging
+            if serializer.data:
+                print('First form data:', json.dumps(serializer.data[0], indent=2))
+                if serializer.data[0].get('geohazard_documents'):
+                    print('First form geohazard docs:', json.dumps(serializer.data[0]['geohazard_documents'], indent=2))
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms")
             return Response(response_data)
@@ -1611,74 +1734,17 @@ class UserFormsByUserIdView(APIView):
             
             logger.info(f"Found {request_forms.count()} request forms for user {user.username}")
             
-            # Prepare the response data
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
             response_data = {
-                "request_forms": []
+                'request_forms': serializer.data
             }
             
-            for form in request_forms:
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard documents if available
-                geohazard_docs = []
-                for doc in form.geo_hazard_certificates.all():
-                    opened_time = doc.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if doc.opened_at else None
-                    geohazard_docs.append({
-                        'id': doc.id,
-                        'file': request.build_absolute_uri(doc.file.url) if doc.file else None,
-                        'document_type': doc.document_type,
-                        'uploaded_at': doc.uploaded_at,
-                        'opened_at': opened_time,
-                        'uploaded_by': doc.uploaded_by.username if doc.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                response_data["request_forms"].append({
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User",
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "pdf_file": pdf_file,
-                    "geohazard_documents": geohazard_docs
-                })
+            # Log the first form's data for debugging
+            if serializer.data:
+                print('First form data:', json.dumps(serializer.data[0], indent=2))
+                if serializer.data[0].get('geohazard_documents'):
+                    print('First form geohazard docs:', json.dumps(serializer.data[0]['geohazard_documents'], indent=2))
             
             logger.info(f"Returning {len(response_data['request_forms'])} request forms to user {user.username}")
             return Response(response_data)
@@ -1718,99 +1784,17 @@ class AdminRequestFormsView(APIView):
                 request_forms = RequestForm.objects.all().order_by('-created_at')
                 logger.info(f"Fetching all request forms. Found {request_forms.count()} forms")
             
-            # Prepare the response data
-            response_data = []
+            # Use the serializer
+            serializer = RequestFormSerializer(request_forms, many=True, context={'request': request})
+            response_data = serializer.data
             
-            for form in request_forms:
-                # Get the user's name
-                user_name = f"{form.user.first_name} {form.user.last_name}" if form.user else "Unknown User"
+            # Log the first form's data for debugging
+            if response_data:
+                print('First form data:', json.dumps(response_data[0], indent=2))
+                if response_data[0].get('geo_hazard_certificates'):
+                    print('First form geohazard docs:', json.dumps(response_data[0]['geo_hazard_certificates'], indent=2))
                 
-                # Get the assessor's name if available
-                assessor_name = None
-                if form.approved_by:
-                    if form.approved_by.first_name and form.approved_by.last_name:
-                        assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
-                    else:
-                        assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
-                else:
-                    logger.info(f"No approver found for form {form.id}")
-                
-                # Get the reviewer's name if available
-                reviewer_name = None
-                if form.reviewed_by:
-                    if form.reviewed_by.first_name and form.reviewed_by.last_name:
-                        reviewer_name = f"{form.reviewed_by.first_name} {form.reviewed_by.last_name}"
-                    else:
-                        reviewer_name = form.reviewed_by.username
-                
-                # Get the rejecter's name if available
-                rejecter_name = None
-                if form.rejected_by:
-                    if form.rejected_by.first_name and form.rejected_by.last_name:
-                        rejecter_name = f"{form.rejected_by.first_name} {form.rejected_by.last_name}"
-                    else:
-                        rejecter_name = form.rejected_by.username
-                    logger.info(f"Rejecter name for form {form.id}: {rejecter_name}")
-
-                # Get the PDF file if available
-                pdf_file = None
-                request_files = RequestFile.objects.filter(request_form=form, file_type='pdf')
-                if request_files.exists():
-                    pdf_file = request.build_absolute_uri(request_files.first().file.url)
-                
-                # Get geohazard certificates if available
-                geohazard_certificates = []
-                for cert in form.geo_hazard_certificates.all():
-                    opened_time = cert.opened_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if cert.opened_at else None
-                    geohazard_certificates.append({
-                        "id": cert.id,
-                        "file": request.build_absolute_uri(cert.file.url) if cert.file else None,
-                        "document_type": cert.document_type,
-                        "uploaded_at": cert.uploaded_at,
-                        "opened_at": opened_time,
-                        "uploaded_by": cert.uploaded_by.username if cert.uploaded_by else None
-                    })
-                
-                # Format the created_at date and time
-                date_submitted = form.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p") if form.created_at else None
-                
-                # Add the form data to the response
-                form_data = {
-                    "id": form.id,
-                    "index_code": form.index_code,
-                    "transaction_type": form.transaction_type,
-                    "status": form.status,
-                    "rejection_message": form.rejection_message if form.status == "rejected" else None,
-                    "created_at": form.created_at,
-                    "date_submitted": date_submitted,
-                    "user_name": user_name,
-                    "user_email": form.user.email if form.user else "",
-                    "user_phone_number": form.user.phone_number if hasattr(form.user, 'phone_number') else "",
-                    "approved_by": assessor_name,
-                    "approved_by_id": form.approved_by.id if form.approved_by else None,
-                    "approved_by_username": form.approved_by.username if form.approved_by else None,
-                    "approved_by_name": assessor_name,
-                    "reviewed_by": reviewer_name,
-                    "reviewing_staff_id": form.reviewed_by.id if form.reviewed_by else None,
-                    "reviewing_staff_name": reviewer_name,
-                    "reviewing_staff_username": form.reviewed_by.username if form.reviewed_by else None,
-                    "rejected_by": rejecter_name,
-                    "rejected_by_id": form.rejected_by.id if form.rejected_by else None,
-                    "rejected_by_name": rejecter_name,
-                    "rejected_by_username": form.rejected_by.username if form.rejected_by else None,
-                    "pdf_file": pdf_file,
-                    "geo_hazard_certificates": geohazard_certificates,
-                    "barangay": form.barangay,
-                    "municipal": form.municipal,
-                    "province": form.province,
-                    "sitio": form.sitio,
-                    "proponent": form.proponent,
-                    "read_by": [user.id for user in form.read_by.all()],  # Add read_by information
-                    "is_read": request.user in form.read_by.all()  # Add is_read status for current user
-                }
-                response_data.append(form_data)
-
+            # Return the serialized data
             return Response({"request_forms": response_data})
 
         except Exception as e:
@@ -1865,9 +1849,19 @@ class AdminRequestFormsView(APIView):
                 })
             
             elif action == 'review':
+                # Get the staff member to assign
+                reviewing_staff_id = request.data.get('reviewing_staff_id')
+                if not reviewing_staff_id:
+                    return Response({"error": "reviewing_staff_id is required"}, status=400)
+                    
+                try:
+                    reviewing_staff = User.objects.get(id=reviewing_staff_id)
+                except User.DoesNotExist:
+                    return Response({"error": "Staff member not found"}, status=404)
+                    
                 form.status = 'on_review'
-                form.reviewed_by = staff
-                form.reviewing_staff = staff
+                form.reviewed_by = staff  # This is the admin who assigned it
+                form.reviewing_staff = reviewing_staff  # This is the staff member who will review it
                 form.save()
 
                 # Get the staff's full name for the response
@@ -1875,13 +1869,16 @@ class AdminRequestFormsView(APIView):
                 logger.info(f"Form {form_id} marked for review by {staff_name}")
 
                 # Send review email notification
+                # Get the reviewing staff's full name
+                reviewing_staff_name = reviewing_staff.get_full_name() or reviewing_staff.username
+                
                 email_sent = send_request_status_email(
                     user_email=form.user.email,
                     request_form_id=form.id,
                     request_form_transaction_type=form.transaction_type,
                     request_form_index_code=form.index_code,
                     status='on_review',
-                    remarks=f"Your request is being reviewed by {staff_name}."
+                    remarks=reviewing_staff_name
                 )
                 logger.info(f"Review email sent: {email_sent}")
 
@@ -1894,6 +1891,42 @@ class AdminRequestFormsView(APIView):
                     }
                 })
             
+            elif action == 'review':
+                reviewing_staff_id = request.data.get('reviewing_staff_id')
+                ...
+                reviewing_staff = User.objects.get(id=reviewing_staff_id)
+                form.status = 'on_review'
+                form.reviewed_by = staff  # Admin who assigned
+                form.reviewing_staff = reviewing_staff  # Staff assigned
+                form.save()
+
+                # Send rejection email notification
+                email_sent = send_request_status_email(
+                    user_email=form.user.email,
+                    request_form_id=form.id,
+                    request_form_transaction_type=form.transaction_type,
+                    request_form_index_code=form.index_code,
+                    status='rejected',
+                    remarks=remarks
+                )
+                logger.info(f"Rejection email sent: {email_sent}")
+
+                # Fetch the updated form to ensure we have the latest data
+                updated_form = RequestForm.objects.get(id=form_id)
+                if updated_form.rejected_by:
+                    logger.info(f"Verified rejecter saved: {updated_form.rejected_by.get_full_name() or updated_form.rejected_by.username}")
+                else:
+                    logger.error(f"No rejecter saved for form {form_id}")
+
+                return Response({
+                    "message": "Request form rejected successfully",
+                    "rejecter": {
+                        'id': staff.id,
+                        'name': staff_name,
+                        'username': staff.username
+                    }
+                })
+
             elif action == 'reject':
                 rejection_message = request.data.get("rejection_message")
                 if not rejection_message:
@@ -1934,13 +1967,29 @@ class AdminRequestFormsView(APIView):
                 })
             
             else:
-                return Response({"error": "Invalid action"}, status=400)
+                return Response({"error": "Invalid action"}, status=400)        
 
         except RequestForm.DoesNotExist:
             return Response({"error": "Request form not found"}, status=404)
         except Exception as e:
             logger.error(f"Error in post request forms: {str(e)}")
             return Response({"error": str(e)}, status=500)
+
+
+class StaffRequestFormsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"[StaffRequestFormsView] Current staff user: id={user.id}, username={getattr(user, 'username', None)}")
+        forms = RequestForm.objects.filter(reviewing_staff=user).order_by('-created_at')
+        logger.info(f"[StaffRequestFormsView] Number of forms returned: {forms.count()}")
+        for form in forms:
+            logger.info(f"[StaffRequestFormsView] Form id={form.id}, reviewing_staff_id={getattr(form.reviewing_staff, 'id', None)}, reviewing_staff_username={getattr(form.reviewing_staff, 'username', None)}")
+        serializer = RequestFormSerializer(forms, many=True, context={'request': request})
+        return Response({"request_forms": serializer.data})
 
 
 class RequestFormPDFDownloadView(APIView):
@@ -2419,22 +2468,43 @@ class ApprovedStaffView(APIView):
 class RequestFormView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request, status=None, staff_id=None):
-        """Get request forms based on status and staff ID"""
+    def get(self, request, status=None):
+        """Get request forms based on status and staff assignment"""
         try:
-            if status == 'pending':
-                # Get all pending forms (not being reviewed by any staff)
-                forms = RequestForm.objects.filter(status='pending', reviewing_staff=None)
-            elif status == 'on_review' and staff_id:
-                # Get only forms being reviewed by the specified staff
-                forms = RequestForm.objects.filter(
-                    status='on_review',
-                    reviewing_staff_id=staff_id
-                )
-            else:
-                # Get all forms and include reviewer information
-                forms = RequestForm.objects.all()
-
+            # Get the JWT token from the request
+            auth_header = request.headers.get('Authorization')
+            if not auth_header or not auth_header.startswith('JWT '):
+                return Response({"error": "Invalid authorization header"}, status=401)
+            
+            token = auth_header.split(' ')[1]
+            # Decode the JWT token
+            try:
+                decoded_token = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+                user_id = decoded_token.get('user_id')
+                role_id = decoded_token.get('role_id')
+            except jwt.InvalidTokenError:
+                return Response({"error": "Invalid token"}, status=401)
+            
+            # Base queryset
+            forms = RequestForm.objects.all()
+            
+            # For staff users (role_id=2), only show their assigned forms
+            if role_id == 2:  # Staff role
+                forms = forms.filter(reviewing_staff_id=user_id)
+                print(f"Staff {user_id} seeing {forms.count()} forms")
+            # For regular users (not admin or staff), show no forms
+            elif role_id != 1:  # Not admin role
+                forms = RequestForm.objects.none()
+            
+            # Filter by status if provided
+            if status:
+                if status == 'pending':
+                    forms = forms.filter(status='pending', reviewing_staff=None)
+                elif status == 'on_review':
+                    forms = forms.filter(status='on_review')
+                else:
+                    forms = forms.filter(status=status)
+                    
             form_data = []
             for form in forms:
                 # Get the user's name
@@ -2447,7 +2517,6 @@ class RequestFormView(APIView):
                         assessor_name = f"{form.approved_by.first_name} {form.approved_by.last_name}"
                     else:
                         assessor_name = form.approved_by.username
-                    logger.info(f"Assessor name for form {form.id}: {assessor_name}")
                 
                 # Get the reviewer's name if available
                 reviewer_name = None
@@ -2550,16 +2619,48 @@ class RequestFormView(APIView):
         
         
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def get_user_by_request_form(request, request_form_id):
     try:
         request_form = RequestForm.objects.get(id=request_form_id)
-        user = request_form.user  # Adjust this based on your relationship
-        print("Retrieved user:", user)  # Debugging line
-        user_name = f"{user.first_name} {user.last_name}"  # Concatenate first and last name
-        serializer = UserSerializer(user)  # Use a serializer to format the response
-        return Response({**serializer.data, 'user_name': user_name})  # Include the full name
+        user = request_form.user
+
+        # Get polygon data
+        polygons = Polygons.objects.filter(request_form=request_form)
+        polygon_data = []
+        for polygon in polygons:
+            polygon_data.append({
+                'properties': {
+                    'shape_area': polygon.shape_area,
+                    'shape_length': polygon.shape_length,
+                    'latitude': polygon.latitude,
+                    'longitude': polygon.longitude
+                },
+                'geometry': polygon.geometry.geojson if polygon.geometry else None
+            })
+
+        # Get user and request form data
+        user_data = {
+            'user_name': f"{user.first_name} {user.last_name}".strip(),
+            'email': user.email,
+            'phone_number': getattr(user, 'phone_number', None),
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'index_code': request_form.index_code,
+            'transaction_type': request_form.transaction_type,
+            'status': request_form.status,
+            'proponent': request_form.proponent,
+            'other_remarks': request_form.other_remarks,
+            'created_at': request_form.created_at.astimezone(ph_tz).strftime('%Y-%m-%d %I:%M %p') if request_form.created_at else None,
+            'rejection_message': request_form.rejection_message if request_form.status == 'rejected' else None,
+            'polygons': polygon_data
+        }
+
+        return Response(user_data)
     except RequestForm.DoesNotExist:
         return Response({'error': 'Request form not found'}, status=404)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
 
 
 # Admin Stats View
@@ -2649,6 +2750,8 @@ class RequestFormActionView(APIView):
                 email_sent = send_request_status_email(
                     user_email=request_form.user.email,  # Use the requesting user's email
                     request_form_id=request_form.id,
+                    request_form_transaction_type=request_form.transaction_type,
+                    request_form_index_code=request_form.index_code,
                     status='approved',
                     remarks=remarks
                 )
@@ -2671,26 +2774,25 @@ class RequestFormActionView(APIView):
                 return Response(response_data)
             
             elif action == 'reject':
-                if not remarks:
+                rejection_message = request.data.get('rejection_message', '')
+                if not rejection_message:
                     return Response({
-                        'error': 'Remarks are required for rejection'
+                        'error': 'Rejection message is required'
                     }, status=status.HTTP_400_BAD_REQUEST)
-                    
                 request_form.status = 'rejected'
-                request_form.remarks = remarks
+                request_form.rejection_message = rejection_message
                 request_form.save()
-                
                 logger.info(f"Attempting to send rejection email for request {request_id}")
                 # Send rejection email
                 email_sent = send_request_status_email(
                     user_email=request_form.user.email,  # Use the requesting user's email
                     request_form_id=request_form.id,
+                    request_form_transaction_type=request_form.transaction_type,
+                    request_form_index_code=request_form.index_code,
                     status='rejected',
-                    remarks=remarks
+                    remarks=rejection_message
                 )
-                
                 logger.info(f"Email sent status for rejection: {email_sent}")
-                
                 response_data = {
                     'message': 'Request form rejected successfully',
                     'status': request_form.status,
@@ -2729,6 +2831,7 @@ class GeoHazardDocumentUploadView(APIView):
             request_form = RequestForm.objects.get(id=request_form_id)
             files = request.FILES.getlist('files[]')  # Get list of files
             document_type = request.data.get('document_type')
+            replace_existing = request.data.get('replace_existing') == 'true'
 
             if not files:
                 return Response({'error': 'No files provided'}, status=status.HTTP_400_BAD_REQUEST)
@@ -2738,6 +2841,29 @@ class GeoHazardDocumentUploadView(APIView):
 
             if document_type not in ['geohazard_certificate', 'reject']:
                 return Response({'error': 'Invalid document type'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # If replace_existing is true, delete all existing certificates for this request form
+            if replace_existing and document_type == 'geohazard_certificate':
+                logger.info(f"Replacing existing certificates for request form {request_form_id}")
+                existing_certs = GeoHazardCertificates.objects.filter(
+                    request_form=request_form,
+                    document_type='geohazard_certificate'
+                )
+                
+                # Log the number of certificates being deleted
+                logger.info(f"Deleting {existing_certs.count()} existing certificates")
+                
+                # Delete the files from storage
+                for cert in existing_certs:
+                    if cert.file and hasattr(cert.file, 'path') and os.path.exists(cert.file.path):
+                        try:
+                            os.remove(cert.file.path)
+                            logger.info(f"Deleted file: {cert.file.path}")
+                        except Exception as e:
+                            logger.error(f"Error deleting file {cert.file.path}: {str(e)}")
+                
+                # Delete the database records
+                existing_certs.delete()
 
             # Create GeoHazardCertificates instances for each file
             documents = []
@@ -2750,11 +2876,13 @@ class GeoHazardDocumentUploadView(APIView):
                 )
                 documents.append(document)
 
-            # Approve the request form
-            request_form.status = 'approved'
-            request_form.approved_by = request.user
-            request_form.approved_at = timezone.now()
-            request_form.save()
+            # Only set to approved if this is a new approval, not a replacement
+            if not replace_existing:
+                # Approve the request form
+                request_form.status = 'approved'
+                request_form.approved_by = request.user
+                request_form.approved_at = timezone.now()
+                request_form.save()
 
             logger.info(f"Successfully uploaded {len(documents)} documents")
             # First serialize the request form without including the documents
@@ -2784,6 +2912,9 @@ class GeoHazardDocumentDownloadView(APIView):
             
             if not document.file:
                 return Response({'error': 'No file found'}, status=404)
+
+            if not document.is_enabled:
+                return Response({'error': 'Certificate is not enabled'}, status=403)
 
             file_path = document.file.path
             if not os.path.exists(file_path):
@@ -2962,9 +3093,10 @@ def test_email(request):
             logger.info("SMTP connection test successful")
         except Exception as e:
             logger.error(f"SMTP connection test failed: {str(e)}")
-            return Response({
-                'error': f'SMTP connection failed: {str(e)}'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(
+                {"error": "SMTP connection failed"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
         # If SMTP test passed, try sending email using Django's send_mail
         logger.info("Attempting to send test email via Django's send_mail...")
@@ -2979,18 +3111,18 @@ def test_email(request):
         
         logger.info("Test email sent successfully")
         return Response({
-            'message': 'Test email sent successfully',
-            'smtp_host': settings.EMAIL_HOST,
-            'smtp_port': settings.EMAIL_PORT,
-            'use_tls': settings.EMAIL_USE_TLS,
-            'from_email': settings.DEFAULT_FROM_EMAIL,  
-            'to_email': recipient_email
+            "message": "Test email sent successfully",
+            "smtp_host": settings.EMAIL_HOST,
+            "smtp_port": settings.EMAIL_PORT,
+            "use_tls": settings.EMAIL_USE_TLS,
+            "from_email": settings.DEFAULT_FROM_EMAIL,  
+            "to_email": recipient_email
         })
         
     except Exception as e:
         logger.error(f"Test email failed: {str(e)}", exc_info=True)
         return Response({
-            'error': str(e)
+            "error": str(e)
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -3026,7 +3158,8 @@ def send_test_notification(request):
         except Exception as e:
             logger.error(f"SMTP connection test failed: {str(e)}")
             return Response({
-                'error': f'SMTP connection failed: {str(e)}'
+                "error": "SMTP connection failed",
+                "details": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Try sending via Django's send_mail
@@ -3050,14 +3183,14 @@ def send_test_notification(request):
         
         logger.info("Test notification email sent successfully")
         return Response({
-            'message': 'Test notification email sent successfully',
-            'recipient': recipient_email
+            "message": "Test notification email sent successfully",
+            "recipient": recipient_email
         })
         
     except Exception as e:
         logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
         return Response({
-            'error': str(e)
+            "error": str(e)
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -3161,7 +3294,8 @@ class TestNotificationView(APIView):
             except Exception as e:
                 logger.error(f"SMTP connection test failed: {str(e)}")
                 return Response({
-                    'error': f'SMTP connection failed: {str(e)}'
+                    "error": "SMTP connection failed",
+                    "details": str(e)
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
             # Try sending via Django's send_mail
@@ -3185,14 +3319,14 @@ class TestNotificationView(APIView):
             
             logger.info("Test notification email sent successfully")
             return Response({
-                'message': 'Test notification email sent successfully',
-                'recipient': recipient_email
+                "message": "Test notification email sent successfully",
+                "recipient": recipient_email
             })
             
         except Exception as e:
             logger.error(f"Failed to send test notification: {str(e)}", exc_info=True)
             return Response({
-                'error': str(e)
+                "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
 
@@ -3201,6 +3335,31 @@ class GuestOrderCreateView(generics.CreateAPIView):
     queryset = GuestOrder.objects.all()
     serializer_class = GuestOrderSerializer
     permission_classes = [AllowAny]
+    
+    def create(self, request, *args, **kwargs):
+        # Create the order with standard fields
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        
+        # Handle EULA file if provided
+        eula_file = request.FILES.get('eula')
+        if eula_file:
+            order.eula = eula_file
+            order.save()
+        
+        # Add templates to the order
+        template_ids = request.data.getlist('templates')
+        if template_ids:
+            for template_id in template_ids:
+                try:
+                    template = MapTemplate.objects.get(id=template_id)
+                    order.templates.add(template)
+                except MapTemplate.DoesNotExist:
+                    pass
+        
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 
 class GuestOrderViewSet(viewsets.ModelViewSet):
@@ -3276,6 +3435,7 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
             'payment_method': order.payment_method,
             'payment_reference': order.payment_reference,
             'payment_proof': request.build_absolute_uri(order.payment_proof.url) if order.payment_proof else None,
+            'eula': request.build_absolute_uri(order.eula.url) if order.eula else None,
             'created_at': order.created_at,
             'templates': [{
                 'id': template.id,
@@ -3290,16 +3450,67 @@ class GuestOrderViewSet(viewsets.ModelViewSet):
         return Response(data)
 
 
+class StaffListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get list of staff users"""
+        try:
+            # Get all users with staff role (role_id=2)
+            staff_users = User.objects.filter(role_id=2, is_active=True)
+            staff_data = [{
+                'id': user.id,
+                'username': user.username,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'full_name': f"{user.first_name} {user.last_name}".strip() or user.username,
+                'email': user.email,
+                'role_id': user.role_id
+            } for user in staff_users]
+            return Response(staff_data, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 class SendGuestOrderEmailView(APIView):
-    """
-    API endpoint to send guest order files via email to the customer.
-    POST /api/guest-order/<order_id>/send_email/
-    """
     def post(self, request, order_id):
         logger.info(f"[SendGuestOrderEmailView] Attempting to send files for order {order_id}")
         try:
             order = GuestOrder.objects.get(id=order_id)
             logger.info(f"[SendGuestOrderEmailView] Found order: {order.id} ({order.email})")
+            
+            # Get selected template IDs from request
+            template_ids = request.data.get('template_ids', [])
+            if not template_ids:
+                return Response({
+                    'success': False,
+                    'message': 'No templates selected'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get only selected templates
+            templates = order.templates.filter(id__in=template_ids)
+            template_count = templates.count()
+            logger.info(f"[SendGuestOrderEmailView] Found {template_count} selected templates for order {order.id}")
+
+            if template_count == 0:
+                return Response({
+                    'success': False,
+                    'message': 'No valid templates found from selection'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Send email with selected templates only
+            success, message = send_guest_order_files(order, templates)
+            
+            if success:
+                return Response({
+                    'success': True,
+                    'message': message
+                })
+            else:
+                return Response({
+                    'success': False,
+                    'message': message
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
         except GuestOrder.DoesNotExist:
             logger.error(f"[SendGuestOrderEmailView] Order {order_id} not found")
             return Response({
@@ -3307,30 +3518,90 @@ class SendGuestOrderEmailView(APIView):
                 'message': 'Order not found'
             }, status=status.HTTP_404_NOT_FOUND)
 
-        # Get templates using the reverse relationship from the order
-        templates = order.templates.all()
-        template_count = templates.count()
-        logger.info(f"[SendGuestOrderEmailView] Found {template_count} templates for order {order.id}")
 
+class GeoHazardCertificateToggleView(APIView):
+    permission_classes = [IsAuthenticated]
 
-        if template_count == 0:
-            return Response({
-                'success': False,
-                'message': 'No templates found for this order'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
+    def post(self, request, certificate_id):
         try:
-            success, message = send_guest_order_files(order, templates)
-            logger.info(f"[SendGuestOrderEmailView] Send result: success={success}, message={message}")
-            if success:
-                order.is_done = True
-                order.save()
-            return Response({'success': success, 'message': message, 'is_done': order.is_done})
-        except Exception as e:
-            logger.error(f"[SendGuestOrderEmailView] Unexpected error: {str(e)}", exc_info=True)
-            return Response({
-                'success': False,
-                'message': f'Failed to send email: {str(e)}'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+            certificate = GeoHazardCertificates.objects.get(id=certificate_id)
             
+            # Allow toggling for all transaction types
+            # (Removed transaction_type restriction)
+
+            # Toggle the enabled status
+            old_status = certificate.is_enabled
+            certificate.is_enabled = not certificate.is_enabled
+            print(f'Toggling certificate {certificate.id} from {old_status} to {certificate.is_enabled}')
+            
+            if certificate.is_enabled:
+                certificate.enabled_at = timezone.now()
+                certificate.enabled_by = request.user
+            else:
+                certificate.enabled_at = None
+                certificate.enabled_by = None
+                
+            certificate.save()
+            print(f'After save: certificate {certificate.id} is_enabled={certificate.is_enabled}')
+            
+            serializer = GeoHazardDocumentSerializer(certificate, context={'request': request})
+            response_data = serializer.data
+            print(f'Response data: {response_data}')
+            return Response(serializer.data)
+            
+        except GeoHazardCertificates.DoesNotExist:
+            return Response(
+                {"error": "Certificate not found"}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+            
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def assign_staff(request, form_id):
+    print("assign_staff payload:", request.data)
+    staff_id = request.data.get('staff_id')
+    if not staff_id:
+        return Response({'error': 'staff_id is required'}, status=400)
+    try:
+        form = RequestForm.objects.get(id=form_id)
+        
+        # Get the current staff member's name before reassigning
+        previous_staff = None
+        previous_staff_name = "Unknown"
+        if form.reviewing_staff:
+            previous_staff = form.reviewing_staff
+            previous_staff_name = previous_staff.get_full_name() or previous_staff.username
+        
+        # Get the new staff member
+        new_staff = User.objects.get(id=staff_id)
+        new_staff_name = new_staff.get_full_name() or new_staff.username
+        
+        # Update the form with the new staff member
+        form.reviewing_staff = new_staff
+        form.save()
+        
+        # Get the admin's name for logging
+        admin_name = request.user.get_full_name() or request.user.username
+        logger.info(f"Form {form_id} reassigned by {admin_name} from {previous_staff_name} to {new_staff_name}")
+        
+        # Send reassignment email notification
+        email_sent = send_request_status_email(
+            user_email=form.user.email,
+            request_form_id=form.id,
+            request_form_transaction_type=form.transaction_type,
+            request_form_index_code=form.index_code,
+            status='reassigned',
+            remarks=f"{previous_staff_name}|{new_staff_name}"
+        )
+        logger.info(f"Reassignment email sent: {email_sent}")
+        
+        return Response({
+            'message': 'Staff reassigned successfully',
+            'email_sent': email_sent,
+            'previous_staff': previous_staff_name,
+            'new_staff': new_staff_name
+        })
+    except RequestForm.DoesNotExist:
+        return Response({'error': 'Request form not found'}, status=404)
+    except User.DoesNotExist:
+        return Response({'error': 'Staff user not found'}, status=404)

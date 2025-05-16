@@ -26,6 +26,7 @@ import {
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import Switch from "react-switch";
+import RequestFormsList from "../../components/RequestFormsList";
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -96,11 +97,9 @@ const NavBar = () => {
             setAdminName(response.data.username || "Admin");
           })
           .catch((error) => {
-            console.error("Error fetching admin details:", error);
             setAdminName("Admin");
           });
       } catch (error) {
-        console.error("Error parsing JWT token:", error);
         setAdminName("Admin");
       }
     }
@@ -131,6 +130,72 @@ const NavBar = () => {
               : "hidden"
           } md:flex md:relative md:top-0 md:shadow-none md:w-auto md:items-center md:space-x-2`}
         >
+          {/* <div className="relative p-2 md:p-0">
+<button
+onClick={() => setShowNotifications(!showNotifications)}
+              className="p-2 w-10 h-10 hover:bg-gray-100 rounded-full relative"
+            >
+              <FaBell className="text-[#213555] text-xl sm:text-2xl" />
+              {unreadCount > 0 && (
+                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            {showNotifications && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg py-2 z-50">
+                {notifications.map((notification) => (
+                  <div
+                    key={notification.id}
+                    className={`px-4 py-3 hover:bg-gray-50 cursor-pointer ${
+                      notification.unread ? "bg-blue-50" : ""
+                    }`}
+                  >
+                    <p
+                      className={`text-sm ${
+                        notification.unread ? "font-semibold" : ""
+                      }`}
+                    >
+                      {notification.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div> */}
+          {/* <div className="relative p-2 md:p-0">
+            <button
+              onClick={() => setShowNotifications(!showNotifications)}
+              className="p-2 w-10 h-10 hover:bg-gray-100 rounded-full relative"
+            >
+              <FaBell className="text-[#213555] text-xl sm:text-2xl" />
+              {unreadCount > 0 && (
+                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            {showNotifications && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg py-2 z-50">
+                {notifications.map((notification) => (
+                  <div
+                    key={notification.id}
+                    className={`px-4 py-3 hover:bg-gray-50 cursor-pointer ${
+                      notification.unread ? "bg-blue-50" : ""
+                    }`}
+                  >
+                    <p
+                      className={`text-sm ${
+                        notification.unread ? "font-semibold" : ""
+                      }`}
+                    >
+                      {notification.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div> */}
           {/* <div className="relative p-2 md:p-0">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
@@ -198,8 +263,77 @@ const NavBar = () => {
                       <p className="text-sm font-semibold text-[#213555]">
                         {adminName}
                       </p>
+
+                      {/* <div className="px-4 py-2 space-y-1">
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaUserCircle className="text-gray-500" />
+                    <span>Profile</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaCog className="text-gray-500" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaQuestionCircle className="text-gray-500" />
+                    <span>Help Center</span>
+                  </button>
+                </div>
+
+                <hr className="my-2 border-t border-gray-100" /> */}
                     </div>
+
+                    {/* <div className="px-4 py-2 space-y-1">
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaUserCircle className="text-gray-500" />
+                    <span>Profile</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaCog className="text-gray-500" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaQuestionCircle className="text-gray-500" />
+                    <span>Help Center</span>
+                  </button>
+                </div>
+
+                <hr className="my-2 border-t border-gray-100" /> */}
                   </div>
+
+                  {/* <div className="px-4 py-2 space-y-1">
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaUserCircle className="text-gray-500" />
+                    <span>Profile</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaCog className="text-gray-500" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    className="w-full px-3 py-2.5 text-left text-[#213555] hover:bg-gray-50 rounded-lg flex items-center space-x-2"
+                  >
+                    <FaQuestionCircle className="text-gray-500" />
+                    <span>Help Center</span>
+                  </button>
+                </div>
+
+                <hr className="my-2 border-t border-gray-100" /> */}
                 </div>
 
                 {/* <div className="px-4 py-2 space-y-1">
@@ -455,14 +589,9 @@ const AdminHomePage = () => {
   const fetchActivityLogs = async () => {
     try {
       const response = await api.get("/api/activity-logs/");
-      console.log("Fetched logs:", response.data);
+
       setActivityLogs(response.data);
-    } catch (error) {
-      console.error(
-        "Error fetching activity logs:",
-        error.response?.data || error.message
-      );
-    }
+    } catch (error) {}
   };
 
   // Filter logs based on the active filter and search query
@@ -490,19 +619,28 @@ const AdminHomePage = () => {
         }
       };
 
+      // Add formatted date and ISO date string for search
+      const formattedDate = logDate
+        .toLocaleString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+        .toLowerCase();
+      const isoDateString = logDate.toISOString().slice(0, 10);
+
+      const query = activityLogsSearchQuery.toLowerCase();
+
       const matchesSearch = activityLogsSearchQuery
-        ? (log.staff_first_name || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.staff_last_name || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.action || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase()) ||
-          (log.timestamp || "")
-            .toLowerCase()
-            .includes(activityLogsSearchQuery.toLowerCase())
+        ? (log.staff_first_name || "").toLowerCase().includes(query) ||
+          (log.staff_last_name || "").toLowerCase().includes(query) ||
+          (log.action || "").toLowerCase().includes(query) ||
+          (log.timestamp || "").toLowerCase().includes(query) ||
+          formattedDate.includes(query) ||
+          isoDateString.includes(query)
         : true;
 
       return matchesFilter() && matchesSearch;
@@ -514,9 +652,7 @@ const AdminHomePage = () => {
     try {
       const response = await api.get("/staff/pending/");
       setPendingStaff(response.data);
-    } catch (error) {
-      console.error("Error fetching pending staff:", error);
-    }
+    } catch (error) {}
   };
 
   // Fetch approved staff accounts
@@ -524,9 +660,7 @@ const AdminHomePage = () => {
     try {
       const response = await api.get("/staff/approved/");
       setApprovedStaff(response.data);
-    } catch (error) {
-      console.error("Error fetching approved staff:", error);
-    }
+    } catch (error) {}
   };
 
   // Fetch system statistics
@@ -534,19 +668,17 @@ const AdminHomePage = () => {
     try {
       setStatsLoading(true);
       const token = localStorage.getItem("adminAccessToken");
-      console.log(`Fetching stats with token: ${token}`); // Replaced logger.info
+
       const response = await api.get("/api/admin/stats/", {
         // Changed to /api/admin/stats/
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      console.log("Stats API Response:", response.data);
+
       setStats(response.data);
     } catch (error) {
-      console.error("Error fetching statistics:", error);
       if (error.response) {
-        console.error("API Error Response:", error.response.data);
       }
       // Set default values if fetch fails
       setStats({
@@ -573,8 +705,11 @@ const AdminHomePage = () => {
         } successfully`
       );
       setShowSuccessModal(true);
+      setTimeout(() => {
+        setShowSuccessModal(false);
+        setSuccessMessage("");
+      }, 3000); // closes after 3 seconds
     } catch (error) {
-      console.error("Error processing staff action:", error);
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
     }
@@ -588,8 +723,11 @@ const AdminHomePage = () => {
       fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
+      setTimeout(() => {
+        setShowSuccessModal(false);
+        setSuccessMessage("");
+      }, 3000); // closes after 3 seconds
     } catch (error) {
-      console.error("Error toggling staff status:", error);
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
     }
@@ -600,7 +738,6 @@ const AdminHomePage = () => {
     const token = localStorage.getItem("adminAccessToken");
 
     if (!token || authData.userRole !== "superadmin") {
-      console.log("Unauthorized access to SuperAdminHomePage");
       navigate("/staff/homepage");
       return;
     }
@@ -646,29 +783,59 @@ const AdminHomePage = () => {
     setSelectedLog(log);
   };
 
-  const filteredStaff = pendingStaff.filter(
-    (staff) =>
-      staff.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.phone_number.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredStaff = pendingStaff.filter((staff) => {
+    const query = searchQuery.toLowerCase();
 
-  const filteredApprovedStaff = approvedStaff.filter(
-    (staff) =>
-      staff.first_name
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.last_name
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.email
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase()) ||
-      staff.phone_number
-        .toLowerCase()
-        .includes(approvedStaffSearchQuery.toLowerCase())
-  );
+    // Add date/time search
+    const joinedDate = new Date(staff.date_joined);
+    const joinedDateString = joinedDate
+      .toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+      .toLowerCase();
+    const isoDateString = joinedDate.toISOString().slice(0, 10);
+
+    return (
+      staff.first_name.toLowerCase().includes(query) ||
+      staff.last_name.toLowerCase().includes(query) ||
+      staff.email.toLowerCase().includes(query) ||
+      staff.phone_number.toLowerCase().includes(query) ||
+      joinedDateString.includes(query) ||
+      isoDateString.includes(query)
+    );
+  });
+
+  const filteredApprovedStaff = approvedStaff.filter((staff) => {
+    const query = approvedStaffSearchQuery.toLowerCase();
+
+    // Add date/time search
+    const joinedDate = new Date(staff.date_joined);
+    const joinedDateString = joinedDate
+      .toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+      .toLowerCase();
+    const isoDateString = joinedDate.toISOString().slice(0, 10);
+
+    return (
+      staff.first_name.toLowerCase().includes(query) ||
+      staff.last_name.toLowerCase().includes(query) ||
+      staff.email.toLowerCase().includes(query) ||
+      staff.phone_number.toLowerCase().includes(query) ||
+      joinedDateString.includes(query) ||
+      isoDateString.includes(query)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#F5EFE7]">
@@ -746,8 +913,8 @@ const AdminHomePage = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, email, or phone"
-                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                placeholder="Search by name, email, phone, and date and time"
+                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
@@ -865,8 +1032,8 @@ const AdminHomePage = () => {
                 type="text"
                 value={approvedStaffSearchQuery}
                 onChange={(e) => setApprovedStaffSearchQuery(e.target.value)}
-                placeholder="Search by name, email, or phone"
-                className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                placeholder="Search by name, email, phone, and date and time"
+                className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
               />
               <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
             </div>
@@ -988,6 +1155,20 @@ const AdminHomePage = () => {
           </div>
         </div>
 
+        <RequestFormsList
+          filter="All"
+          showSuccessModal={showSuccessModal}
+          setShowSuccessModal={setShowSuccessModal}
+          successMessage={successMessage}
+          setSuccessMessage={setSuccessMessage}
+          onStatusChange={() => {
+            // Refresh the stats
+            fetchStats();
+            // Refresh the activity logs
+            fetchActivityLogs();
+          }}
+        />
+
         {/* Logs Section */}
         <div>
           <div className="flex justify-between items-center mt-20 mb-4">
@@ -1003,8 +1184,8 @@ const AdminHomePage = () => {
                   type="text"
                   value={activityLogsSearchQuery}
                   onChange={(e) => setActivityLogsSearchQuery(e.target.value)}
-                  placeholder="Search by user or action"
-                  className="w-72 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
+                  placeholder="Search by user, action, or date and time"
+                  className="w-80 px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#213555] transition-all duration-300"
                 />
                 <FaSearch className="absolute right-3 top-3 text-gray-400 transition-all duration-300" />
               </div>
@@ -1045,6 +1226,64 @@ const AdminHomePage = () => {
                 <span className="flex items-center space-x-1">
                   <FaCalendarDay className="text-sm" />
                   <span>Last 30 Days</span>
+                </span>
+              </button>
+              <button
+                onClick={() => {
+                  // Download past 6 months of logs
+                  const sixMonthsAgo = new Date();
+                  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+                  const logs = activityLogs.filter(
+                    (log) => new Date(log.timestamp) >= sixMonthsAgo
+                  );
+
+                  // Format logs for export
+                  const formattedLogs = logs.map((log) => ({
+                    Staff: `${log.staff_first_name} ${log.staff_last_name}`,
+                    Date: new Date(log.timestamp).toLocaleString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
+                      timeZone: "Asia/Singapore",
+                    }),
+                    Action: log.action,
+                    Details: log.details,
+                  }));
+
+                  // Create CSV content
+                  const csvContent = [
+                    ["Staff Name", "Date and Time", " ", "Action", "Details"],
+                    ...formattedLogs.map((log) => [
+                      log.Staff,
+                      log.Date,
+                      log.Action,
+                      log.Details,
+                    ]),
+                  ]
+                    .map((row) => row.join(","))
+                    .join("\n");
+
+                  // Create and trigger download
+                  const blob = new Blob([csvContent], { type: "text/csv" });
+                  const url = window.URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `activity_logs_${new Date()
+                    .toISOString()
+                    .slice(0, 10)}.csv`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  window.URL.revokeObjectURL(url);
+                }}
+                className="px-4 py-2 rounded-lg bg-white hover:bg-gray-100 text-[#213555] transition-all duration-200"
+              >
+                <span className="flex items-center space-x-1">
+                  <FaDownload className="text-sm" />
+                  <span>Export Logs</span>
                 </span>
               </button>
             </div>

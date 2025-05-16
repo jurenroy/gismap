@@ -141,7 +141,7 @@ export default function AddTemplateModal({ isOpen, onClose, onAdd }) {
                           id="map-file"
                           type="file"
                           required
-                          accept=".shp,.kml,.geojson"
+                          accept=".shp,.kml,.geojson,.pdf,.jpeg,.jpg,.png"
                           className="sr-only"
                           onChange={(e) => {
                             const file = e.target.files[0];
@@ -153,11 +153,18 @@ export default function AddTemplateModal({ isOpen, onClose, onAdd }) {
                       </label>
                       <p className="pl-1">or drag and drop</p>
                     </div>
-                    <p className="text-xs text-gray-500">.shp, .kml, .geojson up to 10MB</p>
+                    <p className="text-xs text-gray-500">.shp, .kml, .geojson, .pdf, .jpeg, .jpg, .png up to 10MB</p>
                     {formData.mapFile && (
                       <div className="mt-2 text-sm text-gray-600">
                         <p className="mt-2 font-medium">Selected file:</p>
                         <p className="text-[#213555] font-bold">{formData.mapFile.name}</p>
+                        <button 
+                          type="button" 
+                          className="mt-2 inline-flex items-center px-3 py-1 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                          onClick={() => setFormData({ ...formData, mapFile: null })}
+                        >
+                          Remove
+                        </button>
                       </div>
                     )}
                   </div>

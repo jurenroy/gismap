@@ -36,28 +36,27 @@ const UserRequestFormsList = ({ userId }) => {
         ? `${API_URL}/user/request-forms/by-user/${userId}/`
         : `${API_URL}/user/request-forms/`;
 
-      console.log(`Fetching request forms from endpoint: ${endpoint}`);
-
       const response = await axios.get(endpoint, {
         headers: {
           Authorization: `JWT ${token}`,
         },
       });
 
-      console.log("User Request Forms API Response:", response.data);
-
       if (response.data && response.data.request_forms) {
-        console.log(
-          "Number of user request forms:",
-          response.data.request_forms.length
-        );
-        setRequestForms(response.data.request_forms);
+        // Process forms and initialize localStorage for certificates
+        const processedForms = response.data.request_forms.map(form => {
+          if (form.geo_hazard_certificates?.length > 0) {
+            const cert = form.geo_hazard_certificates[form.geo_hazard_certificates.length - 1];
+            localStorage.setItem(`certificate_${cert.id}_enabled`, String(cert.is_enabled));
+          }
+          return form;
+        });
+
+        setRequestForms(processedForms);
       } else {
-        console.warn("No request_forms field in API response:", response.data);
         setRequestForms([]);
       }
     } catch (error) {
-      console.error("Error fetching request forms:", error);
       setError("Failed to load request forms. Please try again.");
     } finally {
       setLoading(false);
@@ -73,11 +72,18 @@ const UserRequestFormsList = ({ userId }) => {
       }
 
       // Get the latest geohazard certificate document
-      const geohazardDocs = requestForm.geohazard_documents || [];
+      const geohazardDocs = requestForm.geo_hazard_certificates || [];
       const latestDoc = geohazardDocs[geohazardDocs.length - 1];
       
       if (!latestDoc) {
         toast.error("No geohazard certificate found");
+        return;
+      }
+
+      // Check localStorage for enabled state
+      const isEnabled = localStorage.getItem(`certificate_${latestDoc.id}_enabled`) === 'true';
+      if (!isEnabled) {
+        toast.error("This certificate is currently disabled");
         return;
       }
 
@@ -143,8 +149,8 @@ const UserRequestFormsList = ({ userId }) => {
   const getStatusText = (status) => {
     const statusMap = {
       pending: "Pending",
-      approved: "Approved",
-      rejected: "Rejected",
+      approved: "Released",
+      rejected: "Lacking",
       on_review: "Under Review",
     };
     return statusMap[status] || status;
@@ -253,23 +259,34 @@ const UserRequestFormsList = ({ userId }) => {
 
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 flex items-center justify-center">
                   {form.status === "approved" ? (
-                    form.geohazard_documents?.length > 0 ? (
-                      <button
-                        onClick={() => handlePdfDownload(form)}
-                        className="text-blue-600 hover:text-blue-900 flex items-center"
-                        title="Download Geohazard Certificate"
-                      >
-                        <FaFilePdf className="mr-1" /> Download PDF
-                      </button>
+                    form.geo_hazard_certificates?.length > 0 ? (
+                      (() => {
+                        const cert = form.geo_hazard_certificates[form.geo_hazard_certificates.length - 1];
+                        const isEnabled = cert.is_enabled === true || 
+                                        cert.is_enabled === 'true' || 
+                                        cert.is_enabled === 1 || 
+                                        cert.is_enabled === '1';
+                        return isEnabled ? (
+                          <button
+                            onClick={() => handlePdfDownload(form)}
+                            className="text-blue-600 hover:text-blue-900 flex items-center"
+                            title="Download Geohazard Certificate"
+                          >
+                            <FaFilePdf className="mr-1" /> Download PDF
+                          </button>
+                        ) : (
+                          <span className="text-gray-400 flex items-center"><FaFilePdf className="mr-1" /> Download PDF</span>
+                        );
+                      })()
                     ) : (
-                      <span className="text-gray-400">Pending Certificate</span>
+                      <span className="text-gray-400 flex items-center"><FaFilePdf className="mr-1" /> Download PDF</span>
                     )
                   ) : (
                     <span className="text-gray-400">
                       {form.status === "pending"
                         ? "Waiting for Review"
                         : form.status === "rejected"
-                        ? "Rejected"
+                        ? "Lacking"
                         : form.status === "on_review"
                         ? "Under Review"
                         : "Processing"}

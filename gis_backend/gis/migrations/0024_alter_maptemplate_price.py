@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('mgb_gis', '0023_maptemplate_templatereceipt'),
+        ('mgb_gis', '0023_guestorder_maptemplate_templatereceipt'),
     ]
 
     operations = [

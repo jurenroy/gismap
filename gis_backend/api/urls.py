@@ -38,7 +38,11 @@ from .views import (
     UnreadFormsView,
     GuestOrderCreateView,
     GuestOrderViewSet,
-    SendGuestOrderEmailView
+    SendGuestOrderEmailView,
+    GeoHazardCertificateToggleView,
+    StaffListView,
+    StaffRequestFormsView,
+    assign_staff
 )
 
 router = DefaultRouter()
@@ -59,6 +63,7 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
+    path('staff/list/', StaffListView.as_view(), name='staff-list'),
     
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
@@ -84,15 +89,18 @@ urlpatterns = [
     path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
     path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),
 
+    path('staff/request-forms/', StaffRequestFormsView.as_view(), name='staff-request-forms'),
+
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),
     path('user/request-forms/by-user/<int:user_id>/', UserFormsByUserIdView.as_view(), name='user-forms-by-user-id'),
 
     # Admin request forms
     path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
+    path('admin/request-forms/<int:form_id>/assign-staff/', assign_staff, name='assign-staff'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
-
+    
     # Upload request file (PDF, SHP, KML, GPX, etc.)
     path('request-forms/<int:request_form_id>/upload/', UploadRequestFileView.as_view(), name='upload-request-file'),
     
@@ -121,12 +129,12 @@ urlpatterns = [
     path('unread-forms/', UnreadFormsView.as_view(), name='unread-forms'),
     path('unread-forms/<int:form_id>/', UnreadFormsView.as_view(), name='mark-form-read'),
     
+    # Certificate toggle endpoint
+    path('geohazard-certificates/<int:certificate_id>/toggle/', GeoHazardCertificateToggleView.as_view(), name='geohazard-certificate-toggle'),
     
     path('guest-orders/<int:order_id>/send_email/', SendGuestOrderEmailView.as_view(), name='send_guest_order_email'),
     
     # Guest Order endpoints
     path('guest-order/', GuestOrderCreateView.as_view(), name='guest-order'),
     path('guest-order/<int:order_id>/', GuestOrderCreateView.as_view(), name='guest-order-detail'),
-    
-    
 ]

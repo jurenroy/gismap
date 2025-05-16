@@ -5,27 +5,81 @@
 {% endblock subject %}
 
 {% block text_body %}
-{% blocktrans %}You're receiving this email because you need to finish your account activation process.{% endblocktrans %}
+{% blocktrans %}Dear User,{% endblocktrans %}
+{% blocktrans %}You're receiving this email because you need to finish your account activation process. This link will expire in 15 minutes.{% endblocktrans %}
 
-{% trans "Please go to the following page to activate account:" %}
-http://localhost:5173/{{ url|safe }}
+{% trans "Please click the button below to activate your account." %}
+http:/http://172.31.10.186:5173/{{ url|safe }}
 
-{% trans "Thanks for using our site!" %}
+{% trans "If you are not the one who request this activation, please disregard this email." %}
+{% trans "Thank you for using our site!" %}
 
 {% blocktrans %}The DENR-MGB GIS team{% endblocktrans %}
 {% endblock text_body %}
 
 {% block html_body %}
-<p>{% blocktrans %}You're receiving this email because you need to finish your account activation process.{% endblocktrans %}</p>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Activation</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; ">
+    <div style="max-width: 600px; margin: 0 auto; background-color: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); margin-top: 20px; margin-bottom: 20px; overflow: hidden;">
+        <!-- Header -->
+        <div style="background-color: #213555; padding: 20px; text-align: center;">
+            <h1 style="color: white; margin: 0; font-size: 24px;">DENR-MGB GIS</h1>
+        </div>
 
-<p>{% trans "Please go to the following page to activate account:" %}</p>
-<p style="text-align: start;">
-    <a href="http://localhost:5173/{{ url|safe }}" style="display: inline-block; padding: 12px 24px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; margin: 16px 0;">
-        {% trans "Activate Account" %}
-    </a>
-</p>
+        <!-- Content -->
+        <div style="padding: 30px; background-color: white;">
+            <p style="font-size: 16px; color: #333; margin-bottom: 20px;">{% blocktrans %}Dear User,{% endblocktrans %}</p>
+            
+            <p style="font-size: 16px; color: #333; margin-bottom: 20px;">{% blocktrans %}You're receiving this email because you need to finish your account activation process. This link will expire in 15 minutes.{% endblocktrans %}</p>
 
-<p>{% trans "Thanks for using our site!" %}</p>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="http://172.31.10.186:5173/{{ url|safe }}" style="display: inline-block; padding: 14px 30px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; transition: background-color 0.3s ease;">
+                    {% trans "Activate Account" %}
+                </a>
+            </div>
 
-<p>{% blocktrans %}The DENR-MGB GIS team{% endblocktrans %}</p>
+            <p style="font-size: 14px; color: #666; margin-bottom: 20px;">{% trans "If you are not the one who request this activation, please disregard this email." %}</p>
+            
+            <p style="font-size: 16px; color: #333; margin-bottom: 20px;">{% trans "Thank you for using our site!" %}</p>
+            
+            <p style="font-size: 16px; color: #333; margin-bottom: 30px;">{% blocktrans %}The DENR-MGB GIS team{% endblocktrans %}</p>
+
+            <!-- Contact Information -->
+            <div style="background-color: #F5EFE7; padding: 20px; border-radius: 8px; margin-top: 30px;">
+                <h3 style="color: #213555; margin-top: 0; margin-bottom: 15px;">{% blocktrans %}Contact Information{% endblocktrans %}</h3>
+                
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 5px 0; color: #333;"><strong>Email:</strong> {% blocktrans %}region10@gmail.com{% endblocktrans %}</p>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 5px 0; color: #333;"><strong>{% blocktrans %}For Smart, Sun, and TNT Subscribers:{% endblocktrans %}</strong></p>
+                    <p style="margin: 5px 0; color: #333;">{% blocktrans %}0929 675 6410{% endblocktrans %}</p>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 5px 0; color: #333;"><strong>{% blocktrans %}For GLOBE, and TM Subscribers:{% endblocktrans %}</strong></p>
+                    <p style="margin: 5px 0; color: #333;">{% blocktrans %}0966 210 1594{% endblocktrans %}</p>
+                </div>
+
+                <div>
+                    <p style="margin: 5px 0; color: #333;"><strong>{% blocktrans %}Telephone Number:{% endblocktrans %}</strong></p>
+                    <p style="margin: 5px 0; color: #333;">{% blocktrans %}856-1331 | 856-2110{% endblocktrans %}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="background-color: #213555; padding: 20px; text-align: center;">
+            <p style="color: white; margin: 0; font-size: 14px;">© 2025 DENR-MGB GIS. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>
 {% endblock html_body %}
