@@ -1533,10 +1533,13 @@ class CreatePolygonView(APIView):
                                 if field.get_internal_type() == 'GeometryField':
                                     geom_field = field.name
                                     break
-                    
-                        if geom_field is None:
-                            logger.error("No geometry field found in polygon")
-                            continue
+                            
+                            if geom_field is None:
+                                logger.error("No geometry field found in polygon")
+                                continue
+                            
+                            # Use the found geometry field to get the geometry
+                            geom = ogr.CreateGeometryFromWkt(getattr(polygon, geom_field).wkt)
                         
                         # Get the appropriate request form (either from parameter or polygon)
                         active_request_form = request_form if request_form else polygon.request_form
