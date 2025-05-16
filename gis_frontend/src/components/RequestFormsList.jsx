@@ -1258,6 +1258,9 @@ const RequestFormsList = ({
                         Email
                       </th>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
+                        Municipality
+                      </th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
                         Transaction Type
                       </th>
                       <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">
@@ -1323,6 +1326,15 @@ const RequestFormsList = ({
                             }`}
                           >
                             {form.user_email || "Not specified"}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 whitespace-nowrap text-center">
+                          <div
+                            className={`text-sm ${
+                              !form.is_read ? "text-black-700" : "text-gray-900"
+                            }`}
+                          >
+                            {form.municipal || "Not specified"}
                           </div>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-center">
