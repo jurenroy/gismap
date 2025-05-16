@@ -590,7 +590,7 @@ export default function StaffRegister() {
         </form>
 
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate("/")}
           className="mt-6 p-3 border-2 border-[#213555] text-[#213555] rounded-lg transition duration-150 hover:bg-[#213555] hover:text-white flex items-center justify-center"
           style={{ width: "50px", height: "50px" }}
         >

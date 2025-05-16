@@ -26,6 +26,7 @@ import {
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../constants";
 import api from "../../api";
 import Switch from "react-switch";
+import RequestFormsList from "../../components/RequestFormsList";
 
 // Navigation Bar Component
 const NavBar = () => {
@@ -704,6 +705,10 @@ const AdminHomePage = () => {
         } successfully`
       );
       setShowSuccessModal(true);
+      setTimeout(() => {
+        setShowSuccessModal(false);
+        setSuccessMessage("");
+      }, 3000); // closes after 3 seconds
     } catch (error) {
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
@@ -718,6 +723,10 @@ const AdminHomePage = () => {
       fetchActivityLogs(); // Refresh logs after action
       setSuccessMessage(`Staff account ${action}ed successfully`);
       setShowSuccessModal(true);
+      setTimeout(() => {
+        setShowSuccessModal(false);
+        setSuccessMessage("");
+      }, 3000); // closes after 3 seconds
     } catch (error) {
       setSuccessMessage("Error processing staff action");
       setShowSuccessModal(true);
@@ -1145,6 +1154,20 @@ const AdminHomePage = () => {
             </div>
           </div>
         </div>
+
+        <RequestFormsList
+          filter="All"
+          showSuccessModal={showSuccessModal}
+          setShowSuccessModal={setShowSuccessModal}
+          successMessage={successMessage}
+          setSuccessMessage={setSuccessMessage}
+          onStatusChange={() => {
+            // Refresh the stats
+            fetchStats();
+            // Refresh the activity logs
+            fetchActivityLogs();
+          }}
+        />
 
         {/* Logs Section */}
         <div>

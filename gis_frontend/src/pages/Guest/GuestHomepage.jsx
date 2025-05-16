@@ -86,9 +86,10 @@ export default function GuestHomepage() {
     company: "",
     address: "",
     notes: "",
-    paymentMethod: "gcash", // Default payment method
+    paymentMethod: "bank", // Default payment method
     paymentProof: null,
-    paymentReference: "" // For payment reference number
+    paymentReference: "", // For payment reference number
+    eula: "" // Add EULA field
   });
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -122,6 +123,7 @@ export default function GuestHomepage() {
       formData.append("payment_method", checkoutForm.paymentMethod);
       formData.append("payment_reference", checkoutForm.paymentReference);
       formData.append("payment_proof", checkoutForm.paymentProof);
+      formData.append("eula", checkoutForm.eula); // Add EULA file to form data
       formData.append("order_total", total);
       
       cartItems.forEach(item => {
@@ -384,7 +386,7 @@ export default function GuestHomepage() {
               <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                 <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex justify-between items-start mb-4">
-                    <h2 className="text-2xl font-bold text-gray-900">Shopping Cart</h2>
+                    <h2 className="text-2xl font-bold text-gray-900">Order List</h2>
                     <button
                       onClick={() => setIsCartOpen(false)}
                       className="text-gray-500 hover:text-gray-700"
@@ -394,7 +396,7 @@ export default function GuestHomepage() {
                   </div>
 
                   {cartItems.length === 0 ? (
-                    <p className="text-gray-600 text-center py-8">Your cart is empty</p>
+                    <p className="text-gray-600 text-center py-8">Your order list is empty</p>
                   ) : (
                     <>
                       <div className="space-y-4">
@@ -435,7 +437,7 @@ export default function GuestHomepage() {
                             onClick={() => setIsCartOpen(false)}
                             className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-100"
                           >
-                            Continue Shopping
+                            Continue Ordering
                           </button>
                           <button
                             onClick={() => {
@@ -530,7 +532,7 @@ export default function GuestHomepage() {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Company Name
+                        Proponent/Company Name
                       </label>
                       <input
                         type="text"
@@ -575,20 +577,6 @@ export default function GuestHomepage() {
                         <div className="flex items-center space-x-3">
                           <input
                             type="radio"
-                            id="gcash"
-                            name="paymentMethod"
-                            value="gcash"
-                            checked={checkoutForm.paymentMethod === "gcash"}
-                            onChange={handleInputChange}
-                            className="h-4 w-4 text-[#213555] focus:ring-[#213555]"
-                          />
-                          <label htmlFor="gcash" className="text-sm font-medium text-gray-700">
-                            GCash
-                          </label>
-                        </div>
-                        <div className="flex items-center space-x-3">
-                          <input
-                            type="radio"
                             id="bank"
                             name="paymentMethod"
                             value="bank"
@@ -613,7 +601,7 @@ export default function GuestHomepage() {
                           ) : (
                             <div className="space-y-2">
                               <p className="font-medium">Bank Account Details:</p>
-                              <p>Bank: BDO</p>
+                              <p>Bank: LandBank</p>
                               <p>Account Name: DENR MGB</p>
                               <p>Account Number: XXXX-XXXX-XXXX</p>
                               <p>Please transfer the exact amount: ₱{getCartTotal().toLocaleString()}</p>
@@ -657,6 +645,44 @@ export default function GuestHomepage() {
                           />
                           <p className="text-sm text-gray-500 mt-1">
                             Please upload a screenshot of your payment confirmation
+                          </p>
+                        </div>
+
+                        <div className="mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Upload EULA here *
+                          </label>
+                          <div className="mb-2">
+                            <a 
+                              href={`${BASE_URL}/media/eula_templates/v1-EULA-MGB-Oct2124.docx`} 
+                              className="text-blue-600 hover:text-blue-800 flex items-center"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                              Download EULA Template
+                            </a>
+                            <p className="text-xs text-gray-500 mt-1">
+                              Download, fill out, and upload the EULA form
+                            </p>
+                          </div>
+                          <input
+                            type="file"
+                            name="eula"
+                            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                            required
+                            onChange={(e) => {
+                              setCheckoutForm(prev => ({
+                                ...prev,
+                                eula: e.target.files[0]
+                              }));
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#213555]"
+                          />
+                          <p className="text-sm text-gray-500 mt-1">
+                            Please upload the filled EULA before placing order (PDF, DOC, DOCX, PNG, JPG formats accepted)
                           </p>
                         </div>
                       </div>
@@ -804,7 +830,7 @@ export default function GuestHomepage() {
                       }}
                       className="px-4 py-2 bg-[#213555] text-white rounded-md hover:bg-[#395886]"
                     >
-                      Add to Cart
+                      Add Order
                     </button>
                   </div>
                 </div>
@@ -816,7 +842,7 @@ export default function GuestHomepage() {
         {/* Footer */}
         <footer className="py-4 mt-auto">
           <p className="text-center text-gray-500 text-xs">
-            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            &copy; {new Date().getFullYear()} GeoHub | J.G Lacar | J.J Cumpio
           </p>
         </footer>
       </div>

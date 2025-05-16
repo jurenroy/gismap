@@ -9,7 +9,7 @@
 {% blocktrans %}You're receiving this email because you need to finish your account activation process. This link will expire in 15 minutes.{% endblocktrans %}
 
 {% trans "Please click the button below to activate your account." %}
-http://localhost:5173/{{ url|safe }}
+http:/http://172.31.10.186:5173/{{ url|safe }}
 
 {% trans "If you are not the one who request this activation, please disregard this email." %}
 {% trans "Thank you for using our site!" %}
@@ -39,7 +39,7 @@ http://localhost:5173/{{ url|safe }}
             <p style="font-size: 16px; color: #333; margin-bottom: 20px;">{% blocktrans %}You're receiving this email because you need to finish your account activation process. This link will expire in 15 minutes.{% endblocktrans %}</p>
 
             <div style="text-align: center; margin: 30px 0;">
-                <a href="http://localhost:5173/{{ url|safe }}" style="display: inline-block; padding: 14px 30px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; transition: background-color 0.3s ease;">
+                <a href="http://172.31.10.186:5173/{{ url|safe }}" style="display: inline-block; padding: 14px 30px; background-color: #213555; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; transition: background-color 0.3s ease;">
                     {% trans "Activate Account" %}
                 </a>
             </div>

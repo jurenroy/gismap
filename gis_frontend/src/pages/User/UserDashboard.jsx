@@ -512,7 +512,7 @@ const handleSubmit = async (e) => {
       return;
     }
 
-    // Create form data
+    // Create form data (do NOT set status or staff, let backend default to 'pending')
     const formData = new FormData();
     formData.append("transaction_type", type);
     formData.append("province", province);
@@ -521,6 +521,7 @@ const handleSubmit = async (e) => {
     formData.append("sitio", sitio);
     formData.append("proponent", proponent);
     formData.append("other_remarks", otherRemarks);
+    // Do NOT append 'status' or 'staff_assigned' here. The backend will set status='pending' by default.
 
     // Add files if any
     if (fileUpload.length > 0) {
@@ -529,7 +530,8 @@ const handleSubmit = async (e) => {
       }
     }
 
-    // Submit the form data to create a request form
+    // Submit the form data to create a request form (POST to /api/request-forms/create/)
+    // The backend will set status to 'pending' and staff_assigned to null
     const response = await api.post("/api/request-forms/create/", formData, {
       headers: {
         "Content-Type": "multipart/form-data",
@@ -1076,9 +1078,10 @@ const handleSubmit = async (e) => {
                     <option value="" className="text-gray-500">
                       Select type of request
                     </option>
-                    <option value="CRT">CRT</option>
-                    <option value="GIR">GIR</option>
-                    <option value="SLF">SLF</option>
+                    <option value="CERTIFICATION">CERTIFICATION</option>
+                    <option value="GEOHAZARD IDENTIFICATION SURVEY">GEOHAZARD IDENTIFICATION SURVEY</option>
+                    <option value="MEGASCOPIC ANALYSIS">MEGASCOPIC ANALYSIS</option>
+                    <option value="EGGAR REVIEW">EGGAR REVIEW</option>
                   </select>
                 </div>
               </div>
@@ -1374,7 +1377,7 @@ const handleSubmit = async (e) => {
         {/* Footer */}
         <footer className="mt-auto py-4">
           <p className="text-center text-gray-500 text-xs">
-            &copy; {new Date().getFullYear()} GeoHub | John Gabriel M. Lacar | Justine Jay A. Cumpio
+            &copy; {new Date().getFullYear()} GeoHub | J.G Lacar | J.J Cumpio
           </p>
         </footer>
       </div>

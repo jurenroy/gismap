@@ -73,7 +73,7 @@ const ShapefileDetailPopup = ({
   const renderPolygonsOnMap = useCallback(() => {
     if (!mapRef.current || !polygonData) return;
 
-    console.log('Rendering polygons with data:', polygonData); // Debug log
+    console.log("Rendering polygons with data:", polygonData); // Debug log
 
     // Clear existing layers
     if (polygonLayerRef.current) {
@@ -201,7 +201,7 @@ const ShapefileDetailPopup = ({
         });
       }
     } catch (error) {
-      console.error('Error rendering polygons:', error);
+      console.error("Error rendering polygons:", error);
       setError(`Error rendering polygons on map: ${error.message}`);
     }
   }, [polygonData]);
@@ -241,8 +241,6 @@ const ShapefileDetailPopup = ({
     setShowDrawings((prev) => !prev);
   };
 
-
-
   // Set isMountedRef to true when component mounts and false when unmounts
   useEffect(() => {
     isMountedRef.current = true;
@@ -251,7 +249,7 @@ const ShapefileDetailPopup = ({
     // Fetch polygon data when component mounts
     const fetchPolygonData = async () => {
       if (!requestFormId) return;
-      
+
       try {
         const response = await api.get(
           `/api/request-forms/${requestFormId}/polygons/`,
@@ -263,29 +261,36 @@ const ShapefileDetailPopup = ({
         );
 
         // Validate that we received GeoJSON data
-        if (!response.data || !response.data.type || response.data.type !== 'FeatureCollection' || !Array.isArray(response.data.features)) {
-          throw new Error('Invalid GeoJSON data received');
+        if (
+          !response.data ||
+          !response.data.type ||
+          response.data.type !== "FeatureCollection" ||
+          !Array.isArray(response.data.features)
+        ) {
+          throw new Error("Invalid GeoJSON data received");
         }
 
         // Validate each feature has valid geometry
-        const validFeatures = response.data.features.filter(feature => {
-          return feature && 
-                 feature.type === 'Feature' && 
-                 feature.geometry && 
-                 feature.geometry.type && 
-                 feature.geometry.coordinates;
+        const validFeatures = response.data.features.filter((feature) => {
+          return (
+            feature &&
+            feature.type === "Feature" &&
+            feature.geometry &&
+            feature.geometry.type &&
+            feature.geometry.coordinates
+          );
         });
 
         if (validFeatures.length === 0) {
-          throw new Error('No valid polygon features found in the data');
+          throw new Error("No valid polygon features found in the data");
         }
 
         setPolygonData({
-          type: 'FeatureCollection',
-          features: validFeatures
+          type: "FeatureCollection",
+          features: validFeatures,
         });
       } catch (error) {
-        console.error('Error fetching polygon data:', error);
+        console.error("Error fetching polygon data:", error);
         setError(`Error fetching polygon data: ${error.message}`);
       }
     };
@@ -383,29 +388,35 @@ const ShapefileDetailPopup = ({
       }
 
       // Validate that we received GeoJSON data
-      if (!response.data.type || response.data.type !== 'FeatureCollection' || !Array.isArray(response.data.features)) {
-        console.error('Invalid GeoJSON data:', response.data);
-        setError('Invalid GeoJSON data received from server');
+      if (
+        !response.data.type ||
+        response.data.type !== "FeatureCollection" ||
+        !Array.isArray(response.data.features)
+      ) {
+        console.error("Invalid GeoJSON data:", response.data);
+        setError("Invalid GeoJSON data received from server");
         return;
       }
 
       // Validate each feature has valid geometry
-      const validFeatures = response.data.features.filter(feature => {
-        return feature && 
-               feature.type === 'Feature' && 
-               feature.geometry && 
-               feature.geometry.type && 
-               feature.geometry.coordinates;
+      const validFeatures = response.data.features.filter((feature) => {
+        return (
+          feature &&
+          feature.type === "Feature" &&
+          feature.geometry &&
+          feature.geometry.type &&
+          feature.geometry.coordinates
+        );
       });
 
       if (validFeatures.length === 0) {
-        setError('No valid polygon features found in the data');
+        setError("No valid polygon features found in the data");
         return;
       }
 
       const geoJsonData = {
-        type: 'FeatureCollection',
-        features: validFeatures
+        type: "FeatureCollection",
+        features: validFeatures,
       };
 
       setPolygonData(geoJsonData);
@@ -451,7 +462,7 @@ const ShapefileDetailPopup = ({
           zoomControl: false,
           scrollWheelZoom: false,
           zoomSnap: 0.5,
-          zoomDelta: 0.5
+          zoomDelta: 0.5,
         }).setView([12.8797, 121.774], 6); // Philippines center
 
         // Enable zoom only when Ctrl key is pressed
@@ -472,7 +483,7 @@ const ShapefileDetailPopup = ({
 
         // Add base layer
         L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
-          attribution: "Google Maps &copy; Google"
+          attribution: "Google Maps &copy; Google",
         }).addTo(mapRef.current);
 
         // Add zoom control
@@ -503,8 +514,6 @@ const ShapefileDetailPopup = ({
       renderPolygonsOnMap();
     }
   }, [polygonData, mapReady]);
-
-
 
   const handleAction = (action) => {
     switch (action) {
@@ -572,78 +581,63 @@ const ShapefileDetailPopup = ({
 
   // Handle polygon export
   const handleExportPolygon = async (format) => {
-    if (!requestFormId) {
-      setDownloadError("No request form ID available");
+  if (!requestFormId) {
+    setDownloadError("No request form ID available");
+    return;
+  }
+
+  setIsDownloading(true);
+  setDownloadError(null);
+
+  try {
+    let token = localStorage.getItem(ACCESS_TOKEN);
+    if (!token) {
+      setDownloadError("No authentication token found");
+      setIsDownloading(false);
       return;
     }
 
-    setIsDownloading(true);
-    setDownloadError(null);
+    // Compose the API URL with token as query param for backend compatibility
+    const downloadUrl = `${API_URL}/export-polygons/${requestFormId}/${format}/?token=${encodeURIComponent(token)}`;
+    const response = await fetch(downloadUrl, {
+      method: "GET",
+    });
 
-    try {
-      // Get the JWT token instead of the access token
-      let token = localStorage.getItem(ACCESS_TOKEN);
-
-      if (!token) {
-        setDownloadError("No authentication token found");
-        setIsDownloading(false);
-        return;
+    const contentType = response.headers.get("content-type");
+    if (response.ok && contentType && !contentType.includes("application/json")) {
+      // File download (not error JSON)
+      const blob = await response.blob();
+      // Try to get filename from headers
+      let filename = `polygons_${requestFormId}.${format === "shp" ? "zip" : format}`;
+      const disposition = response.headers.get("Content-Disposition");
+      if (disposition && disposition.includes("filename=")) {
+        filename = disposition.split("filename=")[1].replace(/\"/g, "").trim();
       }
-
-      // Create a direct download link with the token in the URL
-      const downloadUrl = `${API_URL}/export-polygons/${requestFormId}/${format}/`;
-
-      // Try using fetch with proper headers first
-
-      try {
-        const response = await fetch(downloadUrl, {
-          method: "GET",
-          headers: {
-            Authorization: `Token ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Fetch failed");
-        }
-
-        // Handle the response
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        // Use .zip extension for shapefile downloads
-        const fileExtension = format === "shp" ? "zip" : format;
-        a.download = `polygons_${requestFormId}.${fileExtension}`;
-        document.body.appendChild(a);
-        a.click();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
-      } catch (fetchError) {
-        // Fallback to direct link with token in URL
-        const downloadLink = document.createElement("a");
-        downloadLink.href = `${downloadUrl}?token=${encodeURIComponent(token)}`;
-        downloadLink.target = "_blank";
-        // Use .zip extension for shapefile downloads
-        const fileExtension = format === "shp" ? "zip" : format;
-        downloadLink.download = `polygons_${requestFormId}.${fileExtension}`;
-
-        // Add to document, click and cleanup
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-
-        // Clean up
-        setTimeout(() => {
-          document.body.removeChild(downloadLink);
-        }, 1000);
-      }
-
-      setIsDownloading(false);
-    } catch (error) {
-      setDownloadError("Failed to export polygon. Please try again later.");
-      setIsDownloading(false);
+      }, 100);
+    } else {
+      // JSON error, show message
+      let errMsg = "Failed to download file.";
+      try {
+        const err = await response.json();
+        errMsg = err.error || errMsg;
+      } catch {}
+      setDownloadError(errMsg);
     }
-  };
+  } catch (error) {
+    setDownloadError("Failed to export polygon. Please try again later.");
+  } finally {
+    setIsDownloading(false);
+  }
+};
 
   useEffect(() => {
     // Add CSS for the polygon tooltip
@@ -670,6 +664,19 @@ const ShapefileDetailPopup = ({
     };
   }, []);
 
+  // --- Prevent background scroll when popup is open ---
+  useEffect(() => {
+    if (isOpen) {
+      // Add a class to body to prevent scroll (robust for multiple modals)
+      document.body.classList.add("no-scroll-popup");
+    } else {
+      document.body.classList.remove("no-scroll-popup");
+    }
+    return () => {
+      document.body.classList.remove("no-scroll-popup");
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -683,7 +690,10 @@ const ShapefileDetailPopup = ({
         <div className="flex items-center justify-center min-h-screen">
           <div className="bg-white rounded-lg shadow-lg w-11/12 md:w-4/5 lg:w-3/4 max-h-[90vh] overflow-y-auto">
             {/* Modal header */}
-            <ShapefileDetailPopupHeader onClose={handleClose} requestFormId={requestFormId} />
+            <ShapefileDetailPopupHeader
+              onClose={handleClose}
+              requestFormId={requestFormId}
+            />
             {/* Modal content */}
             <div className="p-4">
               {loading ? (
@@ -718,7 +728,13 @@ const ShapefileDetailPopup = ({
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0
-                            ? `${polygonData.features[0].properties.request_form_user_first_name || ''} ${polygonData.features[0].properties.request_form_user_last_name || ''}`.trim() || 'N/A'
+                            ? `${
+                                polygonData.features[0].properties
+                                  .request_form_user_first_name || ""
+                              } ${
+                                polygonData.features[0].properties
+                                  .request_form_user_last_name || ""
+                              }`.trim() || "N/A"
                             : "N/A"}
                         </span>
                       </div>
@@ -729,8 +745,10 @@ const ShapefileDetailPopup = ({
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0 &&
-                          polygonData.features[0].properties.request_form_user_email
-                            ? polygonData.features[0].properties.request_form_user_email
+                          polygonData.features[0].properties
+                            .request_form_user_email
+                            ? polygonData.features[0].properties
+                                .request_form_user_email
                             : "N/A"}
                         </span>
                       </div>
@@ -741,8 +759,10 @@ const ShapefileDetailPopup = ({
                         <span>
                           {polygonData?.features &&
                           polygonData.features.length > 0 &&
-                          polygonData.features[0].properties.request_form_user_phone_number
-                            ? polygonData.features[0].properties.request_form_user_phone_number
+                          polygonData.features[0].properties
+                            .request_form_user_phone_number
+                            ? polygonData.features[0].properties
+                                .request_form_user_phone_number
                             : "N/A"}
                         </span>
                       </div>
@@ -789,20 +809,61 @@ const ShapefileDetailPopup = ({
                             : "N/A"}
                         </span>
                       </div>
-                      {polygonData?.features &&
-                        polygonData.features.length > 0 &&
-                        polygonData.features[0].properties.status ===
-                          "rejected" && (
-                          <div className="flex items-center">
-                            <span className="font-medium min-w-[180px] text-red-500">
-                              Rejection Reason:
-                            </span>
-                            <span className="text-red-500">
-                              {polygonData.features[0].properties
-                                .rejection_message || "No reason provided"}
-                            </span>
-                          </div>
-                        )}
+                      {(() => {
+                        // Debug both feature properties and top-level properties
+                        if (
+                          polygonData?.features &&
+                          polygonData.features.length > 0
+                        ) {
+                          console.log(
+                            "DETAILED DEBUG - Feature properties:",
+                            polygonData.features[0].properties
+                          );
+                          console.log(
+                            "Feature Status:",
+                            polygonData.features[0].properties.status
+                          );
+                        }
+
+                        // Debug top-level properties
+                        console.log(
+                          "Top-level properties:",
+                          polygonData?.properties
+                        );
+                        console.log(
+                          "Top-level rejection message:",
+                          polygonData?.properties?.rejection_message
+                        );
+
+                        // Check if the form is rejected
+                        const isRejected =
+                          polygonData?.features?.[0]?.properties?.status ===
+                            "rejected" ||
+                          polygonData?.properties?.status === "rejected";
+
+                        if (isRejected) {
+                          // Get the rejection message from top-level properties first
+                          const rejectionMessage =
+                            polygonData?.features?.[0]?.properties
+                              ?.rejection_message ||
+                            polygonData?.properties?.rejection_message ||
+                            polygonData?.features?.[0]?.properties?.remarks ||
+                            polygonData?.data?.properties?.rejection_message ||
+                            "No reason provided";
+
+                          return (
+                            <div className="flex items-center">
+                              <span className="font-medium min-w-[180px] text-red-500">
+                                Rejection Reason:
+                              </span>
+                              <span className="text-red-500">
+                                {rejectionMessage}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
                       <div className="flex items-center">
                         <span className="font-medium min-w-[180px]">
                           Other Remarks:
@@ -878,34 +939,61 @@ const ShapefileDetailPopup = ({
                         </span>
                       </div>
                       <div className="flex items-center mb-1">
-                      <span className="font-medium min-w-[180px]">Sitio:</span>
-                      <span>
-                        {polygonData?.features && polygonData.features.length > 0
-                          ? polygonData.features[0].properties.sitio
-                          : "N/A"}
-                      </span>
-                    </div>
+                        <span className="font-medium min-w-[180px]">
+                          Sitio:
+                        </span>
+                        <span>
+                          {polygonData?.features &&
+                          polygonData.features.length > 0
+                            ? polygonData.features[0].properties.sitio
+                            : "N/A"}
+                        </span>
+                      </div>
                       {/* Display shape details for each polygon */}
                       <div className="mt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {polygonData?.features?.map((polygon, index) => {
-                          const coordinates = polygon.geometry?.coordinates?.[0]?.[0];
-                          const area = polygon.properties?.shape_area;
-                          const length = polygon.properties?.shape_length;
+                        {polygonData?.features?.map((feature, index) => {
+                          const geometryType = feature.geometry?.type;
+                          const area = feature.properties?.shape_area;
+                          const length = feature.properties?.shape_length;
                           
+                          // Handle different coordinate structures based on geometry type
+                          let coordinates;
+                          let featureTitle;
+                          
+                          if (geometryType === "Point") {
+                            coordinates = feature.geometry?.coordinates;
+                            featureTitle = "Point";
+                          } else if (geometryType === "LineString") {
+                            // For LineString, get the first point for display
+                            coordinates = feature.geometry?.coordinates?.[0];
+                            featureTitle = "Line";
+                          } else if (geometryType === "Polygon") {
+                            // For Polygon, get the first point of the first ring
+                            coordinates = feature.geometry?.coordinates?.[0]?.[0];
+                            featureTitle = "Polygon";
+                          } else {
+                            coordinates = null;
+                            featureTitle = "Shape";
+                          }
+
                           return (
                             <div
                               key={index}
                               className="p-3 border border-gray-200 rounded-md"
                             >
                               <h4 className="font-semibold text-[#213555] mb-2">
-                                Polygon {index + 1}
+                                {featureTitle} {index + 1}
                               </h4>
                               <div className="space-y-2">
                                 <div className="flex items-center">
-                                  <span className="font-medium min-w-[100px]">Area:</span>
+                                  <span className="font-medium min-w-[100px]">
+                                    Area:
+                                  </span>
                                   <span>
                                     {area
-                                      ? `${parseFloat(area).toFixed(2)} sq. meters`
+                                      ? `${parseFloat(area).toFixed(
+                                          2
+                                        )} sq. meters`
                                       : "Not available"}
                                   </span>
                                 </div>
@@ -915,7 +1003,9 @@ const ShapefileDetailPopup = ({
                                   </span>
                                   <span>
                                     {length
-                                      ? `${parseFloat(length).toFixed(2)} meters`
+                                      ? `${parseFloat(length).toFixed(
+                                          2
+                                        )} meters`
                                       : "Not available"}
                                   </span>
                                 </div>
@@ -924,7 +1014,7 @@ const ShapefileDetailPopup = ({
                                     Lat:
                                   </span>
                                   <span>
-                                    {coordinates?.[1]
+                                    {coordinates?.[1] !== undefined
                                       ? parseFloat(coordinates[1]).toFixed(6)
                                       : "Not available"}
                                   </span>
@@ -934,7 +1024,7 @@ const ShapefileDetailPopup = ({
                                     Long:
                                   </span>
                                   <span>
-                                    {coordinates?.[0]
+                                    {coordinates?.[0] !== undefined
                                       ? parseFloat(coordinates[0]).toFixed(6)
                                       : "Not available"}
                                   </span>

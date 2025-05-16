@@ -40,6 +40,9 @@ from .views import (
     GuestOrderViewSet,
     SendGuestOrderEmailView,
     GeoHazardCertificateToggleView,
+    StaffListView,
+    StaffRequestFormsView,
+    assign_staff
 )
 
 router = DefaultRouter()
@@ -60,6 +63,7 @@ urlpatterns = [
     path('staff/homepage/', StaffDashboardView.as_view(), name='staff-dashboard'),
     path('admin/homepage/', AdminHomePageView.as_view(), name='admin-homepage'),
     path('validate-superuser/', validate_superuser, name='validate-superuser'),
+    path('staff/list/', StaffListView.as_view(), name='staff-list'),
     
     # User endpoints
     path('check-username/', check_username_exists, name='check-username'),
@@ -85,12 +89,15 @@ urlpatterns = [
     path('request-forms/<int:form_id>/review/', RequestFormView.as_view(), name='request-form-review'),
     path('request-forms/<int:request_form_id>/', RequestFormUpdateView.as_view(), name='request-form-detail'),
 
+    path('staff/request-forms/', StaffRequestFormsView.as_view(), name='staff-request-forms'),
+
     # Get user request forms
     path('user/request-forms/', UserRequestFormsView.as_view(), name='user-request-forms'),
     path('user/request-forms/by-user/<int:user_id>/', UserFormsByUserIdView.as_view(), name='user-forms-by-user-id'),
 
     # Admin request forms
     path('admin/request-forms/', AdminRequestFormsView.as_view(), name='admin-request-forms'),
+    path('admin/request-forms/<int:form_id>/assign-staff/', assign_staff, name='assign-staff'),
     path('admin/request-forms/<int:form_id>/<str:action>/', AdminRequestFormsView.as_view(), name='admin-request-form-action'),
     path('admin/request-forms/<int:form_id>/download/', RequestFormPDFDownloadView.as_view(), name='admin-request-form-download'),
     

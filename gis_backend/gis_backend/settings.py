@@ -41,8 +41,8 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('JWT', 'Bearer'),
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=config('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', default=30, cast=int)),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=config('JWT_REFRESH_TOKEN_LIFETIME_DAYS', default=1, cast=int)),
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
     'AUTH_TOKEN_CLASSES': (
         'rest_framework_simplejwt.tokens.AccessToken',
     ),
@@ -58,6 +58,24 @@ SIMPLE_JWT = {
 }
 
 # Application definition
+
+# Suppress Django server HTTP request logs
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'loggers': {
+        'django.server': {
+            'handlers': ['null'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+    'handlers': {
+        'null': {
+            'class': 'logging.NullHandler',
+        },
+    },
+}
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -106,7 +124,7 @@ DJOSER = {
     'USERNAME_RESET_CONFIRM_RETYPE': True,
     'PASSWORD_RESET_SHOW_EMAIL_NOT_FOUND': True,
     'USERNAME_RESET_SHOW_EMAIL_NOT_FOUND': True,
-    'DOMAIN': 'localhost:5173',
+    'DOMAIN': '172.31.10.186:5173',
     'SITE_NAME': 'DENR-MGB GIS',
     'EMAIL': {
         'activation': 'api.email.ActivationEmail',
@@ -259,3 +277,6 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'gabbylacar7@gmail.com'
 EMAIL_HOST_PASSWORD = 'kewr qidf bggc wbkx'
 DEFAULT_FROM_EMAIL = 'DENR - MGB X 10 <gabbylacar7@gmail.com>'
+
+# Admin notification emails - list of admin emails to notify for new requests
+ADMIN_NOTIFICATION_EMAILS = ['justinecumpio5@gmail.com']

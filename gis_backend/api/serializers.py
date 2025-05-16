@@ -295,11 +295,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def get_token(self, user):
         token = super().get_token(user)
-        is_admin_login = self.context['request'].data.get('is_admin_login', False)
         
         # Add custom claims
-        token['is_staff'] = user.is_staff
-        token['is_admin_session'] = is_admin_login  # Add this to distinguish admin sessions
+        token['role_id'] = user.role_id if user.role else None
         token['username'] = user.username
         token['user_id'] = user.id
         return token
@@ -314,41 +312,31 @@ class GuestOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GuestOrder
-        fields = ['id', 'first_name', 'last_name', 'email', 'order_total', 'payment_method', 'payment_reference', 'created_at', 'templates']
+        fields = ['id', 'first_name', 'last_name', 'email', 'phone', 'company', 
+                 'address', 'notes', 'order_total', 'payment_method', 'payment_reference', 
+                 'payment_proof', 'eula', 'is_done', 'created_at', 'templates']
 
     def get_templates(self, obj):
-        return [template.name for template in obj.templates.all()]
+        return [{'id': template.id, 'name': template.title} for template in obj.templates.all()]
 
     def to_representation(self, instance):
-        """Convert model instance to GeoJSON feature format"""
+        """Return serialized data with proper template information"""
         data = super().to_representation(instance)
-        return {
-            'type': 'Feature',
-            'geometry': data.pop('geometry'),
-            'properties': data
-        }
+        return data
 
     def create(self, validated_data):
-        """Create a new polygon"""
-        # Get request form ID from the URL or request data
-        request = self.context.get('request')
-        if request:
-            # First try to get request_form from validated_data
-            request_form = validated_data.get('request_form')
+        """Create a new guest order"""
+        templates = None
+        if 'templates' in validated_data:
+            templates = validated_data.pop('templates')
             
-            # If not in validated_data, check request data
-            if not request_form and 'request_form_id' in request.data:
-                try:
-                    request_form_id = request.data.get('request_form_id')
-                    request_form = RequestForm.objects.get(id=request_form_id)
-                    validated_data['request_form'] = request_form
-                except RequestForm.DoesNotExist:
-                    pass
-
-        # Create the polygon with or without request_form
-        polygon = super().create(validated_data)
-        print(f"Created polygon with request_form: {getattr(polygon, 'request_form', None)}")
-        return polygon
+        order = GuestOrder.objects.create(**validated_data)
+        
+        if templates:
+            for template in templates:
+                order.templates.add(template)
+                
+        return order
 
 class GeoHazardDocumentSerializer(serializers.ModelSerializer):
     is_enabled = serializers.BooleanField()
@@ -431,18 +419,18 @@ class RequestFormSerializer(serializers.ModelSerializer):
             return obj.created_at.astimezone(ph_tz).strftime("%Y-%m-%d %I:%M %p")
         return None
         
-    def get_reviewing_staff_name(self, obj):
-        if obj.reviewed_by:
-            if obj.reviewed_by.first_name and obj.reviewed_by.last_name:
-                return f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}"
-            return obj.reviewed_by.username
-        return None
-        
-    def get_reviewing_staff_username(self, obj):
-        return obj.reviewed_by.username if obj.reviewed_by else None
-        
     def get_reviewing_staff_id(self, obj):
-        return obj.reviewed_by.id if obj.reviewed_by else None
+        return obj.reviewing_staff.id if obj.reviewing_staff else None
+
+    def get_reviewing_staff_name(self, obj):
+        if obj.reviewing_staff:
+            if obj.reviewing_staff.first_name and obj.reviewing_staff.last_name:
+                return f"{obj.reviewing_staff.first_name} {obj.reviewing_staff.last_name}"
+            return obj.reviewing_staff.username
+        return None
+
+    def get_reviewing_staff_username(self, obj):
+        return obj.reviewing_staff.username if obj.reviewing_staff else None
 
     def get_rejected_by_name(self, obj):
         if obj.rejected_by:
@@ -460,7 +448,6 @@ class RequestFormSerializer(serializers.ModelSerializer):
     def get_read_by(self, obj):
         # Return list of user IDs who have read this form
         return [user.id for user in obj.read_by.all()]
-
 
 
 class PolygonsGeoJSONSerializer(GeoFeatureModelSerializer):
@@ -599,20 +586,3 @@ class TemplateReceiptSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
-    
-   
-# Guest Order Serializer 
-class GuestOrderSerializer(serializers.ModelSerializer):
-    templates = serializers.PrimaryKeyRelatedField(
-        queryset=MapTemplate.objects.all(),
-        many=True
-    )
-
-    class Meta:
-        model = GuestOrder
-        fields = [
-            'id', 'first_name', 'last_name', 'email', 'phone', 'company',
-            'address', 'notes', 'payment_method', 'payment_reference',
-            'payment_proof', 'order_total', 'is_done', 'templates', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']

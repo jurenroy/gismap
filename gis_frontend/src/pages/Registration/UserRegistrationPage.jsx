@@ -207,10 +207,10 @@ export default function UserRegistrationPage() {
           className="w-[200px] mb-1"
         />
         <h1 className="text-[#213555] text-lg font-bold mb-2 lg:text-5xl">
-          User Registration
+          Client Registration
         </h1>
         <p className="text-[#213555] font-medium mb-6">
-          Create your DENR User account
+          Create your DENR account
         </p>
         {message && <p className="text-red-500 mb-4">{message}</p>}
 
